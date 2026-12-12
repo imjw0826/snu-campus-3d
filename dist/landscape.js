@@ -13,12 +13,13 @@ function distance(p,a,b){
   return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dz);
 }
 function nearLine(p,points,radius){return points.some((v,i)=>i&&distance(p,points[i-1],v)<radius)}
-const halfWidth=road=>['footway','path','steps','pedestrian','cycleway'].includes(road.type)?1.25:road.type==='service'?2.75:4.5;
+const WIDTH={trunk:16,primary:14,secondary:12,secondary_link:7,tertiary:10,residential:7,unclassified:6,living_street:5,service:5.5,pedestrian:5,track:3,footway:2.4,cycleway:2.5,path:1.6,steps:2.6};
+const halfWidth=road=>(road.main?8.5:WIDTH[road.type]||3)/2+1;
 // Avenues are planted first, then the wider walkways, so the limit is spent on
 // the routes that actually shape the campus rather than on short back paths.
 const PLANTED=[
-  {match:road=>!['footway','path','steps','pedestrian','cycleway'].includes(road.type),spacing:20,gap:4.0},
-  {match:road=>road.type==='pedestrian'||road.type==='footway',spacing:26,gap:3.4},
+  {match:road=>!['footway','path','steps','pedestrian','cycleway','track'].includes(road.type),spacing:18,gap:2.2},
+  {match:road=>road.type==='pedestrian'||road.type==='footway',spacing:22,gap:1.6},
 ];
 export function roadsideTrees(data,limit=420){
   const result=[];
