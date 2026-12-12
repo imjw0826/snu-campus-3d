@@ -4,7 +4,9 @@ import * as THREE from 'three';
 // regular 10 m lattice; every cell is split along the same diagonal as the
 // mesh, so heightAt() returns exactly the rendered surface and roads, trees
 // and buildings can be placed on it without floating or sinking.
-const LAND_COLORS={wood:'#c3d3bd',forest:'#c3d3bd',grass:'#d7e1cf',scrub:'#ccd9c5',water:'#9fbfc2',pitch:'#bccfb9',park:'#d1dfcb',garden:'#cfdecb'};
+const LAND_COLORS={residential:'#c7c0b3',industrial:'#bdb8ae',construction:'#b9a88c',wood:'#4c7040',forest:'#4c7040',scrub:'#6f8d52',rock:'#a9a59b',sand:'#d8c9a3',grass:'#86a865',park:'#8fae6c',garden:'#88a866',stadium:'#9a9c96',track:'#b4553f',pitch:'#5e9a4a',parking:'#8a8c8d',water:'#5f8fa6'};
+// Ground under each vegetation class: forest floor, park lawn, scrub, town.
+const VEG_GROUND=['#aab592','#4f7442','#86a466','#62844b','#c4bdb0','#55784a'];
 
 function decode(base64){
   const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
@@ -67,11 +69,26 @@ export class Terrain {
     const canvas=document.createElement('canvas');canvas.width=cw;canvas.height=ch;
     const ctx=canvas.getContext('2d'),sx=cw/this.width,sz=ch/this.depth;
     const path=points=>{ctx.beginPath();points.forEach(([x,z],i)=>ctx[i?'lineTo':'moveTo']((x-this.x0)*sx,(z-this.z0)*sz));ctx.closePath();};
-    ctx.fillStyle='#cbd7c6';ctx.fillRect(0,0,cw,ch);
-    for(const p of data.boundary){path(p);ctx.fillStyle='#e3e8df';ctx.fill();}
-    for(const l of data.land){if(l.points.length<4)continue;path(l.points);ctx.fillStyle=LAND_COLORS[l.type]||'#d7e0d2';ctx.fill();
-      if(l.type==='pitch'){ctx.strokeStyle='#f2f4e9';ctx.lineWidth=Math.max(1,sx*.8);ctx.stroke();}}
-    for(const p of data.boundary){path(p);ctx.strokeStyle='#adbfae';ctx.lineWidth=Math.max(1.5,sx*1.2);ctx.stroke();}
+    const line=points=>{ctx.beginPath();points.forEach(([x,z],i)=>ctx[i?'lineTo':'moveTo']((x-this.x0)*sx,(z-this.z0)*sz));};
+    ctx.fillStyle=VEG_GROUND[0];ctx.fillRect(0,0,cw,ch);
+    // Vegetation raster: forest floor on the hills, town beyond the campus.
+    const v=data.vegetation;
+    if(v){const cells=Uint8Array.from(atob(v.data),c=>c.charCodeAt(0));
+      // Paint one pixel per 10 m cell, then scale it up smoothed so the
+      // forest edge is soft rather than stepped.
+      const small=document.createElement('canvas');small.width=v.cols;small.height=v.rows;
+      const sctx=small.getContext('2d'),img=sctx.createImageData(v.cols,v.rows);
+      const rgb=VEG_GROUND.map(h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)));
+      for(let k=0;k<cells.length;k++){const c=rgb[cells[k]]||rgb[0];img.data.set([c[0],c[1],c[2],255],k*4);}
+      sctx.putImageData(img,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+      ctx.drawImage(small,(v.x0-v.step/2-this.x0)*sx,(v.z0-v.step/2-this.z0)*sz,v.cols*v.step*sx,v.rows*v.step*sz);}
+    for(const l of data.land){if(l.points.length<4)continue;path(l.points);ctx.fillStyle=LAND_COLORS[l.type]||'#a6b88f';ctx.fill();
+      if(l.type==='pitch'){ctx.strokeStyle='rgba(245,247,238,.85)';ctx.lineWidth=Math.max(1,sx*.5);ctx.stroke();}
+      if(l.type==='parking'){ctx.strokeStyle='#b9bab6';ctx.lineWidth=Math.max(1,sx*.6);ctx.stroke();}}
+    for(const w of data.waterways||[]){line(w.points);ctx.strokeStyle='#5f8fa6';ctx.lineCap='round';ctx.lineWidth=Math.max(2,sx*(w.type==='river'?12:w.type==='canal'?8:3));ctx.stroke();}
+    // Fine mottling so lawns and forest floor don't read as flat paint.
+    let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+    for(let n=0;n<cw*ch/40;n++){ctx.fillStyle=r()<.5?'rgba(0,0,0,.05)':'rgba(255,255,255,.05)';ctx.fillRect(r()*cw,r()*ch,1+r()*2,1+r()*2);}
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     texture.anisotropy=renderer.capabilities.getMaxAnisotropy();texture.generateMipmaps=true;
     return texture;
