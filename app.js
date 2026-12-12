@@ -1,6 +1,6 @@
-import { campus as data, profiles, photos } from './data/map-data.js?v=20261212-d';
-import { CampusRenderer } from './renderer.js?v=20261212-d';
-import { estimatedModels, modelKey } from './building-structures.js?v=20261212-d';
+import { campus as data, profiles, photos } from './data/map-data.js?v=20261212-e';
+import { CampusRenderer } from './renderer.js?v=20261212-e';
+import { estimatedModels, modelKey } from './building-structures.js?v=20261212-e';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
