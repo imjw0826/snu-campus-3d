@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261117-d';
+import { createBuildingStructure } from './building-structures.js?v=20261212-b';
 import { roadsideTrees } from './landscape.js';
+import { Terrain } from './terrain.js?v=20261212-b';
 
 const UP = new THREE.Vector3(0,1,0);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,16 +17,20 @@ function geometryOf(points,height,holes=[]){
   const g=height?new THREE.ExtrudeGeometry(shapeOf(points,holes),{depth:height,bevelEnabled:false,steps:1}):new THREE.ShapeGeometry(shapeOf(points,holes));
   g.rotateX(-Math.PI/2);return g;
 }
-function stroke(points,width,vertices,y){
+// A strip laid on the terrain: each corner takes the ground height under it.
+function stroke(points,width,vertices,lift,ground){
+  const at=(x,z)=>[x,ground(x,z)+lift,z];
   for(let i=0;i<points.length-1;i++){
     const a=points[i],b=points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.01)continue;
     const ox=-dz/len*width/2,oz=dx/len*width/2;
-    vertices.push(a[0]+ox,y,a[1]+oz,a[0]-ox,y,a[1]-oz,b[0]+ox,y,b[1]+oz,b[0]+ox,y,b[1]+oz,a[0]-ox,y,a[1]-oz,b[0]-ox,y,b[1]-oz);
+    const p1=at(a[0]+ox,a[1]+oz),p2=at(a[0]-ox,a[1]-oz),p3=at(b[0]+ox,b[1]+oz),p4=at(b[0]-ox,b[1]-oz);
+    vertices.push(...p1,...p2,...p3,...p3,...p2,...p4);
   }
 }
 function meshFromVertices(vertices,color){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.computeVertexNormals();
-  return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}));
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:.95,metalness:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}));
+  m.receiveShadow=true;return m;
 }
 
 export class CampusRenderer {
@@ -38,7 +43,14 @@ export class CampusRenderer {
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.1;this.controls.minZoom=.45;this.controls.maxZoom=65;this.controls.maxPolarAngle=Math.PI*.46;this.controls.minPolarAngle=.015;this.controls.screenSpacePanning=true;this.controls.addEventListener('change',()=>{this.needsRender=true});
     this.scene.add(new THREE.HemisphereLight('#ffffff','#b2bcbd',2.25));
     const sun=new THREE.DirectionalLight('#ffffff',2.15);sun.position.set(-1000,2000,-600);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});sun.shadow.normalBias=1.1;sun.shadow.bias=-.0002;sun.shadow.radius=3;this.scene.add(sun);this.scene.add(sun.target);
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),material('#e7ece7'));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;ground.receiveShadow=true;this.scene.add(ground);
+    // Buildings stand on the median ground along their outline; the terrain
+    // inside each outline is then cut down to that floor level.
+    this.terrain=new Terrain(data.terrain);
+    for(const b of data.buildings)if(!b.parent)Object.assign(b,(({base,low})=>({base,low}))(this.terrain.footing(b.footprint)));
+    for(const b of data.buildings)if(b.parent){const p=data.buildings.find(q=>q.id===b.parent);b.base=p.base;b.low=p.low;}
+    this.terrain.excavate(data.buildings.filter(b=>!b.parent));
+    const built=data.buildings.filter(b=>!b.parent);this.groundLevel=built.reduce((a,b)=>a+b.base,0)/built.length;
+    sun.position.y+=this.groundLevel;sun.target.position.y=this.groundLevel;
     this.createGround();this.createTrees();this.createBuildings();
     for(const b of data.buildings.filter(b=>b.review)){
       const el=document.createElement('button');el.className='map-label';el.textContent=b.number;el.setAttribute('tabindex','-1');el.title=`${b.number}동 ${b.name}`;el.addEventListener('click',e=>{e.stopPropagation();onSelect(b.id)});labels.append(el);this.labelElements.push({el,b});
@@ -51,36 +63,36 @@ export class CampusRenderer {
   }
   isVisible(object){for(let item=object;item;item=item.parent)if(!item.visible)return false;return true;}
   createGround(){
-    for(const p of this.data.boundary){const m=new THREE.Mesh(geometryOf(p,0),material('#dde5db'));m.position.y=-.3;m.receiveShadow=true;this.scene.add(m)}
-    const colors={wood:'#c1d2bc',forest:'#c7d7c2',grass:'#d5dfcd',scrub:'#cedbc7',water:'#9fbfc2',pitch:'#bbcdb9',park:'#d0deca',garden:'#cdddc9'};
-    this.data.land.forEach((l,i)=>{if(l.points.length<4)return;const m=new THREE.Mesh(geometryOf(l.points,0),material(colors[l.type]||'#d7e0d2'));m.position.y=-.2+(i%7)*.008;m.receiveShadow=true;this.scene.add(m);
-      if(l.type==='pitch'){const v=[];stroke(l.points,1,v,.02);this.scene.add(meshFromVertices(v,'#f2f4e9'));}
-    });
-    // Carriageway, footway and stair are kept as three merged strips: enough to
-    // read the circulation between the buildings without per-kerb geometry.
+    const T=this.terrain,ground=(x,z)=>T.heightAt(x,z);
+    this.scene.add(T.mesh(T.landTexture(this.data,this.renderer)));
+    // Carriageway, footway and stair are kept as merged strips draped on the
+    // terrain: enough to read the circulation without per-kerb geometry.
     const PEDESTRIAN=['footway','path','pedestrian','cycleway'];
     const carriage=[],kerb=[],paving=[],stairs=[],treads=[];
     for(const road of this.data.roads){
       const stepped=road.type==='steps';
       const walk=stepped||PEDESTRIAN.includes(road.type);
       const w=walk?(road.type==='pedestrian'?4.2:2.6):road.type==='service'?5.5:road.type==='primary'||road.type==='secondary_link'?10:9;
-      stroke(road.points,w+(walk?.7:1.5),kerb,walk?.055:.03);
-      stroke(road.points,w,stepped?stairs:walk?paving:carriage,walk?.1:.075);
+      for(const run of T.drape(road.points,stepped?2:4)){
+        stroke(run,w+(walk?.7:1.5),kerb,walk?.3:.25,ground);
+        stroke(run,w,stepped?stairs:walk?paving:carriage,walk?.38:.33,ground);
+      }
       if(stepped)for(let i=1;i<road.points.length;i++){
         const a=road.points[i-1],c=road.points[i],dx=c[0]-a[0],dz=c[1]-a[1],length=Math.hypot(dx,dz);
         for(let along=.8;along<length;along+=1.5){
-          const t=along/length,mx=a[0]+dx*t,mz=a[1]+dz*t,ox=-dz/length*w/2,oz=dx/length*w/2;
-          treads.push(mx+ox,.105,mz+oz,mx-ox,.105,mz-oz,mx+ox+dx/length*.16,.105,mz+oz+dz/length*.16,
-                      mx+ox+dx/length*.16,.105,mz+oz+dz/length*.16,mx-ox,.105,mz-oz,mx-ox+dx/length*.16,.105,mz-oz+dz/length*.16);
+          const t=along/length,mx=a[0]+dx*t,mz=a[1]+dz*t,ox=-dz/length*w/2,oz=dx/length*w/2,ux=dx/length*.16,uz=dz/length*.16;
+          if(!T.contains(mx,mz))continue;
+          const y=(x,z)=>ground(x,z)+.42;
+          treads.push(mx+ox,y(mx+ox,mz+oz),mz+oz,mx-ox,y(mx-ox,mz-oz),mz-oz,mx+ox+ux,y(mx+ox+ux,mz+oz+uz),mz+oz+uz,
+                      mx+ox+ux,y(mx+ox+ux,mz+oz+uz),mz+oz+uz,mx-ox,y(mx-ox,mz-oz),mz-oz,mx-ox+ux,y(mx-ox+ux,mz-oz+uz),mz-oz+uz);
         }
       }
     }
-    this.scene.add(meshFromVertices(kerb,'#b8c1b6'));
-    this.scene.add(meshFromVertices(carriage,'#cfd0c9'));
-    this.scene.add(meshFromVertices(paving,'#e6dfd0'));
-    this.scene.add(meshFromVertices(stairs,'#dcd8ca'));
+    this.scene.add(meshFromVertices(kerb,'#bcc4ba'));
+    this.scene.add(meshFromVertices(carriage,'#d3d4cd'));
+    this.scene.add(meshFromVertices(paving,'#ebe4d6'));
+    this.scene.add(meshFromVertices(stairs,'#e0dccf'));
     this.scene.add(meshFromVertices(treads,'#b5b0a1'));
-    const boundaryLines=[];this.data.boundary.forEach(p=>stroke(p,1,boundaryLines,.06));this.scene.add(meshFromVertices(boundaryLines,'#b9caba'));
   }
   createTrees(){
     const positions=roadsideTrees(this.data);
@@ -95,8 +107,9 @@ export class CampusRenderer {
       const seed=(Math.imul(i+1,2654435761)>>>0);
       const size=1.55+(seed%7)*.11,lift=3.4+(seed>>3)%5*.22;
       rotation.setFromAxisAngle(new THREE.Vector3(0,1,0),(seed>>6)%628/100);
-      trunks.setMatrixAt(i,matrix.compose(new THREE.Vector3(x,lift*.36,z),rotation,new THREE.Vector3(1,lift*.72/2.5,1)));
-      crowns.setMatrixAt(i,matrix.compose(new THREE.Vector3(x,lift+size*.5,z),rotation,new THREE.Vector3(size,size*1.25,size)));
+      const y=this.terrain.heightAt(x,z);
+      trunks.setMatrixAt(i,matrix.compose(new THREE.Vector3(x,y+lift*.36,z),rotation,new THREE.Vector3(1,lift*.72/2.5,1)));
+      crowns.setMatrixAt(i,matrix.compose(new THREE.Vector3(x,y+lift+size*.5,z),rotation,new THREE.Vector3(size,size*1.25,size)));
       crowns.setColorAt(i,tint.set(foliage[(seed>>9)%foliage.length]));
     });
     crowns.instanceColor.needsUpdate=true;
@@ -104,13 +117,26 @@ export class CampusRenderer {
   }
   createBuildings(){
     for(const b of this.data.buildings){
+      // Entries inside another building's outline (wings, link blocks) share
+      // that building's model; selecting them highlights the shared outline.
+      if(b.parent)continue;
       const group=new THREE.Group();group.userData.id=b.id;
-      const baseMat=material(b.review?'#72b1a7':b.geometryStatus==='schematic'?'#cab995':'#dce0df');const box=b.box;
-      const base=new THREE.Mesh(new THREE.BoxGeometry(box.width,b.height,box.depth),baseMat);base.position.set(box.center[0],b.height/2,box.center[1]);base.rotation.y=-box.angle;base.castShadow=true;base.receiveShadow=true;base.userData.id=b.id;group.add(base);this.picks.push(base);
-      const outline=new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry),new THREE.LineBasicMaterial({color:b.review?'#59958b':'#b9c3c1',transparent:true,opacity:.45}));outline.position.copy(base.position);outline.rotation.copy(base.rotation);group.add(outline);
-      const flat=new THREE.Mesh(geometryOf(b.footprint,0,b.holes),new THREE.MeshBasicMaterial({color:b.review?'#9ccf8e':b.geometryStatus==='schematic'?'#d2bd96':'#c6cecd'}));flat.position.y=.7;flat.visible=false;flat.userData.id=b.id;group.add(flat);this.picks.push(flat);
-      const flatOutline=new THREE.LineSegments(new THREE.EdgesGeometry(geometryOf(b.footprint,0,b.holes)),new THREE.LineBasicMaterial({color:b.review?'#6aa85b':'#a2b0b0'}));flatOutline.position.y=.72;flatOutline.visible=false;group.add(flatOutline);
-      const details=b.review?this.createDetailed(b):null;if(details)group.add(details);
+      const baseMat=material(b.review?'#72b1a7':b.geometryStatus==='schematic'?'#cab995':'#dce0df');
+      // The mapped outline is extruded as drawn. Its foot reaches below the
+      // lowest ground on the outline, so no slope leaves it hanging.
+      const sink=b.base-b.low+1.5;
+      const base=new THREE.Mesh(geometryOf(b.footprint,b.height+sink,b.holes),baseMat);base.position.y=b.base-sink;base.castShadow=true;base.receiveShadow=true;base.userData.id=b.id;group.add(base);this.picks.push(base);
+      const outline=new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry,25),new THREE.LineBasicMaterial({color:b.review?'#59958b':'#b9c3c1',transparent:true,opacity:.45}));outline.position.copy(base.position);group.add(outline);
+      const flat=new THREE.Mesh(geometryOf(b.footprint,0,b.holes),new THREE.MeshBasicMaterial({color:b.review?'#9ccf8e':b.geometryStatus==='schematic'?'#d2bd96':'#c6cecd'}));flat.position.y=b.base+.7;flat.visible=false;flat.userData.id=b.id;group.add(flat);this.picks.push(flat);
+      const flatOutline=new THREE.LineSegments(new THREE.EdgesGeometry(geometryOf(b.footprint,0,b.holes)),new THREE.LineBasicMaterial({color:b.review?'#6aa85b':'#a2b0b0'}));flatOutline.position.y=b.base+.72;flatOutline.visible=false;group.add(flatOutline);
+      let details=b.review?this.createDetailed(b):null,m_details=details;
+      if(details){
+        details.position.y=b.base;
+        // Foundation under a hillside building, in world coordinates (the detail
+        // group itself is rotated into the building's own frame).
+        if(sink>1.6){const plinth=new THREE.Mesh(geometryOf(b.footprint,sink,b.holes),material('#bdbab0'));plinth.position.y=b.base-sink;plinth.castShadow=true;plinth.receiveShadow=true;plinth.userData.id=b.id;const holder=new THREE.Group();holder.add(plinth,details);this.picks.push(plinth);m_details=holder;}
+        group.add(m_details);details=m_details;
+      }
       this.models.set(b.id,{group,base,outline,flat,flatOutline,details});this.scene.add(group);
     }
     this.updateMode();
@@ -169,14 +195,14 @@ export class CampusRenderer {
   setView(view){if(this.view===view)return;this.view=view;this.isolate(null);this.controls.enableRotate=view==='3d';this.controls.mouseButtons.LEFT=view==='2d'?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;this.controls.touches.ONE=view==='2d'?THREE.TOUCH.PAN:THREE.TOUCH.ROTATE;const target=this.controls.target.clone();const distance=this.camera.position.distanceTo(target);this.camera.position.copy(target).add(view==='2d'?new THREE.Vector3(0,distance,.01):new THREE.Vector3(-.65,.95,1).normalize().multiplyScalar(distance));this.camera.up.set(0,1,0);this.controls.update();this.updateMode()}
   select(id){if(!id)this.isolate(null);this.selected=id;for(const {el,b} of this.labelElements)el.classList.toggle('selected',b.id===id);for(const [key,m] of this.models){m.flat.material.color.set(key===id?'#5cae4a':this.data.buildings.find(b=>b.id===key).review?'#9ccf8e':this.data.buildings.find(b=>b.id===key).geometryStatus==='schematic'?'#d2bd96':'#c6cecd');m.base.material.emissive.set(key===id?'#1f4a17':'#000000');m.base.material.emissiveIntensity=.15;}
     if(this.selectionOutline){this.scene.remove(this.selectionOutline);this.selectionOutline.geometry.dispose();this.selectionOutline.material.dispose()}
-    const b=this.data.buildings.find(b=>b.id===id);if(b){const points=b.footprint.map(([x,z])=>new THREE.Vector3(x,this.view==='2d'?1:this.detailed&&b.review?.2:(this.detailed?b.detailHeight||b.height:b.height)+.8,z));this.selectionOutline=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:'#1f776d'}));this.scene.add(this.selectionOutline)}this.needsRender=true;
+    const b=this.data.buildings.find(b=>b.id===id);if(b){const points=b.footprint.map(([x,z])=>new THREE.Vector3(x,b.base+(this.view==='2d'?1:this.detailed&&b.review?.3:(this.detailed?b.detailHeight||b.height:b.height)+.8),z));this.selectionOutline=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:'#1f776d'}));this.scene.add(this.selectionOutline)}this.needsRender=true;
   }
   focus(b,close=true){
     this.isolate(null);
     const aspect=this.container.clientWidth/this.container.clientHeight;
     const span=close?Math.max(b.box.width,b.box.depth)*Math.max(3.0,1.65/aspect):700;
     const zoom=Math.min(25,this.frustum/span);
-    const target=new THREE.Vector3(b.center[0],(b.detailHeight||b.height)*.45,b.center[1]);
+    const target=new THREE.Vector3(b.center[0],b.base+(b.detailHeight||b.height)*.45,b.center[1]);
     this.moveTo(this.offsetForInspector(target,zoom),zoom);
   }
   offsetForInspector(target,zoom){
@@ -199,7 +225,7 @@ export class CampusRenderer {
     const a=b.box.angle,local=(directions[b.number]?new THREE.Vector3(...directions[b.number][side?1:0]):new THREE.Vector3(side?-1:.15,.34,side?.65:1)).normalize();
     const facadeWidth=(b.box.width*Math.abs(local.z)+b.box.depth*Math.abs(local.x))/Math.hypot(local.x,local.z);
     local.applyAxisAngle(UP,-a);
-    const center=new THREE.Vector3(b.box.center[0],(b.detailHeight||b.height)*.5,b.box.center[1]);
+    const center=new THREE.Vector3(b.box.center[0],b.base+(b.detailHeight||b.height)*.5,b.box.center[1]);
     this.controls.target.copy(center);this.camera.position.copy(center).addScaledVector(local,1500);this.controls.update();
     const aspect=this.container.clientWidth/this.container.clientHeight;
     const zoom=this.frustum/Math.max((facadeWidth+8)/aspect*1.8,(b.detailHeight||b.height)*2.4);
@@ -212,7 +238,7 @@ export class CampusRenderer {
     
     this.needsRender=true;
   }
-  reset(scope='all'){this.isolate(null);this.scope=scope;const b=this.data.buildings.filter(b=>scope==='review'?b.review:true);const minX=Math.min(...b.map(b=>b.center[0])),maxX=Math.max(...b.map(b=>b.center[0])),minZ=Math.min(...b.map(b=>b.center[1])),maxZ=Math.max(...b.map(b=>b.center[1]));const aspect=this.container.clientWidth/this.container.clientHeight;const span=Math.max((maxX-minX)/aspect,maxZ-minZ)*1.12;this.moveTo(new THREE.Vector3((minX+maxX)/2,0,(minZ+maxZ)/2),this.frustum/span);}
+  reset(scope='all'){this.isolate(null);this.scope=scope;const b=this.data.buildings.filter(b=>scope==='review'?b.review:true);const minX=Math.min(...b.map(b=>b.center[0])),maxX=Math.max(...b.map(b=>b.center[0])),minZ=Math.min(...b.map(b=>b.center[1])),maxZ=Math.max(...b.map(b=>b.center[1]));const aspect=this.container.clientWidth/this.container.clientHeight;const span=Math.max((maxX-minX)/aspect,maxZ-minZ)*1.12;this.moveTo(new THREE.Vector3((minX+maxX)/2,this.groundLevel,(minZ+maxZ)/2),this.frustum/span);}
   moveTo(target,zoom){const offset=this.camera.position.clone().sub(this.controls.target);this.animation={start:performance.now(),fromTarget:this.controls.target.clone(),toTarget:target,offset,fromZoom:this.camera.zoom,toZoom:THREE.MathUtils.clamp(zoom,.45,65)};this.needsRender=true;if(reducedMotion)this.animation.start-=600;}
   zoom(factor){this.camera.zoom=THREE.MathUtils.clamp(this.camera.zoom*factor,.45,65);this.camera.updateProjectionMatrix();this.controls.update();this.needsRender=true;this.animation=null}
   north(){const d=this.camera.position.distanceTo(this.controls.target);this.camera.position.copy(this.controls.target).add(this.view==='2d'?new THREE.Vector3(0,d,.01):new THREE.Vector3(0,d*.8,d*.65));this.controls.update();this.needsRender=true}
@@ -225,7 +251,7 @@ export class CampusRenderer {
     if(this.animation){const a=this.animation;const t=Math.min((performance.now()-a.start)/650,1),e=1-Math.pow(1-t,3);this.controls.target.lerpVectors(a.fromTarget,a.toTarget,e);this.camera.position.copy(this.controls.target).add(a.offset);this.camera.zoom=THREE.MathUtils.lerp(a.fromZoom,a.toZoom,e);this.camera.updateProjectionMatrix();if(t===1)this.animation=null;this.needsRender=true;}
     this.controls.update();if(!this.needsRender)return;this.renderer.render(this.scene,this.camera);
     const w=this.container.clientWidth,h=this.container.clientHeight;const taken=[];
-    for(const {el,b} of this.labelElements){if(this.isolated&&this.isolated!==b.id){el.hidden=true;continue;}const p=new THREE.Vector3(b.center[0],this.view==='2d'?2:(b.detailHeight||b.height)+9,b.center[1]).project(this.camera);const x=(p.x+1)*w/2,y=(-p.y+1)*h/2;const overlap=taken.some(q=>Math.hypot(q[0]-x,q[1]-y)<27);const show=p.z<1&&p.z>-1&&x>12&&x<w-12&&y>12&&y<h-30&&(!overlap||this.selected===b.id);el.hidden=!show;el.style.transform=`translate(${x-14}px,${y-30}px)`;if(show)taken.push([x,y]);}
+    for(const {el,b} of this.labelElements){if(this.isolated&&this.isolated!==b.id){el.hidden=true;continue;}const p=new THREE.Vector3(b.center[0],b.base+(this.view==='2d'?2:(b.detailHeight||b.height)+9),b.center[1]).project(this.camera);const x=(p.x+1)*w/2,y=(-p.y+1)*h/2;const overlap=taken.some(q=>Math.hypot(q[0]-x,q[1]-y)<27);const show=p.z<1&&p.z>-1&&x>12&&x<w-12&&y>12&&y<h-30&&(!overlap||this.selected===b.id);el.hidden=!show;el.style.transform=`translate(${x-14}px,${y-30}px)`;if(show)taken.push([x,y]);}
     const widthMetres=(this.camera.right-this.camera.left)/this.camera.zoom;const unit=widthMetres>1200?200:widthMetres>600?100:widthMetres>200?50:20;document.getElementById('scale-label').textContent=`${unit} m`;document.getElementById('scale-bar').style.width=`${unit/widthMetres*w}px`;
     const azimuth=this.controls.getAzimuthalAngle();document.querySelector('#north svg').style.transform=`rotate(${-azimuth}rad)`;this.needsRender=false;
   }
