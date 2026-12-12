@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261212-c';
+import { createBuildingStructure } from './building-structures.js?v=20261212-d';
 import { roadsideTrees } from './landscape.js';
-import { Terrain } from './terrain.js?v=20261212-c';
-import { genericBuilding, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261212-c';
+import { Terrain } from './terrain.js?v=20261212-d';
+import { genericBuilding, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261212-d';
 
 const UP = new THREE.Vector3(0,1,0);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -160,7 +160,10 @@ export class CampusRenderer {
       const flat=new THREE.Mesh(geometryOf(b.footprint,0,b.holes),new THREE.MeshBasicMaterial({color:b.review?'#9ccf8e':b.geometryStatus==='schematic'?'#d2bd96':'#c6cecd'}));flat.position.y=b.base+.7;flat.visible=false;flat.userData.id=b.id;group.add(flat);this.picks.push(flat);
       const flatOutline=new THREE.LineSegments(new THREE.EdgesGeometry(geometryOf(b.footprint,0,b.holes)),new THREE.LineBasicMaterial({color:b.review?'#6aa85b':'#a2b0b0'}));flatOutline.position.y=b.base+.72;flatOutline.visible=false;group.add(flatOutline);
       let details=b.review?this.createDetailed(b):null,m_details=details;
-      if(!b.review){const gen=genericBuilding(b,sink);b.detailHeight=gen.height;this.picks.push(gen.pick);details=gen.group;group.add(details);}
+      // Buildings beyond 35동 use their photo-reference model when one exists;
+      // the rest (sheds, off-campus context) keep the generic façade.
+      if(!b.review&&!b.context){const s=createBuildingStructure(b);if(s){b.modelled=true;b.detailHeight=s.height;this.picks.push(...s.picks);details=s.group;}}
+      if(!b.review&&!b.modelled){const gen=genericBuilding(b,sink);b.detailHeight=gen.height;this.picks.push(gen.pick);details=gen.group;group.add(details);}
       else if(details){
         details.position.y=b.base;
         // Foundation under a hillside building, in world coordinates (the detail
