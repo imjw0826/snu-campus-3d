@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261212-a';
+import { createBuildingStructure } from './building-structures.js?v=20261212-b';
 import { roadsideTrees } from './landscape.js';
-import { Terrain } from './terrain.js?v=20261212-a';
+import { Terrain } from './terrain.js?v=20261212-b';
 
 const UP = new THREE.Vector3(0,1,0);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
