@@ -1,5 +1,5 @@
-import { campus as data, profiles, photos } from './data/map-data.js?v=20261117-d';
-import { CampusRenderer } from './renderer.js?v=20261117-d';
+import { campus as data, profiles, photos } from './data/map-data.js?v=20261212-a';
+import { CampusRenderer } from './renderer.js?v=20261212-a';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
@@ -55,7 +55,7 @@ function setSegment(attribute, value) {
 function displayNumber(b) { return b.number ? b.number.padStart(2, '0') : '—'; }
 function filteredBuildings() {
   const q = $('#search').value.trim().toLowerCase().replace(/동$/, '');
-  return data.buildings.filter(b => (scope === 'all' || b.review) && (!q || (/^\d+(?:-\d+)?$/.test(q) ? b.number === q : `${b.number} ${b.name}`.toLowerCase().includes(q))));
+  return data.buildings.filter(b => (b.number || b.name !== '이름 미등록 건물') && (scope === 'all' || b.review) && (!q || (/^\d+(?:-\d+)?$/.test(q) ? b.number === q : `${b.number} ${b.name}`.toLowerCase().includes(q))));
 }
 function listBuildings(entering = false) {
   const filtered = filteredBuildings(), list = $('#building-list'), count = `${filtered.length}개`;
@@ -103,6 +103,8 @@ function renderInspector() {
   const detailed = b.review && $('#detail-toggle').checked;
   const height = detailed ? b.detailHeight : b.height;
   const flat = viewer.view === '2d';
+  const basis = { 'OSM 높이': '지도 값', 'OSM 층수 × 3.6m': '지도 층수' }[b.heightBasis] || (b.heightBasis?.startsWith('나무위키') ? '위키 층수' : '');
+  const parent = b.parent ? data.buildings.find(p => p.id === b.parent) : null;
   const focusedId = panel.contains(document.activeElement) ? document.activeElement.id : '';
   const scroller = panel.querySelector('.inspector-scroll');
   const keepScroll = renderedId === b.id && scroller ? scroller.scrollTop : 0;
@@ -112,8 +114,8 @@ function renderInspector() {
   panel.hidden = false;
   panel.innerHTML = `<div class="inspector-heading"><span class="inspector-number">${escapeHtml(displayNumber(b))}</span><h2>${escapeHtml(b.name)}</h2><button class="icon-button" id="close-inspector" aria-label="건물 정보 닫기">${icon(ICON.close)}</button></div>
 <div class="inspector-scroll"><div class="inspector-body">
-<div class="inspector-summary${photo ? ' has-photo' : ''}">${photo ? `<div class="photo"><div class="photo-frame"><img src="${escapeHtml(photo.path)}" alt="${escapeHtml(b.number + '동 ' + b.name)} 실제 외관 참고 사진" decoding="async"><span class="photo-count">${photoIndex + 1} / ${images.length}</span></div><div class="photo-nav"><a href="${escapeHtml(photo.sourcePage || record.sourcePage)}" target="_blank" rel="noreferrer"><span>${escapeHtml(photo.sourceName || '서울대학교 공식 자료')}</span>${icon(ICON.out)}</a>${images.length > 1 ? `<div class="photo-buttons"><button id="prev-photo" aria-label="이전 사진">${icon(ICON.prev)}</button><button id="next-photo" aria-label="다음 사진">${icon(ICON.next)}</button></div>` : ''}</div></div>` : ''}<dl class="data-grid"><div><dt>지도 윤곽 면적</dt><dd>${b.area === null ? '윤곽 미확인' : '약 ' + b.area.toLocaleString('ko-KR') + ' m²'}</dd></div><div><dt>모형 높이</dt><dd>${height.toFixed(1)} m <span class="status${b.heightBasis === 'OSM 높이' && !b.review ? ' is-map' : ''}">${b.heightBasis === 'OSM 높이' && !b.review ? '지도 값' : '추정'}</span></dd></div><div><dt>모형</dt><dd>${detailed ? '사진 참고 초안' : '사각형 기본 모형'}</dd></div></dl></div>
-<p class="model-note">${escapeHtml(b.geometryStatus === 'schematic' ? '공식 지도에서 위치만 확인했습니다. 윤곽 자료가 없어 16 × 12m 임시 상자로 표시하며, 실제 면적·형태를 뜻하지 않습니다.' : b.review ? profile?.note || '외관을 추정한 모형입니다.' : '건물 윤곽을 감싸는 사각형 모형입니다. ' + b.heightBasis + '를 적용했습니다.')}${b.number === '7' && b.review ? '<strong class="notice">증축 공사 중 · 기존 외관 기준</strong>' : ''}</p>
+<div class="inspector-summary${photo ? ' has-photo' : ''}">${photo ? `<div class="photo"><div class="photo-frame"><img src="${escapeHtml(photo.path)}" alt="${escapeHtml(b.number + '동 ' + b.name)} 실제 외관 참고 사진" decoding="async"><span class="photo-count">${photoIndex + 1} / ${images.length}</span></div><div class="photo-nav"><a href="${escapeHtml(photo.sourcePage || record.sourcePage)}" target="_blank" rel="noreferrer"><span>${escapeHtml(photo.sourceName || '서울대학교 공식 자료')}</span>${icon(ICON.out)}</a>${images.length > 1 ? `<div class="photo-buttons"><button id="prev-photo" aria-label="이전 사진">${icon(ICON.prev)}</button><button id="next-photo" aria-label="다음 사진">${icon(ICON.next)}</button></div>` : ''}</div></div>` : ''}<dl class="data-grid"><div><dt>지도 윤곽 면적</dt><dd>${b.area === null ? (parent ? '따로 없음' : '윤곽 미확인') : '약 ' + b.area.toLocaleString('ko-KR') + ' m²'}</dd></div><div><dt>모형 높이</dt><dd>${height.toFixed(1)} m <span class="status${basis && !b.review ? ' is-map' : ''}">${b.review ? '추정' : basis || '추정'}</span></dd></div><div><dt>지반 고도</dt><dd>해발 약 ${Math.round(b.base)} m</dd></div><div><dt>모형</dt><dd>${detailed ? '사진 참고 초안' : b.geometryStatus === 'schematic' ? '임시 상자' : b.parent ? '포함된 건물 윤곽' : '지도 윤곽 기본 모형'}</dd></div></dl></div>
+<p class="model-note">${escapeHtml(b.geometryStatus === 'schematic' ? '공식 지도에서 위치만 확인했습니다. 윤곽 자료가 없어 16 × 12m 임시 상자로 표시하며, 실제 면적·형태를 뜻하지 않습니다.' : parent ? `공식 지도 위치가 ${parent.number ? parent.number + '동 ' : ''}${parent.name}의 지도 윤곽 안에 있어, 그 윤곽을 함께 표시합니다. 따로 나뉜 윤곽 자료는 없습니다.` : b.review ? profile?.note || '외관을 추정한 모형입니다.' : `${b.footprintSource === 'ml' ? '위성사진 기계학습' : 'OpenStreetMap'} 건물 윤곽을 그대로 세운 모형입니다. 높이는 ${b.heightBasis}입니다. 경사지에서는 윤곽을 따라 잰 지반 높이의 중간값에 건물을 세웠습니다.`)}${b.number === '7' && b.review ? '<strong class="notice">증축 공사 중 · 기존 외관 기준</strong>' : ''}</p>
 ${profile?.structureFeatures ? `<ul class="structure-features">${profile.structureFeatures.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul><div class="facade-actions"><button class="button outline" id="front-building" ${flat ? 'disabled' : ''}>정면 구조 보기</button><button class="button outline" id="side-building" ${flat ? 'disabled' : ''}>측면 구조 보기</button></div>` : ''}
 <div class="model-actions"><button class="button primary" id="focus-building">${icon(ICON.focus)}가까이 보기</button><a class="button outline" href="${escapeHtml(record?.sourcePage || b.officialSource || b.source)}" target="_blank" rel="noreferrer">건물 자료${icon(ICON.out)}</a></div>
 </div></div>`;
