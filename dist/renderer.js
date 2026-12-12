@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261212-d';
+import { createBuildingStructure } from './building-structures.js?v=20261212-e';
+import { mergeBuilding } from './optimize.js?v=20261212-e';
 import { roadsideTrees } from './landscape.js';
-import { Terrain } from './terrain.js?v=20261212-d';
-import { genericBuilding, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261212-d';
+import { Terrain } from './terrain.js?v=20261212-e';
+import { genericBuilding, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261212-e';
 
 const UP = new THREE.Vector3(0,1,0);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -41,9 +42,9 @@ export class CampusRenderer {
     this.container=container;this.data=data;this.profiles=profiles;this.onSelect=onSelect;this.view='3d';this.scope='all';this.detailed=true;this.selected=null;this.models=new Map();this.labelElements=[];this.picks=[];this.needsRender=true;
     this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#d6e3ea');
     this.camera=new THREE.OrthographicCamera(-1000,1000,1000,-1000,1,14000);this.camera.position.set(-450,2600,2000);
-    this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));this.renderer.setClearColor('#edf0ed');this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=.85;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));this.renderer.setClearColor('#edf0ed');this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=.85;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;
     this.renderer.domElement.setAttribute('aria-label','서울대학교 캠퍼스 3D 지도');this.renderer.domElement.setAttribute('role','img');container.append(this.renderer.domElement);
-    this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.1;this.controls.minZoom=.45;this.controls.maxZoom=65;this.controls.maxPolarAngle=Math.PI*.46;this.controls.minPolarAngle=.015;this.controls.screenSpacePanning=true;this.controls.addEventListener('change',()=>{this.needsRender=true});
+    this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.1;this.controls.minZoom=.45;this.controls.maxZoom=65;this.controls.maxPolarAngle=Math.PI*.46;this.controls.minPolarAngle=.015;this.controls.screenSpacePanning=true;this.applyGestures();this.controls.addEventListener('change',()=>{this.needsRender=true});
     this.scene.add(new THREE.HemisphereLight('#eef4f8','#8a9478',2.1));
     const sun=new THREE.DirectionalLight('#fff3df',2.35);sun.position.set(-1000,2000,-600);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});sun.shadow.normalBias=1.1;sun.shadow.bias=-.0002;sun.shadow.radius=3;this.scene.add(sun);this.scene.add(sun.target);
     // Buildings stand on the median ground along their outline; the terrain
@@ -162,8 +163,8 @@ export class CampusRenderer {
       let details=b.review?this.createDetailed(b):null,m_details=details;
       // Buildings beyond 35동 use their photo-reference model when one exists;
       // the rest (sheds, off-campus context) keep the generic façade.
-      if(!b.review&&!b.context){const s=createBuildingStructure(b);if(s){b.modelled=true;b.detailHeight=s.height;this.picks.push(...s.picks);details=s.group;}}
-      if(!b.review&&!b.modelled){const gen=genericBuilding(b,sink);b.detailHeight=gen.height;this.picks.push(gen.pick);details=gen.group;group.add(details);}
+      if(!b.review&&!b.context){const s=createBuildingStructure(b);if(s){b.modelled=true;b.detailHeight=s.height;const merged=mergeBuilding(s.group,b.id);this.picks.push(...merged.picks);details=merged.group;}}
+      if(!b.review&&!b.modelled){const gen=genericBuilding(b,sink);b.detailHeight=gen.height;const merged=mergeBuilding(gen.group,b.id);this.picks.push(...merged.picks);details=merged.group;group.add(details);}
       else if(details){
         details.position.y=b.base;
         // Foundation under a hillside building, in world coordinates (the detail
@@ -177,7 +178,7 @@ export class CampusRenderer {
   }
   createDetailed(b){
     const structure=createBuildingStructure(b);
-    if(structure){b.detailHeight=structure.height;this.picks.push(...structure.picks);return structure.group;}
+    if(structure){b.detailHeight=structure.height;const merged=mergeBuilding(structure.group,b.id);this.picks.push(...merged.picks);return merged.group;}
     const p=this.profiles[b.number]||{};const floors=p.floors||4;const height=floors*(p.floorHeight||3.6);b.detailHeight=height;
     const group=new THREE.Group();const wallMat=material(p.wall||'#a48070');
     const lifted=p.style==='pilotis'||p.style==='fins';const lift=lifted?7.2:0;
@@ -222,11 +223,14 @@ export class CampusRenderer {
     return group;
   }
   updateMode(){
+    this.renderer.shadowMap.needsUpdate=true;
     for(const [id,m] of this.models){const showDetail=!!m.details&&this.detailed&&this.view==='3d';m.base.visible=this.view==='3d'&&!showDetail;m.outline.visible=m.base.visible;m.flat.visible=this.view==='2d';m.flatOutline.visible=m.flat.visible;if(m.details)m.details.visible=showDetail;}
     this.needsRender=true;
   }
+  // One finger (or left drag) moves the map; two fingers (or right drag) turn the view, pinch zooms.
+  applyGestures(){const c=this.controls,flat=this.view==='2d';c.mouseButtons.LEFT=THREE.MOUSE.PAN;c.mouseButtons.RIGHT=flat?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;c.touches.ONE=THREE.TOUCH.PAN;c.touches.TWO=flat?THREE.TOUCH.DOLLY_PAN:THREE.TOUCH.DOLLY_ROTATE;}
   setDetail(value){this.detailed=value;this.updateMode()}
-  setView(view){if(this.view===view)return;this.view=view;this.isolate(null);this.controls.enableRotate=view==='3d';this.controls.mouseButtons.LEFT=view==='2d'?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;this.controls.touches.ONE=view==='2d'?THREE.TOUCH.PAN:THREE.TOUCH.ROTATE;const target=this.controls.target.clone();const distance=this.camera.position.distanceTo(target);this.camera.position.copy(target).add(view==='2d'?new THREE.Vector3(0,distance,.01):new THREE.Vector3(-.65,.95,1).normalize().multiplyScalar(distance));this.camera.up.set(0,1,0);this.controls.update();this.updateMode()}
+  setView(view){if(this.view===view)return;this.view=view;this.isolate(null);this.controls.enableRotate=view==='3d';this.applyGestures();const target=this.controls.target.clone();const distance=this.camera.position.distanceTo(target);this.camera.position.copy(target).add(view==='2d'?new THREE.Vector3(0,distance,.01):new THREE.Vector3(-.65,.95,1).normalize().multiplyScalar(distance));this.camera.up.set(0,1,0);this.controls.update();this.updateMode()}
   select(id){if(!id)this.isolate(null);this.selected=id;for(const {el,b} of this.labelElements)el.classList.toggle('selected',b.id===id);for(const [key,m] of this.models){m.flat.material.color.set(key===id?'#5cae4a':this.data.buildings.find(b=>b.id===key).review?'#9ccf8e':this.data.buildings.find(b=>b.id===key).geometryStatus==='schematic'?'#d2bd96':'#c6cecd');m.base.material.emissive.set(key===id?'#1f4a17':'#000000');m.base.material.emissiveIntensity=.15;}
     if(this.selectionOutline){this.scene.remove(this.selectionOutline);this.selectionOutline.geometry.dispose();this.selectionOutline.material.dispose()}
     const b=this.data.buildings.find(b=>b.id===id);if(b){const points=b.footprint.map(([x,z])=>new THREE.Vector3(x,b.base+(this.view==='2d'?1:this.detailed&&b.review?.3:(this.detailed?b.detailHeight||b.height:b.height)+.8),z));this.selectionOutline=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:'#1f776d'}));this.scene.add(this.selectionOutline)}this.needsRender=true;
@@ -266,7 +270,7 @@ export class CampusRenderer {
     this.moveTo(this.offsetForInspector(center,zoom),zoom);
   }
   isolate(id){
-    this.isolated=id;
+    this.isolated=id;this.renderer.shadowMap.needsUpdate=true;
     this.trees.visible=!id&&this.view==='3d';
     for(const [key,m] of this.models)m.group.visible=!id||key===id;
     

@@ -8354,12 +8354,15 @@ function b_300(b){
 
 // 301
 // --- 301동 제1공학관 ---------------------------------------------------------
-// A 15-storey curtain-wall slab (grey-blue reflective glass on a dark mullion
-// grid) over the eastern part of the outline, with recessed full-height slots
+// South end (local -X, next to 302): a 15-storey curtain-wall tower in grey-blue
+// reflective glass on a dark mullion grid, with recessed full-height slots
 // carrying dark ledge boxes, scattered opaque spandrel panels, a white truss
-// crown between the slots on the long faces and a raised centre on the ends.
-// Entrance end: sloped glass canopy on black round columns ("301 ENGINEERING").
-// The western part is a lower five-storey strip-window wing.
+// crown between the slots on the long (west/east) faces and a raised centre on
+// the south end. Entrance on the road (west, local -Z) face at the tower base:
+// sloped glass canopy on black round columns ("301 ENGINEERING", bank kiosk).
+// North end (local +X): a long five-storey glass block with a dark stone base
+// band, strip glazing over light spandrel bands, a curved glass eave along the
+// road front and a tall glass arch/vault projecting toward the road.
 function b_301_face(m,e,lo,hi,o){
   const part=edgePart(m,e),pitch=o.pitch||1.6,row=o.row||1.8,frame=o.frame,dark=o.dark;
   const cuts=[...(o.slots||[]).map(s=>({u0:s.u-s.w/2,u1:s.u+s.w/2,depth:s.depth,slot:s})),...(o.recesses||[])].sort((a,b)=>a.u0-b.u0);
@@ -8367,7 +8370,7 @@ function b_301_face(m,e,lo,hi,o){
   for(const c of cuts){if(c.u0>start)solid.push([start,c.u0]);start=Math.max(start,c.u1);}
   if(start<e.length)solid.push([start,e.length]);
   for(const [a,c] of solid){
-    const mid=(a+c)/2,len=c-a;
+    const mid=(a+c)/2,len=c-a;if(len<.05)continue;
     part('curtain-glass',mid,(lo+hi)/2,len,hi-lo,.1,o.glass,-.05,true);
     const n=Math.max(1,Math.round(len/pitch));
     for(let j=0;j<=n;j++)part('curtain-mullion',a+len*j/n,(lo+hi)/2,.09,hi-lo,.18,frame,.05);
@@ -8388,6 +8391,44 @@ function b_301_face(m,e,lo,hi,o){
     }
   }
 }
+// A group standing on edge e at parameter u: local x runs along the edge and
+// add(...) takes z as the distance outward from the wall.
+function b_301_edgeGroup(m,e,u,sign){
+  const [cx,cz]=e.at(u/e.length),g=new THREE.Group();g.position.set(cx,0,cz);g.rotation.y=e.angle;m.root.add(g);
+  const out=-sign;
+  const add=(name,geo,mat,x,y,z,rx=0)=>{const s=new THREE.Mesh(geo,mat);s.position.set(x,y,z*out);s.rotation.x=rx*out;s.name=name;s.castShadow=true;g.add(s);return s;};
+  return {g,out,add};
+}
+// Low-block floors on one edge between u0 and u1: dark base band, strip floors
+// and a darker top storey (left out where the curved eave takes its place).
+function b_301_lowFace(m,e,u0,u1,o){
+  const part=edgePart(m,e),len=u1-u0,mid=(u0+u1)/2;if(len<.5)return;
+  const {baseH,fh,floors,top,mat}=o;
+  part('low-base-dark-glass',mid,baseH/2,len,baseH,.1,mat.baseGlass,-.6,true);
+  part('low-base-head-band',mid,baseH-.35,len,.7,.45,mat.stone,-.1,true);
+  part('low-base-plinth',mid,.25,len,.5,.4,mat.stone,-.1);
+  const np=Math.max(1,Math.round(len/6));
+  for(let j=0;j<=np;j++){const u=u0+len*j/np;if(o.gap&&u>o.gap[0]-.5&&u<o.gap[1]+.5)continue;part('low-base-stone-pier',u,baseH/2,.9,baseH,.6,mat.stone,-.25,true);}
+  if(o.gap){const gm=(o.gap[0]+o.gap[1])/2,gw=o.gap[1]-o.gap[0];
+    part('parking-ramp-opening-void',gm,1.9,gw,3.8,.1,mat.void,-3.2);
+    for(const u of o.gap)part('parking-opening-jamb',u,1.9,.15,3.8,3.2,mat.stone,-1.6);
+    part('parking-ramp-slab',gm,.1,gw,.2,4,mat.stone,-1.4);}
+  const nm=Math.max(1,Math.round(len/1.6));
+  for(let f=0;f<floors;f++){
+    const y0=baseH+f*fh,topFloor=f===floors-1;
+    if(topFloor&&o.eave)continue;
+    part('low-spandrel-band',mid,y0+.55,len,1.1,.35,mat.panel,-.1,true);
+    const gy0=y0+1.1,gh=fh-1.1;
+    part('low-strip-glass',mid,gy0+gh/2,len,gh,.08,topFloor?mat.topGlass:mat.stripGlass,-.3,true);
+    for(let j=0;j<=nm;j++)part('low-strip-mullion',u0+len*j/nm,gy0+gh/2,.08,gh,.16,mat.frame,-.2);
+    part('low-strip-transom',mid,gy0+2.2,len,.07,.14,mat.frame,-.2);
+  }
+  if(o.eave)part('eave-base-band',mid,baseH+(floors-1)*fh+.2,len,.4,.35,mat.panel,-.1,true);
+  else{
+    part('low-parapet',mid,top+.4,len,.8,.35,mat.panel,-.1,true);
+    part('low-parapet-coping',mid,top+.83,len,.08,.45,mat.frame,-.1);
+  }
+}
 function b_301(b){
   const m=builder(b),{box,polygon}=m;
   const glassT=new THREE.MeshStandardMaterial({color:'#b4c6cf',roughness:.18,metalness:.45});
@@ -8398,31 +8439,55 @@ function b_301(b){
   const core=new THREE.MeshStandardMaterial({color:'#3a4245',roughness:.8});
   const white=new THREE.MeshStandardMaterial({color:'#e7e7e1',roughness:.6,metalness:.2});
   const panel=new THREE.MeshStandardMaterial({color:'#c9ccca',roughness:.6,metalness:.2});
-  const stripGlass=new THREE.MeshStandardMaterial({color:'#4d6670',roughness:.25,metalness:.35});
   const paving=new THREE.MeshStandardMaterial({color:'#b9b3a7',roughness:.95});
-  // Tower ring (eastern part) and low wing ring (western part), from the outline.
-  const tower=[[-12.3,-20.28],[67.23,-19.37],[68.14,15.69],[-12.58,13.63]];
-  const wing=[[-68.15,-20.28],[-20.34,-19.94],[-19.93,-6.19],[-11.9,-6.53],[-12.58,13.63],[-12.5,20.27],[-68.12,19.78]];
-  const ground=4.8,fh=3.6,floors=15,top=ground+fh*(floors-1),wingTop=20.4;
+  const canopyGlass=new THREE.MeshStandardMaterial({color:'#9fc0c2',roughness:.15,metalness:.4});
+  const lowMat={
+    stone:new THREE.MeshStandardMaterial({color:'#34383b',roughness:.7}),
+    baseGlass:new THREE.MeshStandardMaterial({color:'#263238',roughness:.25,metalness:.4}),
+    panel:new THREE.MeshStandardMaterial({color:'#d3d7d6',roughness:.55,metalness:.2}),
+    stripGlass:new THREE.MeshStandardMaterial({color:'#7d9ea8',roughness:.2,metalness:.4}),
+    topGlass:new THREE.MeshStandardMaterial({color:'#4b5c68',roughness:.2,metalness:.45}),
+    frame:new THREE.MeshStandardMaterial({color:'#8d9599',roughness:.45,metalness:.45}),
+    void:new THREE.MeshStandardMaterial({color:'#141618',roughness:1}),
+  };
+  const vaultGlass=new THREE.MeshStandardMaterial({color:'#8fc2c8',roughness:.12,metalness:.35,side:THREE.DoubleSide,transparent:true,opacity:.85});
+  const eaveGlass=new THREE.MeshStandardMaterial({color:'#5a6c78',roughness:.2,metalness:.45,side:THREE.DoubleSide});
+
+  // Footprint split: tower over local -X (south), low block over local +X (north).
+  // Local -Z is the road (west) side.
+  const tower=[[-68.15,-20.28],[-20.34,-19.94],[-19.93,-6.19],[-11.9,-6.53],[-12.58,13.63],[-12.5,20.27],[-68.12,19.78]];
+  const low=[[-12.3,-20.28],[67.23,-19.37],[68.14,15.69],[-12.58,13.63]];
+  const ground=4.8,fh=3.6,floors=15,top=ground+fh*(floors-1);
+  const baseH=4.5,lfh=4.2,lowFloors=4,lowTop=baseH+lfh*lowFloors; // 5 storeys, 21.3 m
+
+  // ================= Tower =================
   const tSign=ringSign(tower),tEdges=ringEdges(tower).edges;
-  // Opaque inner volume set well behind the skin so recesses read as voids.
   polygon('tower-core',offsetRing(tower,tSign,-2.6),0,top,core);
   for(let k=1;k<floors;k++)polygon('tower-floor-edge',offsetRing(tower,tSign,-.25),ground+fh*(k-1)-.15,.3,frame);
   const opt={glass:glassT,frame,dark:opaque,slotMat,seed:301};
+  let west=null;
   for(const e of tEdges){
-    const long=e.length>50,u=e.length;
-    const slots=long?[{u:u*.25,w:2.6,depth:1.5},{u:u*.75,w:2.6,depth:1.5}]:[{u:u*.3,w:2.4,depth:1.5},{u:u*.7,w:2.4,depth:1.5}];
-    const isWest=e.nx<-.8,isEast=e.nx>.8;
-    const lo=isWest?wingTop:0;
-    // Ground storey: entrance end gets a recessed lobby between the slots.
-    const lobby=isEast?[{u0:u*.3+1.2,u1:u*.7-1.2,depth:2.2,mat:backGlass}]:[];
-    if(!isWest)b_301_face(m,e,0,ground,{...opt,slots,recesses:lobby,opaque:0});
+    const u=e.length,part=edgePart(m,e);
+    const isWestMain=e.nz<-.8&&u>30,isEast=e.nz>.8&&u>30,isSouth=e.nx<-.8;
+    const long=isWestMain||isEast;
+    let slots=[];
+    if(long)slots=[{u:u*.25,w:2.6,depth:1.5},{u:u*.75,w:2.6,depth:1.5}];
+    else if(isSouth)slots=[{u:u*.3,w:2.4,depth:1.5},{u:u*.7,w:2.4,depth:1.5}];
+    else if(e.nx>.8&&u>10){ // north end pieces: slots on the 30%/70% lines of the full 40 m end
+      for(const z of [-8,8]){const su=edgeU(e,e.a[0],z);if(su>1.5&&su<u-1.5)slots.push({u:su,w:2.4,depth:1.5});}
+    }
+    // The north face piece that the low block abuts starts above the low roof.
+    const abut=e.nx>.8&&Math.abs(e.a[0]+12)<1.5&&u>15;
+    const lo=abut?lowTop+.9:0;
+    if(isWestMain)west=e;
+    const lobby=isWestMain?[{u0:u*.25+1.3,u1:u*.75-1.3,depth:2.4,mat:backGlass}]:[];
+    if(!abut)b_301_face(m,e,0,ground,{...opt,slots,recesses:lobby,opaque:0});
     b_301_face(m,e,Math.max(lo,ground),top-fh,{...opt,slots});
     if(long){
       // Crown: top storey pulled back behind a white steel truss between slots.
       const crown=[{u0:u*.25+1.3,u1:u*.75-1.3,depth:2.3,mat:backGlass}];
       b_301_face(m,e,top-fh,top+1.3,{...opt,slots,recesses:crown,opaque:0});
-      const part=edgePart(m,e),a=u*.25+1.3,c=u*.75-1.3,n=Math.round((c-a)/3.2);
+      const a=u*.25+1.3,c=u*.75-1.3,n=Math.round((c-a)/3.2);
       part('crown-truss-top-chord',(a+c)/2,top+1.15,c-a,.3,.3,white,.1);
       part('crown-truss-bottom-chord',(a+c)/2,top-fh+.15,c-a,.3,.3,white,.1);
       for(let j=0;j<=n;j++)part('crown-truss-post',a+(c-a)*j/n,top-fh/2+.65,.22,fh+1,.22,white,.1);
@@ -8432,26 +8497,33 @@ function b_301(b){
       }
     }else{
       b_301_face(m,e,top-fh,top+1.3,{...opt,slots});
-      // End faces: centre bay between the slots rises above the side parapets.
-      const part=edgePart(m,e);
-      part('raised-centre-parapet-glass',u/2,top+1.95,u*.4-2.4,1.3,.1,glassT,-.05,true);
-      for(let j=0,n=10;j<=n;j++)part('raised-centre-mullion',u*.3+1.2+(u*.4-2.4)*j/n,top+1.95,.09,1.3,.18,frame,.05);
-      part('raised-centre-coping',u/2,top+2.65,u*.4-2.2,.12,.3,frame,0);
+      if(isSouth){
+        // South end: centre bay between the slots rises above the side parapets.
+        part('raised-centre-parapet-glass',u/2,top+1.95,u*.4-2.4,1.3,.1,glassT,-.05,true);
+        for(let j=0,n=10;j<=n;j++)part('raised-centre-mullion',u*.3+1.2+(u*.4-2.4)*j/n,top+1.95,.09,1.3,.18,frame,.05);
+        part('raised-centre-coping',u/2,top+2.65,u*.4-2.2,.12,.3,frame,0);
+      }else if(abut&&slots.length){
+        // North end: the same raised centre bay, from the notch to the east slot.
+        const c=slots[slots.length-1].u-1.2,n=Math.max(1,Math.round(c/1.6));
+        part('raised-centre-parapet-glass',c/2,top+1.95,c,1.3,.1,glassT,-.05,true);
+        for(let j=0;j<=n;j++)part('raised-centre-mullion',c*j/n,top+1.95,.09,1.3,.18,frame,.05);
+        part('raised-centre-coping',c/2,top+2.65,c+.2,.12,.3,frame,0);
+      }
     }
   }
   for(const [x,z] of tower)box('tower-corner-post',x,(top+1.3)/2,z,.3,top+1.3,.3,frame);
   polygon('tower-roof',offsetRing(tower,tSign,-.2),top,.35,roofMaterial);
-  box('roof-plant-room',30,top+2.4,-2,16,4.4,12,panel,0,true);
-  box('roof-lift-overrun',0,top+2.0,-3,7,3.6,6,panel,0,true);
-  for(let i=0;i<4;i++)box('roof-cooling-unit',44+i*4,top+1.3,6,3,2.2,3,metal);
-  // Entrance canopy on the +X end: sloped glazing on a dark fascia band.
-  const east=tEdges.find(e=>e.nx>.8),sign=tSign;
+  box('roof-plant-room',-42,top+2.4,3,16,4.4,12,panel,0,true);
+  box('roof-lift-overrun',-26,top+2.0,6,7,3.6,6,panel,0,true);
+  for(let i=0;i<4;i++)box('roof-cooling-unit',-62+i*4,top+1.3,-10,3,2.2,3,metal);
+  box('roof-mast',-30,top+4.5,-4,.25,6,.25,frame);
+
+  // Entrance on the road (west) face of the tower, centred between the slots.
   {
-    const [cx,cz]=east.at(.5),g=new THREE.Group();g.position.set(cx,0,cz);g.rotation.y=east.angle;m.root.add(g);
-    const out=-sign,reach=7.5,wid=20,fy=5.2;
-    const add=(name,geo,mat,x,y,z,rx=0)=>{const s=new THREE.Mesh(geo,mat);s.position.set(x,y,z*out);s.rotation.x=rx*out;s.name=name;g.add(s);return s;};
+    const {add}=b_301_edgeGroup(m,west,west.length/2,tSign);
+    const reach=7.5,wid=20,fy=5.2;
     const slopeLen=Math.hypot(reach,4.2),tilt=Math.atan2(4.2,reach);
-    add('sloped-canopy-glass',new THREE.BoxGeometry(wid,.12,slopeLen),new THREE.MeshStandardMaterial({color:'#9fc0c2',roughness:.15,metalness:.4}),0,fy+.8+2.1,reach/2,tilt);
+    add('sloped-canopy-glass',new THREE.BoxGeometry(wid,.12,slopeLen),canopyGlass,0,fy+.8+2.1,reach/2,tilt);
     for(let j=0;j<=8;j++)add('canopy-glazing-bar',new THREE.BoxGeometry(.1,.16,slopeLen),frame,-wid/2+wid*j/8,fy+.82+2.1,reach/2,tilt);
     add('canopy-fascia-band',new THREE.BoxGeometry(wid+.4,1.25,.35),backGlass,0,fy+.3,reach,0);
     add('canopy-side-fascia',new THREE.BoxGeometry(.3,1.25,reach),backGlass,-wid/2,fy+.3,reach/2,0);
@@ -8459,32 +8531,83 @@ function b_301(b){
     add('sign-301',new THREE.BoxGeometry(2.2,.6,.06),new THREE.MeshStandardMaterial({color:'#f2f2ee'}),-5.5,fy+.3,reach+.2,0);
     add('sign-engineering',new THREE.BoxGeometry(7.5,.6,.06),new THREE.MeshStandardMaterial({color:'#e8a33a'}),2,fy+.3,reach+.2,0);
     for(const s of [-1,1])add('canopy-black-round-column',new THREE.CylinderGeometry(.35,.35,fy,10),slotMat,s*(wid/2-1.2),fy/2,reach-.6,0);
-    add('bank-atm-kiosk',new THREE.BoxGeometry(2.4,2.8,1.4),new THREE.MeshStandardMaterial({color:'#1f4d8c'}),6.4,1.4,.2,0);
+    add('entrance-sliding-doors',new THREE.BoxGeometry(6,3,.1),backGlass,-1,1.5,-2.2,0);
+    add('nh-bank-front',new THREE.BoxGeometry(3,3,.12),new THREE.MeshStandardMaterial({color:'#4c9a3f'}),-6.2,1.5,-2.1,0);
+    add('bank-atm-kiosk',new THREE.BoxGeometry(2.4,2.8,1.4),new THREE.MeshStandardMaterial({color:'#1f4d8c'}),5.2,1.4,-1.4,0);
+    add('entrance-steps',new THREE.BoxGeometry(wid-2,.3,2),paving,0,.15,1.2,0);
     add('entrance-paving',new THREE.BoxGeometry(wid+6,.12,reach+6),paving,0,.06,reach/2+2,0);
   }
-  // Low western wing: strip windows over light metal spandrel bands.
-  const wSign=ringSign(wing),wEdges=ringEdges(wing).edges,wf=4.0;
-  polygon('wing-core',offsetRing(wing,wSign,-.6),0,wingTop,core);
-  for(const e of wEdges){
-    const part=edgePart(m,e),n=Math.max(1,Math.round(e.length/3));
-    if(e.length<1.5)continue;
-    if(Math.abs(edgeU(e,-12.3,0)-e.length/2)<1&&e.nx>.8)continue; // shared wall with tower
-    for(let f=0;f<5;f++){
-      const y=f*wf;
-      part('wing-spandrel-band',e.length/2,y+.75,e.length,1.5,.3,panel,-.15,true);
-      part('wing-strip-glass',e.length/2,y+1.5+1.15,e.length,2.3,.08,stripGlass,-.35);
-      part('wing-head-band',e.length/2,y+wf-.1,e.length,.2,.34,panel,-.15,true);
-      for(let j=0;j<=n;j++)part('wing-strip-mullion',e.length*j/n,y+2.65,.1,2.3,.2,frame,-.25);
-    }
-    part('wing-parapet',e.length/2,wingTop+.5,e.length,1,.3,panel,-.15,true);
+
+  // ================= Low north block =================
+  const lSign=ringSign(low),lEdges=ringEdges(low).edges;
+  const R=lfh,eaveY=lowTop-R; // the top storey on the road front is a curved glass eave
+  const lw=lEdges.find(e=>e.nz<-.8); // road (west) face
+  const vaultU=50,vaultR=7.5,vaultProj=5.2,spring=16;
+  const roofRing=low.map(([x,z])=>[x,z<-15?z+R:z]);
+  polygon('low-core',offsetRing(low,lSign,-.9),0,eaveY,core);
+  polygon('low-core-top',offsetRing(roofRing,lSign,-.9),eaveY,R-.1,core);
+  polygon('low-roof',offsetRing(roofRing,lSign,-.15),lowTop-.3,.3,roofMaterial);
+  for(let k=1;k<=lowFloors;k++)polygon('low-floor-slab',offsetRing(low,lSign,-.3),baseH+lfh*(k-1)-.2,.25,slotMat);
+  const lo={baseH,fh:lfh,floors:lowFloors,top:lowTop,mat:lowMat};
+  for(const e of lEdges){
+    const u=e.length;
+    if(e===lw){b_301_lowFace(m,e,0,u,{...lo,eave:true,gap:[16,23.5]});continue;}
+    let u0=0,u1=u;
+    // The south end abuts the tower except where it faces the tower's notch.
+    if(e.nx<-.8)u0=Math.min(edgeU(e,-12.4,-6.5),u-.1);
+    if(Math.abs(e.nx)>.8){
+      // End faces: the last R metres at the road corner stop under the eave.
+      const roadAtStart=edgeU(e,e.a[0],-19.8)<u/2;
+      if(roadAtStart){b_301_lowFace(m,e,0,R,{...lo,eave:true});b_301_lowFace(m,e,R,u1,lo);}
+      else{b_301_lowFace(m,e,u0,u-R,lo);b_301_lowFace(m,e,u-R,u,{...lo,eave:true});}
+    }else b_301_lowFace(m,e,u0,u1,lo);
   }
-  polygon('wing-roof',offsetRing(wing,wSign,-.3),wingTop-.1,.3,roofMaterial);
-  for(let i=0;i<3;i++)box('wing-roof-skylight',-56+i*14,wingTop+.7,0,8,1.2,6,stripGlass);
-  box('wing-roof-plant',-30,wingTop+1.5,8,10,3,7,panel,0,true);
-  // Entry court in the south notch of the wing.
-  const notch=wEdges.find(e=>e.nx>.8&&e.length>10&&e.length<15);
-  if(notch)porch(m,notch,notch.length/2,{w:6,h:3.2,reach:2.2,mat:panel,glass:backGlass,steps:2});
-  return m.finish(top+3,['15-storey-curtain-wall-slab','recessed-slots-with-ledge-boxes','opaque-spandrel-scatter','white-truss-crown','raised-end-parapets','sloped-glass-entrance-canopy','five-storey-strip-window-wing','roof-plant']);
+  // Curved eave and end caps on the road face, interrupted by the vault.
+  {
+    const e=lw,u=e.length,segs=6,pts=[];
+    for(let k=0;k<=segs;k++){const t=k/segs*Math.PI/2;pts.push([-R+R*Math.cos(t),eaveY+R*Math.sin(t)]);}
+    const ranges=[[0,vaultU-vaultR-.2],[vaultU+vaultR+.2,u]];
+    for(const [a,c] of ranges){
+      const {add}=b_301_edgeGroup(m,e,(a+c)/2,lSign),w=c-a;
+      for(let k=0;k<segs;k++){
+        const [z0,y0]=pts[k],[z1,y1]=pts[k+1],L=Math.hypot(z1-z0,y1-y0),al=Math.atan2(-(y1-y0),z1-z0);
+        add('curved-eave-glass',new THREE.BoxGeometry(w,.12,L),eaveGlass,0,(y0+y1)/2,(z0+z1)/2,al);
+        add('curved-eave-transom',new THREE.BoxGeometry(w,.16,.14),lowMat.frame,0,y0,z0+.05,0);
+      }
+      const nr=Math.max(1,Math.round(w/3.2));
+      for(let j=0;j<=nr;j++)for(let k=0;k<segs;k++){
+        const [z0,y0]=pts[k],[z1,y1]=pts[k+1],L=Math.hypot(z1-z0,y1-y0),al=Math.atan2(-(y1-y0),z1-z0);
+        add('curved-eave-rib',new THREE.BoxGeometry(.12,.2,L),lowMat.frame,-w/2+w*j/nr,(y0+y1)/2,(z0+z1)/2+.04,al);
+      }
+    }
+    // Quarter-round end caps where the eave meets the end walls.
+    for(const uc of [0,u]){
+      const {g,out}=b_301_edgeGroup(m,e,uc,lSign);
+      const sh=new THREE.Shape([new THREE.Vector2(0,eaveY),...pts.map(([z,y])=>new THREE.Vector2(-z*out,y)),new THREE.Vector2(R*out,eaveY)]);
+      const cap=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:'#d3d7d6',roughness:.55,side:THREE.DoubleSide}));
+      cap.rotation.y=Math.PI/2;cap.name='eave-end-cap';g.add(cap);
+    }
+    // Glass arch / barrel vault projecting toward the road.
+    const {add}=b_301_edgeGroup(m,e,vaultU,lSign),len=vaultProj+R+2.5,zc=vaultProj-len/2;
+    const cyl=new THREE.CylinderGeometry(vaultR,vaultR,len,20,1,true,Math.PI/2,Math.PI);cyl.rotateX(Math.PI/2);
+    add('glass-arch-vault',cyl,vaultGlass,0,spring,zc,0);
+    add('glass-arch-front',new THREE.CircleGeometry(vaultR,20,0,Math.PI),vaultGlass,0,spring,vaultProj,0);
+    add('glass-arch-lower-front',new THREE.BoxGeometry(vaultR*2,spring,.12),vaultGlass,0,spring/2,vaultProj,0);
+    for(const s of [-1,1])add('glass-arch-side',new THREE.BoxGeometry(.12,spring,vaultProj),vaultGlass,s*vaultR,spring/2,vaultProj/2,0);
+    for(let j=0;j<=8;j++)add('arch-front-mullion',new THREE.BoxGeometry(.14,spring,.2),lowMat.frame,-vaultR+vaultR*2*j/8,spring/2,vaultProj+.05,0);
+    for(let y=baseH;y<spring;y+=lfh)add('arch-front-transom',new THREE.BoxGeometry(vaultR*2,.18,.22),lowMat.frame,0,y,vaultProj+.05,0);
+    for(const zr of [vaultProj+.05,vaultProj/2,0,-R])add('arch-rib',new THREE.TorusGeometry(vaultR,.14,4,20,Math.PI),lowMat.frame,0,spring,zr,0);
+    for(let k=1;k<6;k++){const t=k/6*Math.PI;
+      add('arch-purlin',new THREE.BoxGeometry(.14,.14,len),lowMat.frame,vaultR*Math.cos(t),spring+vaultR*Math.sin(t),zc,0);}
+    add('arch-front-spring-beam',new THREE.BoxGeometry(vaultR*2+.3,.35,.3),lowMat.frame,0,spring,vaultProj+.05,0);
+    add('arch-entry-doors',new THREE.BoxGeometry(5,3,.1),lowMat.baseGlass,0,1.5,vaultProj+.1,0);
+    add('arch-forecourt',new THREE.BoxGeometry(vaultR*2+6,.12,5),paving,0,.06,vaultProj+2.5,0);
+  }
+  // Rooftop plant on the low block.
+  box('low-roof-plant',30,lowTop+1.4,4,12,2.8,8,panel,0,true);
+  box('low-roof-plant',52,lowTop+1.1,6,8,2.2,6,panel,0,true);
+  for(let i=0;i<3;i++)box('low-roof-skylight',0+i*10,lowTop+.5,4,6,1,5,lowMat.stripGlass);
+  return m.finish(top+3,['15-storey-curtain-wall-tower','recessed-slots-with-ledge-boxes','opaque-spandrel-scatter','white-truss-crown','raised-south-end-parapet','sloped-glass-entrance-canopy-west','five-storey-glass-block','dark-base-band','strip-glazing','curved-glass-eave','glass-arch-vault','parking-ramp-opening','roof-plant']);
 }
 
 // 302
@@ -14766,7 +14889,13 @@ function b_61(b){
 // through-gate where the bar's lowest storey is cut away (notch) over the
 // passage. Along the courtyard side a two-storey glazed reading hall with a
 // roof terrace sits under the bar, a granite mass rising behind it.
-// Estimated: exact bar depth (kept to the mapped strip), notch width, rooftop
+// Rear (towards 본관, +Z): the granite body steps back under the bar - a
+// ground storey of louvres, service doors and a recessed entry, deep slot
+// windows above, a glazed corridor on light slab edges with two glazed link
+// bridges across to 본관, and a roof terrace with glass guard and a ribbon
+// window in the dark void below the soffit (panel joints, downlights). In the
+// gate a glazed lift tower and an open bridge to 본관 off the stair-top plaza.
+// Estimated: rear opening rhythm and link-bridge positions, exact bar depth (kept to the mapped strip), notch width, rooftop
 // plant, positions of the small granite openings.
 function b_62_1(b){
   const m=builder(b),{box,polygon}=m;
@@ -14799,6 +14928,14 @@ function b_62_1(b){
     box('soffit-joint',(x0+G0)/2,B0-.01,z,G0-x0-.6,.04,.07,soffitLine);
     box('soffit-joint',(G1+x1)/2,B0-.01,z,x1-G1-.6,.04,.07,soffitLine);
   }
+  // ceiling panel joints across the soffit and rows of recessed downlights
+  const lampS=tone('#fff1cc',.4);
+  for(let x=x0+2.4;x<x1-1;x+=4.8){
+    if(x>G0-.5&&x<G1+.5)continue;
+    box('soffit-panel-joint',x,B0-.01,0,.07,.04,D-.6,soffitLine);
+    for(const z of [-4.6,-1.5,1.5,4.6])box('soffit-downlight',x+2.4,B0-.03,z,.45,.04,.45,lampS);
+  }
+  for(let x=G0+2.4;x<G1;x+=3.2)for(const z of [-3.5,0,3.5])box('notch-soffit-downlight',x,N1-.03,z,.45,.04,.45,lampS);
   // ---------------- Folded strip skin ----------------
   // Each column is a vertical strip turned a little off the facade plane (the
   // pleat), split into blue glass and metal pieces whose phase shifts column by
@@ -14843,7 +14980,7 @@ function b_62_1(b){
   box('roof-vent-drum',22,B1+.8,-1.5,1.6,1.4,1.6,steel);
   for(const x of [-40,-30,30])box('roof-ahu',x,B1+.8,2,3.2,1.5,2,tone('#b4b6b2',.7,.3));
   // ---------------- Granite tower under the cantilevered end ----------------
-  const TW=TX1-TX0;
+  const TW=TX1-TX0,louvT=tone('#9fa3a3',.6,.3);
   box('granite-tower',(TX0+TX1)/2,B0/2,0,TW,B0,D-.6,granite,0,true);
   for(let y=1.5;y<B0;y+=1.5)for(const s of [-1,1]){
     box('tower-stone-joint',(TX0+TX1)/2,y,s*(D/2-.29),TW+.02,.05,.04,graniteJ);
@@ -14862,26 +14999,114 @@ function b_62_1(b){
   endFace('tower-louvre-slot',5.3,4.6,1.0,true);
   box('tower-service-door',TX0-.06,1.2,2.4,.1,2.4,1.8,tone('#3a3c3e',.6,.3));
   for(const s of [-1,1]){ // side faces: a single slot each
-    box('tower-side-louvre',(TX0+TX1)/2,9,s*(D/2-.25),4,1,.1,tone('#9fa3a3',.6,.3));
+    box('tower-side-louvre',(TX0+TX1)/2,9,s*(D/2-.25),4,1,.1,louvT);
     box('tower-side-window',(TX0+TX1)/2,B0-2.6,s*(D/2-.25),6,2.2,.1,blue);
   }
+  // tower face towards 본관: stacked louvre slots, stone joints, service door
+  for(const y of [5.3,12.6])box('tower-rear-louvre',(TX0+TX1)/2,y,D/2-.25,4,1,.1,louvT);
+  for(const y of [5.3,9,12.6])for(let x=(TX0+TX1)/2-1.8;x<=(TX0+TX1)/2+1.8;x+=.4)box('tower-rear-louvre-blade',x,y,D/2-.17,.05,.9,.1,steel);
+  for(let x=TX0+1.2;x<TX1;x+=1.4)box('tower-rear-stone-joint',x,B0/2,D/2-.28,.04,B0,.04,graniteJ);
+  box('tower-rear-door',TX1-3,1.3,D/2-.25,2,2.6,.1,tone('#3a3c3e',.6,.3));
+  box('tower-rear-door-canopy',TX1-3,2.75,D/2+.3,2.8,.15,1.1,steel);
   // concrete ramp/stair with balusters against the tower's courtyard side
   for(let i=0;i<10;i++)box('tower-side-step',TX1+1+i*.9,.08+i*.15,z0-1.6,.9,.16+i*.3,2.6,paving);
   for(let i=0;i<=9;i++)box('tower-stair-baluster',TX1+1+i*.9,.6+i*.15+.4,z0-2.9,.05,1,.05,steel);
   box('tower-stair-handrail',TX1+5.1,1.9+.6,z0-2.9,9.2,.05,.05,steel,0);
   // ---------------- Middle: granite mass and glazed reading hall ----------------
-  const MX0=TX1,MX1=G0,MZ=-1.2;
-  box('granite-back-mass',(MX0+MX1)/2,B0/2,(MZ+z1-.3)/2,MX1-MX0,B0,z1-.3-MZ,granite,0,true);
-  for(let y=3;y<B0;y+=1.5)box('back-mass-joint',(MX0+MX1)/2,y,z1-.29,MX1-MX0,.05,.04,graniteJ);
-  // library-side punched windows (sparse, deep)
-  for(let f=0;f<4;f++)for(let x=MX0+4;x<MX1-3;x+=7.5){
-    const y=2.2+f*4.1;
-    box('back-mass-window',x,y,z1-.42,3.2,1.6,.06,blue);
-    box('back-mass-window-reveal',x,y+.86,z1-.33,3.4,.12,.25,graniteL);
+  const MX0=TX1,MX1=G0,MZ=-1.2,ML=MX1-MX0,MC=(MX0+MX1)/2;
+  const slabL=tone('#d9d6ce',.85),dark=tone('#22272a',.95),louv=tone('#9fa3a3',.6,.3),glassR=tone('#557a82',.2,.4);
+  const lamp=tone('#fff3d2',.4),doorM=tone('#3a3c3e',.6,.3);
+  // Rear (towards 본관, +Z) section, stepping back as it rises under the bar:
+  //   0–9 m  granite body with louvres, service doors and deep slot windows
+  //   9–14 m glazed corridor on a light slab, link bridges across to 본관
+  //   14–18 m roof terrace with glass guard in the dark void under the bar,
+  //           granite back wall with a ribbon window
+  const RF=5.0,RD=.4,ZG=6.1,ZE=6.45,CY0=9,CY1=13.5,TY=14.0;
+  box('rear-lower-body',MC,CY0/2,(MZ+RF)/2,ML,CY0,RF-MZ,granite,0,true);
+  box('rear-corridor-core',MC,(CY0+TY)/2,(MZ+2.6)/2,ML,TY-CY0,2.6-MZ,granite,0,true);
+  box('rear-upper-back-wall',MC,(TY+B0)/2,(MZ+1.2)/2,ML,B0-TY,1.2-MZ,granite,0,true);
+  // facade band with real openings: piers, sills and lintels around each opening
+  function band(name,y0,y1,zf,ops){
+    let cur=MX0;const zc=zf+RD/2;
+    const pier=(a,c)=>{if(c-a>.05)box(name+'-pier',(a+c)/2,(y0+y1)/2,zc,c-a,y1-y0,RD,granite,0,true);};
+    for(const o of ops){
+      const l=o.x-o.w/2,r=o.x+o.w/2;pier(cur,l);cur=r;
+      if(o.b>y0)box(name+'-sill',o.x,(y0+o.b)/2,zc,o.w,o.b-y0,RD,granite);
+      if(o.t<y1)box(name+'-lintel',o.x,(o.t+y1)/2,zc,o.w,y1-o.t,RD,granite);
+      const h=o.t-o.b,ym=(o.b+o.t)/2;
+      if(o.k==='win'){
+        box(name+'-glass',o.x,ym,zf+.04,o.w,h,.06,blue);
+        box(name+'-mullion',o.x,ym,zf+.09,.06,h,.06,mull);
+        box(name+'-transom',o.x,o.b+h*.72,zf+.09,o.w,.06,.06,mull);
+        box(name+'-stone-sill',o.x,o.b-.05,zf+RD*.6,o.w+.2,.1,RD*1.2,graniteL);
+      }else if(o.k==='louvre'){
+        box(name+'-louvre-back',o.x,ym,zf+.03,o.w,h,.05,dark);
+        for(let yy=o.b+.12;yy<o.t;yy+=.22)box(name+'-louvre-blade',o.x,yy,zf+.15,o.w,.05,.14,louv);
+      }else if(o.k==='door'){
+        box(name+'-door',o.x,ym,zf+.04,o.w,h,.06,doorM);
+        box(name+'-door-frame',o.x,o.t-.04,zf+.08,o.w,.08,.08,steel);
+      }else if(o.k==='entry'){
+        box(name+'-entry-recess',o.x,ym,zf-.7,o.w,h,.1,dark);
+        box(name+'-entry-doors',o.x,ym-.3,zf-.6,o.w-.6,h-.6,.06,tone('#6d8a8e',.2,.4));
+        for(let xx=o.x-o.w/2+.9;xx<o.x+o.w/2-.6;xx+=1.1)box(name+'-entry-mullion',xx,ym-.3,zf-.55,.06,h-.6,.06,steel);
+        box(name+'-entry-soffit',o.x,o.t-.05,zf-.3,o.w,.1,.8,graniteL);
+        for(const s of [-1,1])box(name+'-entry-cheek',o.x+s*(o.w/2-.05),ym,zf-.3,.1,h,.8,graniteJ);
+      }
+    }
+    pier(cur,MX1);
   }
-  // courtyard face above the hall: long dark window slot under the bar
-  box('upper-slot-window',(MX0+MX1)/2,13.2,MZ-.04,MX1-MX0-4,1.6,.08,blue);
-  for(let x=MX0+3;x<MX1-2;x+=1.8)box('upper-slot-mullion',x,13.2,MZ-.1,.06,1.6,.06,mull);
+  const gOps=[];
+  for(let i=0;i<9;i++){
+    const x=MX0+4.6+i*8.6;
+    if(i===4)gOps.push({x,w:4.6,b:0,t:3.4,k:'entry'});
+    else gOps.push(i%2?{x,w:1.8,b:0,t:2.6,k:'door'}:{x,w:3.2,b:1.9,t:3.5,k:'louvre'});
+  }
+  band('rear-ground',0,4.5,RF,gOps);
+  const wOps=[];for(let x=MX0+2.6;x<MX1-1.5;x+=3.6)wOps.push({x,w:1.2,b:5.3,t:8.3,k:'win'});
+  band('rear-second',4.5,CY0-.3,RF,wOps);
+  box('rear-string-course',MC,4.5,RF+RD+.06,ML,.22,.14,graniteL);
+  box('rear-plinth',MC,.25,RF+RD+.05,ML,.5,.12,graniteJ);
+  // glazed corridor (light slab edges, mullions, transom), dark interior behind
+  box('rear-corridor-floor-slab',MC,CY0-.15,(RF+ZE)/2,ML+.2,.6,ZE-RF,slabL,0,true);
+  box('rear-corridor-roof-slab',MC,CY1+.25,(1.2+ZE)/2,ML+.2,.5,ZE-1.2,slabL,0,true);
+  box('rear-corridor-interior',MC,(CY0+CY1)/2,2.64,ML,CY1-CY0,.06,dark);
+  box('rear-corridor-ceiling-light',MC,CY1-.05,4.2,ML-1,.06,.25,lamp);
+  box('rear-corridor-glass',MC,(CY0+.15+CY1)/2,ZG,ML,CY1-CY0-.15,.06,glassR,0,true);
+  for(let x=MX0+.2;x<=MX1;x+=1.5)box('rear-corridor-mullion',x,(CY0+CY1)/2,ZG+.06,.08,CY1-CY0,.16,mull);
+  for(const y of [CY0+.25,CY0+1.15,CY1-1.0])box('rear-corridor-transom',MC,y,ZG+.06,ML,.07,.14,mull);
+  // roof terrace on the corridor, in the void under the bar
+  box('rear-terrace-deck',MC,TY+.05,(1.2+ZE)/2,ML,.1,ZE-1.3,terrace);
+  box('rear-terrace-glass-guard',MC,TY+.6,ZE-.12,ML,1.1,.05,tone('#a9c0c2',.2,.3));
+  box('rear-terrace-handrail',MC,TY+1.18,ZE-.12,ML,.06,.08,steel);
+  for(let x=MX0+.3;x<=MX1;x+=3)box('rear-terrace-post',x,TY+.6,ZE-.08,.06,1.1,.06,steel);
+  for(let x=MX0+8;x<MX1-6;x+=15){box('rear-terrace-planter',x,TY+.45,3.6,4,.8,1.2,graniteL);box('rear-terrace-planting',x,TY+.9,3.6,3.7,.2,.9,green);}
+  for(let x=MX0+12;x<MX1-8;x+=15)for(const dx of [-1.2,1.2])box('rear-terrace-bench',x+dx+7.5,TY+.25,4.8,1.6,.4,.5,tone('#8b7a62',.8));
+  // granite back wall of the void: ribbon window with doors onto the terrace
+  box('rear-ribbon-glass',MC,15.8,1.23,ML-2,2.2,.06,blue);
+  for(let x=MX0+1;x<=MX1-1;x+=1.8)box('rear-ribbon-mullion',x,15.8,1.28,.07,2.2,.06,mull);
+  box('rear-ribbon-sill',MC,14.65,1.35,ML-2,.1,.3,graniteL);
+  for(let x=MX0+10;x<MX1-5;x+=20)box('rear-terrace-door',x,15.3,1.25,1.8,2.5,.07,tone('#6d8a8e',.2,.4));
+  box('rear-void-shadow-band',MC,17.3,1.24,ML,1.2,.05,dark);
+  // glazed link bridges across the gap to 본관 at corridor level
+  const bridgeS=tone('#b9b6ae',.85);
+  const zB=x=>9.2+(x+44.3)/88.5*1.1-.2; // 본관's facing wall (mapped)
+  for(const bx of [-24,12]){
+    const ze=zB(bx),zc=(ZE+ze)/2,L=ze-ZE+.1,w=4;
+    box('link-bridge-floor',bx,CY0-.1,zc,w,.6,L,bridgeS,0,true);
+    box('link-bridge-roof',bx,CY1-.6,zc,w+.2,.45,L,bridgeS,0,true);
+    box('link-bridge-end-frame',bx,(CY0+CY1-.8)/2,ze-.05,w+.2,CY1-CY0-.4,.15,granite);
+    box('link-bridge-floor-band',bx,CY0+.35,zc,w-.2,.08,L,mull);
+    for(const s of [-1,1]){
+      box('link-bridge-glass',bx+s*w/2,(CY0+CY1-.8)/2,zc,.06,CY1-CY0-1.2,L,glassR);
+      for(let i=0;i<=3;i++)box('link-bridge-mullion',bx+s*(w/2+.04),(CY0+CY1-.8)/2,ZE+i*(L-.1)/3,.08,CY1-CY0-1.2,.08,mull);
+    }
+    box('link-bridge-interior',bx,(CY0+CY1-.8)/2,zc,w-.3,.05,L,dark);
+  }
+  // courtyard face above the hall: glazed corridor band between light slab edges
+  box('court-corridor-slab-lower',MC,11.9,MZ-.18,ML,.45,.4,slabL);
+  box('court-corridor-slab-upper',MC,14.6,MZ-.18,ML,.45,.4,slabL);
+  box('upper-slot-window',MC,13.25,MZ-.04,ML-.4,2.25,.08,blue);
+  for(let x=MX0+.8;x<MX1;x+=1.5)box('upper-slot-mullion',x,13.25,MZ-.1,.06,2.25,.08,mull);
   // two-storey glazed reading hall projecting into the courtyard
   const HZ0=z0-3.4,HH=8.6;
   box('hall-floor-plate',(MX0+MX1)/2,4.3,(HZ0+MZ)/2,MX1-MX0-.4,.3,MZ-HZ0-.4,core);
@@ -14907,7 +15132,8 @@ function b_62_1(b){
   const PL=4.5; // raised plaza level in the gate
   box('gate-plaza',(G0+G1)/2,PL/2,0,G1-G0,PL,D,graniteL,0,true);
   box('gate-plaza-paving',(G0+G1)/2,PL+.03,0,G1-G0,.06,D,paving);
-  for(const s of [-1,1])box('gate-guard-rail',(G0+G1)/2,PL+.55,s*(D/2-.1),G1-G0,1.1,.05,tone('#a9c0c2',.2,.3));
+  box('gate-guard-rail',(G0+G1)/2,PL+.55,-(D/2-.1),G1-G0,1.1,.05,tone('#a9c0c2',.2,.3));
+  for(const [a,c] of [[G0+5.6,35],[40,G1]])box('gate-guard-rail',(a+c)/2,PL+.55,D/2-.1,c-a,1.1,.05,tone('#a9c0c2',.2,.3));
   // gate side walls: granite returns of the tower-side mass and the entrance block
   box('gate-west-wall-reveal',G0+.2,(PL+B0)/2,0,.4,B0-PL,D-1,granite,0,true);
   for(let y=PL+2;y<B0;y+=4)box('gate-west-window',G0+.42,y,0,.06,1.4,5,blue);
@@ -14933,9 +15159,38 @@ function b_62_1(b){
     for(let i=0;i<=6;i++){const t=i/6;box('stair-rail-post',SX1-t*(SX1-SX0),PL*t+.5,z,.05,1,.05,steel);}
   }
   box('stair-cheek-wall',(SX0+SX1)/2,PL/2+.4,z1+.1,SX1-SX0,PL*.6,.35,granite,0,true);
+  // gate, 본관 side: glazed lift/stair tower in the west corner and an open
+  // bridge with glass guards from the stair-top plaza across to 본관
+  const GT0=G0+.5,GT1=G0+5.5,GZ0=2.2,GZ1=z1-.4;
+  box('gate-glass-tower-core',(GT0+GT1)/2,(PL+N1)/2,(GZ0+GZ1)/2,GT1-GT0-.4,N1-PL,GZ1-GZ0-.4,dark,0,true);
+  box('gate-glass-tower-front',(GT0+GT1)/2,(PL+N1)/2,GZ1,GT1-GT0,N1-PL,.06,glassR);
+  box('gate-glass-tower-side',GT1,(PL+N1)/2,(GZ0+GZ1)/2,.06,N1-PL,GZ1-GZ0,glassR);
+  for(let x=GT0+.1;x<=GT1;x+=1.25)box('gate-glass-tower-mullion',x,(PL+N1)/2,GZ1+.05,.07,N1-PL,.08,mull);
+  for(let y=PL+4.5;y<N1;y+=4.5){box('gate-glass-tower-slab',(GT0+GT1)/2,y,GZ1+.04,GT1-GT0,.25,.1,slabL);box('gate-glass-tower-slab',GT1+.04,y,(GZ0+GZ1)/2,.1,.25,GZ1-GZ0,slabL);}
+  {const bx=37.5,ze=zB(bx),zc=(z1+ze)/2,L=ze-z1+.2,w=5;
+    box('gate-link-bridge-deck',bx,PL-.35,zc,w,.7,L,graniteL,0,true);
+    box('gate-link-bridge-paving',bx,PL+.02,zc,w,.04,L,paving);
+    for(const s of [-1,1]){box('gate-link-bridge-guard',bx+s*w/2,PL+.55,zc,.05,1.1,L,tone('#a9c0c2',.2,.3));box('gate-link-bridge-rail',bx+s*w/2,PL+1.12,zc,.08,.06,L,steel);}
+  }
+  // entrance block face above the grand stair: slot windows and a louvre
+  for(const x of [53,56.5,60]){
+    box('entrance-block-slot-window',x,12.5,.03,1.1,5,.06,blue);
+    box('entrance-block-slot-reveal',x,15.05,.15,1.4,.12,.3,graniteL);
+    box('entrance-block-slot-reveal',x,9.95,.15,1.4,.12,.3,graniteL);
+    for(const s of [-1,1])box('entrance-block-slot-jamb',x+s*.62,12.5,.15,.12,5.2,.3,graniteL);
+  }
+  box('entrance-block-louvre',56.5,7,.03,6,1,.06,dark);
+  for(let yy=6.62;yy<7.5;yy+=.22)box('entrance-block-louvre-blade',56.5,yy,.12,6,.05,.14,louv);
+  for(let y=6;y<B0;y+=1.5)box('entrance-block-rear-joint',(EX+x1)/2,y,.02,x1-EX,.05,.04,graniteJ);
+  // forecourt at the stair foot towards 본관: paving, planters, benches, steps
+  const FZ0=z1+.3,FZ1=z1+3.2;
+  box('forecourt-paving',(G1+x1)/2+2,.04,(FZ0+FZ1)/2,x1-G1-4,.08,FZ1-FZ0,paving);
+  for(const x of [53,59]){box('forecourt-planter',x,.4,FZ1-1,3.6,.8,1.6,graniteL);box('forecourt-planting',x,.85,FZ1-1,3.3,.2,1.3,green);}
+  box('forecourt-bench',56,.25,FZ0+.6,2.4,.45,.6,tone('#8b7a62',.8));
+  for(let i=0;i<3;i++)box('forecourt-step',62.6,.1+i*.15,FZ0+.4+i*.5,2.4,.2+i*.3,.5,step);
   // ground plinth along the library side under the overhang
   box('library-side-walk',(MX0+MX1)/2,.04,z1+1.2,MX1-MX0,.08,2.4,paving);
-  return m.finish(B1+3.4,['folded-metal-glass-checker-skin','lifted-four-storey-bar','cantilever-over-granite-tower','through-gate-with-notch','grand-stair','glazed-reading-hall-with-roof-terrace','granite-entrance-block','rooftop-plant-room']);
+  return m.finish(B1+3.4,['folded-metal-glass-checker-skin','lifted-four-storey-bar','cantilever-over-granite-tower','through-gate-with-notch','grand-stair','glazed-reading-hall-with-roof-terrace','granite-entrance-block','rooftop-plant-room','rear-glazed-corridor-and-terrace','link-bridges-to-main-library','soffit-downlights']);
 }
 
 // 62
