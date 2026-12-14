@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261212-e';
-import { mergeBuilding } from './optimize.js?v=20261212-e';
-import { roadsideTrees } from './landscape.js';
-import { Terrain } from './terrain.js?v=20261212-e';
-import { genericBuilding, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261212-e';
+import { createBuildingStructure } from './building-structures.js?v=20261214-a';
+import { mergeBuilding } from './optimize.js?v=20261214-a';
+import { roadsideTrees } from './landscape.js?v=20261214-a';
+import { Terrain } from './terrain.js?v=20261214-a';
+import { genericBuilding, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261214-a';
 
 const UP = new THREE.Vector3(0,1,0);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -159,8 +159,8 @@ export class CampusRenderer {
       const base=new THREE.Mesh(geometryOf(b.footprint,b.height+sink,b.holes),baseMat);base.position.y=b.base-sink;base.castShadow=true;base.receiveShadow=true;base.userData.id=b.id;group.add(base);this.picks.push(base);
       const outline=new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry,25),new THREE.LineBasicMaterial({color:b.review?'#59958b':'#b9c3c1',transparent:true,opacity:.45}));outline.position.copy(base.position);group.add(outline);
       const flat=new THREE.Mesh(geometryOf(b.footprint,0,b.holes),new THREE.MeshBasicMaterial({color:b.review?'#9ccf8e':b.geometryStatus==='schematic'?'#d2bd96':'#c6cecd'}));flat.position.y=b.base+.7;flat.visible=false;flat.userData.id=b.id;group.add(flat);this.picks.push(flat);
-      const flatOutline=new THREE.LineSegments(new THREE.EdgesGeometry(geometryOf(b.footprint,0,b.holes)),new THREE.LineBasicMaterial({color:b.review?'#6aa85b':'#a2b0b0'}));flatOutline.position.y=b.base+.72;flatOutline.visible=false;group.add(flatOutline);
-      let details=b.review?this.createDetailed(b):null,m_details=details;
+      const flatOutline=new THREE.LineSegments(new THREE.EdgesGeometry(flat.geometry),new THREE.LineBasicMaterial({color:b.review?'#6aa85b':'#a2b0b0'}));flatOutline.position.y=b.base+.72;flatOutline.visible=false;group.add(flatOutline);
+      let details=b.review?this.createDetailed(b):null;
       // Buildings beyond 35동 use their photo-reference model when one exists;
       // the rest (sheds, off-campus context) keep the generic façade.
       if(!b.review&&!b.context){const s=createBuildingStructure(b);if(s){b.modelled=true;b.detailHeight=s.height;const merged=mergeBuilding(s.group,b.id);this.picks.push(...merged.picks);details=merged.group;}}
@@ -169,10 +169,13 @@ export class CampusRenderer {
         details.position.y=b.base;
         // Foundation under a hillside building, in world coordinates (the detail
         // group itself is rotated into the building's own frame).
-        if(sink>1.6){const plinth=new THREE.Mesh(geometryOf(b.footprint,sink,b.holes),material('#bdbab0'));plinth.position.y=b.base-sink;plinth.castShadow=true;plinth.receiveShadow=true;plinth.userData.id=b.id;const holder=new THREE.Group();holder.add(plinth,details);this.picks.push(plinth);m_details=holder;}
-        group.add(m_details);details=m_details;
+        if(sink>1.6){const plinth=new THREE.Mesh(geometryOf(b.footprint,sink,b.holes),material('#bdbab0'));plinth.position.y=b.base-sink;plinth.castShadow=true;plinth.receiveShadow=true;plinth.userData.id=b.id;const holder=new THREE.Group();holder.add(plinth,details);this.picks.push(plinth);details=holder;}
+        group.add(details);
       }
-      this.models.set(b.id,{group,base,outline,flat,flatOutline,details});this.scene.add(group);
+      // Only visibility and materials change after construction.
+      group.updateMatrixWorld(true);
+      group.traverse(o=>{o.matrixAutoUpdate=false;});
+      this.models.set(b.id,{b,group,base,outline,flat,flatOutline,details});this.scene.add(group);
     }
     this.updateMode();
   }
@@ -231,7 +234,7 @@ export class CampusRenderer {
   applyGestures(){const c=this.controls,flat=this.view==='2d';c.mouseButtons.LEFT=THREE.MOUSE.PAN;c.mouseButtons.RIGHT=flat?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;c.touches.ONE=THREE.TOUCH.PAN;c.touches.TWO=flat?THREE.TOUCH.DOLLY_PAN:THREE.TOUCH.DOLLY_ROTATE;}
   setDetail(value){this.detailed=value;this.updateMode()}
   setView(view){if(this.view===view)return;this.view=view;this.isolate(null);this.controls.enableRotate=view==='3d';this.applyGestures();const target=this.controls.target.clone();const distance=this.camera.position.distanceTo(target);this.camera.position.copy(target).add(view==='2d'?new THREE.Vector3(0,distance,.01):new THREE.Vector3(-.65,.95,1).normalize().multiplyScalar(distance));this.camera.up.set(0,1,0);this.controls.update();this.updateMode()}
-  select(id){if(!id)this.isolate(null);this.selected=id;for(const {el,b} of this.labelElements)el.classList.toggle('selected',b.id===id);for(const [key,m] of this.models){m.flat.material.color.set(key===id?'#5cae4a':this.data.buildings.find(b=>b.id===key).review?'#9ccf8e':this.data.buildings.find(b=>b.id===key).geometryStatus==='schematic'?'#d2bd96':'#c6cecd');m.base.material.emissive.set(key===id?'#1f4a17':'#000000');m.base.material.emissiveIntensity=.15;}
+  select(id){if(!id)this.isolate(null);this.selected=id;for(const {el,b} of this.labelElements)el.classList.toggle('selected',b.id===id);for(const [key,m] of this.models){m.flat.material.color.set(key===id?'#5cae4a':m.b.review?'#9ccf8e':m.b.geometryStatus==='schematic'?'#d2bd96':'#c6cecd');m.base.material.emissive.set(key===id?'#1f4a17':'#000000');m.base.material.emissiveIntensity=.15;}
     if(this.selectionOutline){this.scene.remove(this.selectionOutline);this.selectionOutline.geometry.dispose();this.selectionOutline.material.dispose()}
     const b=this.data.buildings.find(b=>b.id===id);if(b){const points=b.footprint.map(([x,z])=>new THREE.Vector3(x,b.base+(this.view==='2d'?1:this.detailed&&b.review?.3:(this.detailed?b.detailHeight||b.height:b.height)+.8),z));this.selectionOutline=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:'#1f776d'}));this.scene.add(this.selectionOutline)}this.needsRender=true;
   }
@@ -289,7 +292,7 @@ export class CampusRenderer {
     if(this.animation){const a=this.animation;const t=Math.min((performance.now()-a.start)/650,1),e=1-Math.pow(1-t,3);this.controls.target.lerpVectors(a.fromTarget,a.toTarget,e);this.camera.position.copy(this.controls.target).add(a.offset);this.camera.zoom=THREE.MathUtils.lerp(a.fromZoom,a.toZoom,e);this.camera.updateProjectionMatrix();if(t===1)this.animation=null;this.needsRender=true;}
     this.controls.update();if(!this.needsRender)return;this.renderer.render(this.scene,this.camera);
     const w=this.container.clientWidth,h=this.container.clientHeight;const taken=[];
-    for(const {el,b} of this.labelElements){if(this.isolated&&this.isolated!==b.id){el.hidden=true;continue;}const p=new THREE.Vector3(b.center[0],b.base+(this.view==='2d'?2:(b.detailHeight||b.height)+9),b.center[1]).project(this.camera);const x=(p.x+1)*w/2,y=(-p.y+1)*h/2;const overlap=taken.some(q=>Math.hypot(q[0]-x,q[1]-y)<27);const show=p.z<1&&p.z>-1&&x>12&&x<w-12&&y>12&&y<h-30&&(!overlap||this.selected===b.id);el.hidden=!show;el.style.transform=`translate(${x-14}px,${y-30}px)`;if(show)taken.push([x,y]);}
+    for(const {el,b} of this.labelElements){if(this.isolated&&this.isolated!==b.id){el.hidden=true;continue;}const p=new THREE.Vector3(b.center[0],b.base+(this.view==='2d'?2:(b.detailHeight||b.height)+9),b.center[1]).project(this.camera);const x=(p.x+1)*w/2,y=(-p.y+1)*h/2;const show=p.z<1&&p.z>-1&&x>12&&x<w-12&&y>12&&y<h-30&&(this.selected===b.id||!taken.some(q=>(q[0]-x)**2+(q[1]-y)**2<27**2));el.hidden=!show;if(!show)continue;el.style.transform=`translate(${x-14}px,${y-30}px)`;taken.push([x,y]);}
     const widthMetres=(this.camera.right-this.camera.left)/this.camera.zoom;const unit=widthMetres>1200?200:widthMetres>600?100:widthMetres>200?50:20;document.getElementById('scale-label').textContent=`${unit} m`;document.getElementById('scale-bar').style.width=`${unit/widthMetres*w}px`;
     const azimuth=this.controls.getAzimuthalAngle();document.querySelector('#north svg').style.transform=`rotate(${-azimuth}rad)`;this.needsRender=false;
   }

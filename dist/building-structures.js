@@ -43,6 +43,37 @@ function localFootprint(b){const c=Math.cos(b.box.angle),s=Math.sin(b.box.angle)
 function inset(points,factor){return points.map(([x,z])=>[x*factor,z*factor]);}
 function perimeter(points,visit){for(let i=0;i<points.length;i++){const a=points[i],c=points[(i+1)%points.length],len=Math.hypot(c[0]-a[0],c[1]-a[1]);visit(a,c,len,-Math.atan2(c[1]-a[1],c[0]-a[0]),i);}}
 
+// Approximate roof layouts in the local footprint frame. Aerial views show
+// raised rooms, equipment banks and strips of glazing. Heights, uses and
+// individual fittings are estimates.
+const jadeDeck = new THREE.MeshStandardMaterial({color:'#609683',roughness:.86});
+const roofGrey = new THREE.MeshStandardMaterial({color:'#788685',roughness:.85});
+const plantedDeck = new THREE.MeshStandardMaterial({color:'#93856c',roughness:1});
+function roofRoom(m,y,x,z,w,d,h=1.8,cap=roofMaterial){
+  m.box('roof-service-enclosure',x,y+h/2,z,w,h,d,concrete);
+  m.box('roof-service-cap',x,y+h+.06,z,w+.28,.12,d+.28,cap);
+  for(let i=-1;i<=1;i++)m.box('service-louvre',x,y+h*.54+i*.12,z+d/2+.04,Math.min(w*.64,3),.08,.1,railMaterial);
+}
+function roofBank(m,y,x,z,count,length,alongX=false){
+  const w=alongX?length:1.45,d=alongX?1.45:length;
+  for(let i=0;i<count;i++){
+    const delta=(i-(count-1)/2)*2.05;
+    const cx=x+(alongX?0:delta),cz=z+(alongX?delta:0);
+    m.box('equipment-plinth',cx,y+.15,cz,w+.25,.3,d+.25,roofGrey);
+    m.box('equipment-housing',cx,y+.64,cz,w,.72,d,metal);
+    for(let k=1;k<length;k+=1.45){
+      const t=k-length/2;
+      m.box('equipment-grille',cx+(alongX?t:0),y+1.03,cz+(alongX?0:t),1,.07,1,railMaterial);
+    }
+  }
+}
+function roofStrip(m,y,x,z,w,d){
+  m.box('roof-strip-curb',x,y+.24,z,w+.35,.48,d+.35,concrete);
+  m.box('roof-strip-glazing',x,y+.54,z,w,.14,d,darkGlass);
+  const n=Math.ceil(w/2.8);
+  for(let i=0;i<=n;i++)m.box('roof-strip-rib',x-w/2+i*w/n,y+.65,z,.09,.14,d+.2,metal);
+}
+
 function shinyang(b){
   const m=builder(b),{box,polygon,beam}=m;
   const guide=localFootprint(b);
@@ -59,8 +90,9 @@ function shinyang(b){
   polygon('setback-roof-level',clerestory,screenTop,roofBottom-screenTop,darkGlass);
   polygon('projecting-roof-soffit',inset(outline,1.07),roofBottom,.32,concrete);
   polygon('roof-edge-cap',inset(outline,1.075),roofBottom+.32,.18,roofMaterial);
+  roofRoom(m,17.5,8,-5,6,3,1.1,roofGrey);
   polygon('projecting-floor-edge',upper,groundTop-.16,.22,metal);
-  const palette=['#92b0b3','#aebfb9','#84a6ae','#b9c6c1','#4d8797','#697e81','#559cad','#c1cac1'];
+  const palette=['#9ec4ce','#b7c9ca','#91b4c3','#d0d4cf','#429bb3','#608692','#559cad','#c1cac1'];
   const panelMaterials=palette.map(color=>new THREE.MeshStandardMaterial({color,roughness:.4,metalness:.18}));
   const frontGrid=[
     '111104111113111140111111','112114111111131111111141','111111114131111101111111',
@@ -180,7 +212,10 @@ function humanities14(b){
   for(const x of [-w*.12,w*.34])box('terrace-planter',x,18.5,front-1.4,5,.65,1.1,concrete);
   box('large-overhanging-roof',0,21.75,0,w+2.5,.48,d+2.4,concrete,0,true);
   box('roof-metal-edge',0,22.05,0,w+2.6,.16,d+2.5,roofMaterial);
-  return m.finish(22.13,['recessed-glazed-base','cantilevered-upper-storeys','deep-fins','open-sixth-floor-terrace','separate-overhanging-roof','entrance-stair']);
+  box('recessed-metal-roof',0,22.18,1,w-2,.1,d-5,roofGrey);
+  roofRoom(m,22.23,-2,-5,11,5,1.6);
+  roofBank(m,22.23,12,-5,4,3);
+  return m.finish(23.95,['recessed-glazed-base','cantilevered-upper-storeys','deep-fins','open-sixth-floor-terrace','separate-overhanging-roof','entrance-stair']);
 }
 
 
@@ -323,7 +358,7 @@ function framedBrickWing(m,b,cfg){
   // Deep cantilevered roof: the single strongest shared feature of these wings.
   const eave=cfg.eave||1.15;
   polygon('cantilevered-roof-fascia',offsetRing(outline,sign,eave),top,cfg.fasciaHeight||.72,frameMat);
-  polygon('roof-deck',offsetRing(outline,sign,-.12),top+(cfg.fasciaHeight||.72),.14,roofMaterial);
+  polygon('roof-deck',offsetRing(outline,sign,-.12),top+(cfg.fasciaHeight||.72),.14,cfg.deck||roofMaterial);
   if(cfg.roofRail){
     facades(offsetRing(outline,sign,-.5),sign,({a,c,length,angle,at})=>{
       const [mx,mz]=at(.5);
@@ -460,6 +495,7 @@ function humanities1(b){
   }
   polygon('deep-cantilever-roof',offsetRing(outline,sign,1.45),14.5,.65,frame);
   polygon('inset-flat-roof',offsetRing(outline,sign,-.3),15.15,.1,roofMaterial);
+  roofBank(m,15.25,0,3,4,7);
   // Open concrete roof rail visible in the pond and historic end-wall photographs.
   facades(offsetRing(outline,sign,.92),sign,e=>{
     piece(e,'roof-rail-top',e.length/2,15.98,e.length,.22,.22,frame);
@@ -618,7 +654,7 @@ function photoWing(b,cfg){
   }
   const eave=cfg.eave||1.5;
   polygon('deep-white-eave',offsetRing(outline,sign,eave),top,.6,frame);
-  polygon('flat-roof-surface',offsetRing(outline,sign,-.2),top+.6,.13,roofMaterial);
+  polygon('flat-roof-surface',offsetRing(outline,sign,-.2),top+.6,.13,cfg.deck||roofMaterial);
   facades(offsetRing(outline,sign,eave-.4),sign,e=>{
     const rail=cfg.metalRail?railMaterial:frame;
     part(e,'open-roof-rail',e.length/2,top+1.42,e.length,cfg.metalRail?.045:.2,cfg.metalRail?.045:.22,rail);
@@ -626,7 +662,7 @@ function photoWing(b,cfg){
     for(let i=0,n=Math.ceil(e.length/3);i<=n;i++)part(e,'roof-rail-post',i*e.length/n,top+1.03,cfg.metalRail?.04:.17,.7,cfg.metalRail?.04:.2,rail);
   });
   const end=cfg.endSign?{length:b.box.depth,nx:cfg.endSign,nz:0,angle:-Math.PI/2,at:t=>[cfg.endSign*(b.box.width/2-.4),-b.box.depth/2+t*b.box.depth]}:null;
-  return {m,outline,sign,fh,base,top,frame,glazing,sash,masonry,edges,end,part,face,finish:parts=>m.finish(top+1.46,parts)};
+  return {m,outline,sign,fh,base,top,frame,glazing,sash,masonry,edges,end,part,face,finish:parts=>m.finish(top+(cfg.roofRise||1.46),parts)};
 }
 function endElevation(s,options){
   const {end:e,part,face,base,fh,top,frame}=s;
@@ -649,17 +685,20 @@ function endElevation(s,options){
   for(let f=0;f<=floors;f++)part(e,'end-horizontal-band',e.length/2,base+f*fh+.24,e.length,.48,.64,frame,.08);
 }
 function humanities2(b){
-  const s=photoWing(b,{floors:4,endSign:-1,wide:3.9,topWindow:1.6,pitch:4.7,framePitch:9.4,bars:true,eave:1.8});
+  const s=photoWing(b,{roofRise:2.05,floors:4,endSign:-1,wide:3.9,topWindow:1.6,pitch:4.7,framePitch:9.4,bars:true,eave:1.8});
   endElevation(s,{balcony:true,levels:[1,2,3],width:3.1,at:.57,entry:5});
+  roofBank(s.m,s.top+.73,-4,1,3,7);
   return s.finish(['three-large-window-levels','small-top-windows','ground-grilles','end-balcony-stack','open-concrete-roof-rail']);
 }
 function humanities3(b){
-  const s=photoWing(b,{floors:4,endSign:1,pitch:4.2,wide:2.4,topWindow:1.7,eave:2,bars:true,hood:true,entry:{x:0,width:4,depth:2.3}});
+  const s=photoWing(b,{deck:jadeDeck,roofRise:2.85,floors:4,endSign:1,pitch:4.2,wide:2.4,topWindow:1.7,eave:2,bars:true,hood:true,entry:{x:0,width:4,depth:2.3}});
   endElevation(s,{balcony:true,levels:[2,3],width:3.25,at:.6});
+  roofRoom(s.m,s.top+.73,-19,2,8,8,1.95,jadeDeck);
+  roofBank(s.m,s.top+.73,-5,2,3,9);
   return s.finish(['four-storey-survey-wing','paired-punched-windows','deep-second-floor-fins','two-end-balconies','ground-entry-recess']);
 }
 function humanities5(b){
-  const s=photoWing(b,{floors:4,endSign:1,wide:2.3,topWindow:1.65,eave:1.65,bars:true,entry:{x:b.box.width*.38,width:4.8,depth:1.2}});
+  const s=photoWing(b,{roofRise:2.4,floors:4,endSign:1,wide:2.3,topWindow:1.65,eave:1.65,bars:true,entry:{x:b.box.width*.38,width:4.8,depth:1.2}});
   endElevation(s,{levels:[1],glazedLevels:[2,3],width:3.5,at:.57,entry:b.box.depth*.65,entryAt:.58});
   // Bridge toward parallel building 3; gap and attachment point are map/photo estimates.
   const e=s.edges.filter(e=>e.nz>.8&&e.length>20).sort((a,b)=>b.length-a.length)[0];
@@ -675,31 +714,40 @@ function humanities5(b){
   const sx=b.box.width/2+2,sz=1;
   for(let i=0;i<12;i++)box('external-entry-stair',sx,.12+i*.28,sz+i*.32,3,.22,.34,s.frame);
   for(const sign of [-1,1])beam('stair-sloping-rail',[sx+sign*1.45,1,sz],[sx+sign*1.45,4.08,sz+3.52],.065,railMaterial);
+  roofStrip(s.m,s.top+.73,-31,0,12,15);
+  roofBank(s.m,s.top+.73,-12,-4,4,6);
+  for(const x of [-20,-10,1,12,23])roofStrip(s.m,s.top+.73,x,3,6,7);
   return s.finish(['corner-recessed-glass-lobby','single-open-end-landing','end-stair-glazing','glazed-bridge-with-round-supports','external-stair-rail']);
 }
 function humanities6(b){
-  const s=photoWing(b,{floors:4,endSign:-1,brick:'#795a43',wide:3.8,topWindow:1.6,pitch:4.6,eave:1.7,bars:true});
+  const s=photoWing(b,{roofRise:2.85,floors:4,endSign:-1,brick:'#795a43',wide:3.8,topWindow:1.6,pitch:4.6,eave:1.7,bars:true});
   endElevation(s,{balcony:true,levels:[1,2,3],width:3.2,at:.52});
+  roofRoom(s.m,s.top+.73,-2,-5,13,7,1.95);
+  roofBank(s.m,s.top+.73,9,-5,2,5);
   return s.finish(['warm-brown-brick','blind-end-wall','three-open-projecting-balconies','wide-lower-small-upper-windows','deep-drained-eaves']);
 }
 function humanities7(b){
-  const s=photoWing(b,{floors:3,endSign:-1,brick:'#67523c',wide:2.35,topWindow:2.35,eave:1.55,bars:true,base:.65});
+  const s=photoWing(b,{roofRise:2.8,floors:3,endSign:-1,brick:'#67523c',wide:2.35,topWindow:2.35,eave:1.55,bars:true,base:.65});
   endElevation(s,{levels:[1,2],width:3.4,at:.53,entry:5.5,entryAt:.72});
   // Retaining edge stays local to the end entrance, not an invented wall along the whole wing.
   const {part,end:e,frame}=s;
   for(let i=0;i<6;i++)part(e,'end-entry-steps',e.length*.72,.1+i*.11,6,.16,.38,frame,3-i*.38);
   for(let i=0;i<=5;i++)part(e,'short-retaining-baluster',i*1.65,1,.22,1,.5,frame,3.5);
   part(e,'short-retaining-coping',4.12,1.6,8.5,.2,.6,frame,3.5);
+  roofRoom(s.m,s.top+.73,-24,-4,15,6,1.9,roofGrey);
+  roofStrip(s.m,s.top+.73,-21,4,20,6);
   return s.finish(['three-storey-low-wing','two-true-end-loggias','recessed-ground-entrance','open-concrete-roof-rail','short-entry-retaining-edge']);
 }
 function education9(b){
-  const s=photoWing(b,{floors:4,endSign:1,wide:2.5,topWindow:1.7,pitch:4.2,hood:true,eave:1.75,metalRail:true});
+  const s=photoWing(b,{deck:plantedDeck,roofRise:2.8,floors:4,endSign:1,wide:2.5,topWindow:1.7,pitch:4.2,hood:true,eave:1.75,metalRail:true});
   endElevation(s,{levels:[1,2,3],width:3.4,at:.49,entry:8,entryAt:.5});
   for(let i=0;i<4;i++)s.part(s.end,'wide-entry-stair',s.end.length*.5,.08+i*.1,9,.13,.45,s.frame,2.3-i*.4);
+  roofRoom(s.m,s.top+.73,-32,-1,10,15,1.9,roofGrey);
+  roofRoom(s.m,s.top+.73,19,-5,6,6,1.5);
   return s.finish(['three-storey-open-stair-slot','recessed-end-glass-entrance','second-floor-deep-hoods','metal-roof-rail']);
 }
 function education10(b){
-  const s=photoWing(b,{floors:4,base:.7,wide:3.25,topWindow:1.7,pitch:5.3,framePitch:5.3,hood:true,eave:1.8,metalRail:true,frontSign:-1,entry:{x:3,width:4.8,depth:2.3,loggias:true}});
+  const s=photoWing(b,{deck:plantedDeck,roofRise:2.95,floors:4,base:.7,wide:3.25,topWindow:1.7,pitch:5.3,framePitch:5.3,hood:true,eave:1.8,metalRail:true,frontSign:-1,entry:{x:3,width:4.8,depth:2.3,loggias:true}});
   const e=s.edges.filter(e=>e.nz<-.8).sort((a,b)=>b.length-a.length)[0];
   const count=Math.max(1,Math.round(e.length/5.3)),step=e.length/count;
   const j=Math.max(0,Math.min(count-1,Math.round((3-e.a[0])/(e.c[0]-e.a[0])*count-.5))),u=(j+.5)*step;
@@ -709,6 +757,7 @@ function education10(b){
     const n=Math.max(1,Math.round(edge.length/.8));
     for(let i=0;i<n;i++)s.part(edge,'granite-plinth-block',(i+.5)*edge.length/n,.33,edge.length/n-.04,.56,.12,stoneBase,.03);
   }
+  roofRoom(s.m,s.top+.73,-2,5,12,7,2.05);
   return s.finish(['recessed-balconies-above-entry','deep-second-floor-window-fins','broad-entrance-canopy','coursed-granite-base','small-top-floor-windows']);
 }
 
@@ -719,7 +768,7 @@ function education11(b){
   const m=builder(b),{box}=m;
   const outline=localFootprint(b),sign=ringSign(outline),main=longestEdge(outline);
   const shell=framedBrickWing(m,b,{outline,floors:4,floorHeight:3.5,brick:warmBrick,
-    eave:1.35,fasciaHeight:.82,pilasterSpacing:7.0,windowSpacing:3.0,windowWidth:1.55,roofRail:true});
+    deck:plantedDeck,eave:1.35,fasciaHeight:.82,pilasterSpacing:7.0,windowSpacing:3.0,windowWidth:1.55,roofRail:true});
   const {top,base,fh}=shell;
   const a=outline[main],c=outline[(main+1)%outline.length];
   const [nx,nz]=edgeNormal(a,c,sign),angle=-Math.atan2(c[1]-a[1],c[0]-a[0]);
@@ -754,6 +803,7 @@ function education13(b){
     windowSpacing:3.2,windowWidth:1.5,windowSurrounds:true,
     windowStyle:index=>index===gable?'blank':'punched'});
   const {top,base,fh}=shell;
+  for(const x of [-33,-3,31])roofStrip(m,top+.92,x,0,22,4);
   // A second white beam floats clear above the roof line on short posts.
   facades(outline,sign,({length,nx,nz,angle,at,index})=>{
     if(index!==main)return;
@@ -1012,7 +1062,7 @@ function law15(b){
       box('clerestory-mullion',x+nx*.16,top+(setback-top)*.58,z+nz*.16,.12,(setback-top)*.5,.14,panelClad,angle);}
   });
   polygon('main-roof-cap',offsetRing(outline,sign,.18),top,.42,panelClad);
-  polygon('upper-roof-deck',offsetRing(upper,sign,.2),setback,.34,roofMaterial);
+  polygon('upper-roof-deck',offsetRing(upper,sign,.2),setback,.34,roofGrey);
   // Glazed stair and lift tower rising past the parapet at one end.
   const endEdge=(main+1)%outline.length;
   const e=outline[endEdge],f2=outline[(endEdge+1)%outline.length];
@@ -1066,7 +1116,7 @@ function lawLecture151(b){
   box('gateway-upper-floor',.5,10.05,(front+back)/2,63.2,.3,back-front,stone,0,true);
   box('gateway-end-wall',32.1,7.2,(front+back)/2,.36,13.9,back-front,stone,0,true);
   box('gateway-end-wall',-31.1,7.2,(front+back)/2,.36,13.9,back-front,stone,0,true);
-  box('gateway-roof',.5,14.35,(front+back)/2,64,.3,back-front+.5,roofMaterial,0,true);
+  box('gateway-roof',.5,14.35,(front+back)/2,64,.3,back-front+.5,roofGrey,0,true);
   for(const x of [-6.8,-5.5,17.6,18.9]){
     box('paired-portal-pier',x,4.85,front-.5,.63,9.1,.9,stone,0,true);
     box('pier-cap',x,9.45,front-.5,.95,.24,1.14,stone);
@@ -1075,7 +1125,7 @@ function lawLecture151(b){
   // The return wing follows the measured L-shaped outline, leaving the court open.
   const wing=[pts[0],pts[1],pts[2],[-31.1,back+.4],[-13.5,back+.4],pts[7]];
   polygon('return-wing-mass',wing,.25,13.95,stone);
-  polygon('return-wing-roof',wing,14.2,.35,roofMaterial);
+  polygon('return-wing-roof',wing,14.2,.35,roofGrey);
   for(let z=-15;z<24;z+=3.2){
     box('courtyard-recess-shadow',-13.65,4.6,z,.14,6,2.6,darkGlass);
     box('courtyard-window',-13.54,4.6,z,.1,5.65,2.35,glazing);
@@ -1146,7 +1196,8 @@ function shinyang161(b){
       if(frontFace)for(let k=0;k<7;k++)part('horizontal-sun-louvre',e.length/2,y+2.25+k*.16,e.length-2,.07,.34,black,.18);
     }
   }
-  polygon('flat-concrete-roof',pts,16.5,.22,roofMaterial);
+  polygon('flat-concrete-roof',pts,16.5,.22,jadeDeck);
+  roofBank(m,16.72,-11,-5,1,7,true);
   for(const x of [-w/2+.45,w/2-.45])box('full-height-concrete-side-frame',x,12.15,front,.9,8.6,1.4,raw,0,true);
   // Wide central approach, with solid cheeks and a genuinely open space below the terrace.
   for(let i=0;i<19;i++){const h=(i+1)*3.5/19;box('broad-entrance-stair',3,h/2,front+9.4-i*.44,7,h,.47,raw,0,true);}
@@ -1227,17 +1278,19 @@ function pharmacy20(b){
   return m.finish(25.8,['long-stone-podium','inset-glass-base','narrow-brick-piers','three-level-projecting-oriels','central-dark-recess','open-roof-pergola']);
 }
 function pharmacy21(b){
-  const s=photoWing(b,{floors:4,base:.8,brick:'#625d57',wide:3.5,topWindow:2,pitch:4.7,framePitch:9.4,eave:2.1,hood:true,bars:true,entry:{x:14,width:4.1,depth:1.9}});
+  const s=photoWing(b,{roofRise:2.9,floors:4,base:.8,brick:'#625d57',wide:3.5,topWindow:2,pitch:4.7,framePitch:9.4,eave:2.1,hood:true,bars:true,entry:{x:14,width:4.1,depth:1.9}});
   const {box,beam}=s.m,z=b.box.depth/2,x=14;
   box('deep-entry-canopy',x,4.05,z+2.2,11,.75,4.4,s.frame,0,true);
   for(const xx of [x-5.15,x+5.15])box('canopy-support-return',xx,2.15,z+1.1,.6,4.1,2.2,s.frame,0,true);
   for(let j=0;j<7;j++)box('wide-entry-stair',x,(j+1)*.11,z+5-j*.42,11,(j+1)*.22,.45,concrete,0,true);
   for(const xx of [x-5.6,x+5.6])beam('entry-stair-side-rail',[xx,.95,z+5],[xx,2.1,z+2.1],.07,railMaterial);
   for(let xx=x-4.5;xx<x+5;xx+=1.5)box('canopy-soffit-rib',xx,3.62,z+2.1,.15,.22,3.9,s.frame);
+  roofRoom(s.m,s.top+.73,0,-3,83,6,1.25);
+  for(const x of [-28,19])roofRoom(s.m,s.top+.73,x,1,7,12,2);
   return s.finish(['grey-brick-wing','white-structural-frame','deep-window-fins','coffered-entrance-canopy','wide-steps-and-side-rails']);
 }
 function naturalScience22(b){
-  const s=photoWing(b,{floors:3,base:.5,brick:'#746957',wide:4.1,topWindow:3.3,pitch:5.1,framePitch:10.2,eave:2.3,bars:true,entry:{x:-10,width:4.7,depth:1.4}});
+  const s=photoWing(b,{deck:jadeDeck,roofRise:2.8,floors:3,base:.5,brick:'#746957',wide:4.1,topWindow:3.3,pitch:5.1,framePitch:10.2,eave:2.3,bars:true,entry:{x:-10,width:4.7,depth:1.4}});
   const {box}=s.m,z=b.box.depth/2,x=-3.2;
   // Narrow, continuous glazed stair strip with visible half-landings.
   for(const xx of [x-1.65,x+1.65])box('stair-strip-concrete-fin',xx,5.5,z+.58,.38,10.2,1.45,s.frame,0,true);
@@ -1245,6 +1298,8 @@ function naturalScience22(b){
   for(let y=1.1;y<10.7;y+=1.75){box('stair-half-landing',x,y,z+.38,2.9,.13,1.8,concrete);box('blue-stair-transom',x,y,z+1.4,3.3,.1,.17,railMaterial);}
   box('recessed-entry-canopy',-10,3.55,z+1.35,8.7,.35,3,s.frame,0,true);
   for(let j=0;j<4;j++)box('science-entry-step',-10,.13+j*.13,z+3.5-j*.4,8.5,.22,.42,concrete);
+  roofRoom(s.m,s.top+.73,0,-3,83,7,1.8,jadeDeck);
+  for(const x of [-30,0,32])roofBank(s.m,s.top+.73,x,4,4,4);
   return s.finish(['three-storey-brick-wing','continuous-glazed-stair-strip','half-landing-transoms','deep-cantilevered-eave','barred-ground-windows','recessed-entrance']);
 }
 
@@ -1279,8 +1334,10 @@ function science23(b){
     const [x,z]=e.at(.5);m.box('science23-open-roof-rail',x,16,z,e.length,.2,.23,pale,e.angle);
     for(let j=0,n=Math.ceil(e.length/3.7);j<=n;j++){const [x,z]=e.at(j/n);m.box('science23-roof-rail-post',x,15.57,z,.2,.7,.25,pale);}
   });
+  for(const x of [-16,16])roofRoom(m,top+.55,x,-3,6,12,1.9);
+  roofBank(m,top+.55,0,-5,2,22,true);
   // The planted pergola in the photograph is landscape, not a building wing.
-  return m.finish(16.1,['four-storey-dark-brick-frame','two-upper-punched-window-levels','wide-lower-glazing','deep-white-eave','open-concrete-roof-rail']);
+  return m.finish(17.2,['four-storey-dark-brick-frame','two-upper-punched-window-levels','wide-lower-glazing','deep-white-eave','open-concrete-roof-rail']);
 }
 function science251(b){
   const m=builder(b),{box,polygon}=m;
@@ -1450,10 +1507,12 @@ function engineering30(b){
     const [x,z]=e.at(.5);box('open-engineering-roof-rail',x,16.5,z,e.length,.2,.22,white,e.angle);
     for(let j=0,n=Math.ceil(e.length/3);j<=n;j++){const [x,z]=e.at(j/n);box('roof-rail-post',x,16.05,z,.18,.72,.22,white);}
   });
+  polygon('grey-green-roof-deck',pts,top+.65,.12,roofGrey);
+  roofRoom(m,top+.77,-2,0,7,61,1.2,roofGrey);
   const x=b.box.width/2,z=-2;
   box('entrance-deep-white-canopy',x+1.1,3.65,z,3.5,.62,9,white,0,true);
   for(const zz of [z-4.2,z+4.2])box('entry-brick-side-return',x+.7,1.95,zz,2.7,3.3,.45,orange,0,true);
-  return m.finish(16.6,['orange-brick-spandrels','wide-horizontal-window-bands','projecting-white-structural-piers','deep-eave-and-brackets','open-roof-rail','recessed-canopied-entrance']);
+  return m.finish(17.1,['orange-brick-spandrels','wide-horizontal-window-bands','projecting-white-structural-piers','deep-eave-and-brackets','open-roof-rail','recessed-canopied-entrance']);
 }
 
 function engineeringCafe302(b){
@@ -1639,6 +1698,8 @@ function science18(b){
   box('stair-bay-entrance-canopy',bx,base+3.1,z+2.4,bw+2.4,.3,2.6,pale,0,true);
   box('stair-bay-doors',bx,base+1.4,z+1.33,bw-1.6,2.8,.1,darkGlass,0,true);
   for(let i=0;i<3;i++)box('entrance-step',bx,base-.08-i*.15,z+3.6+i*.4,bw+2.4,.16,.4,concrete);
+  roofRoom(m,top+.65,-2,-3,20,6,2.1);
+  roofBank(m,top+.65,-20,-1,4,12);
   // Roof glass pyramid toward the south end.
   const pyramid=new THREE.Mesh(new THREE.ConeGeometry(4.4,3.4,4),sky);pyramid.rotation.y=Math.PI/4;pyramid.position.set(L*.28,top+.65+1.7,0);pyramid.castShadow=true;m.root.add(pyramid);
   box('pyramid-kerb',L*.28,top+.75,0,6.6,.3,6.6,pale);
@@ -1680,6 +1741,8 @@ function science19(b){
   }
   polygon('white-cornice',offsetRing(ring,ringSign(ring),.3),top-.1,.5,pale);
   flatRoof(m,ring,top+.4,{h:.2,parapet:.45,parapetMat:red});
+  roofBank(m,top+.6,8,-3,3,21,true);
+  roofBank(m,top+.6,25,-2,3,6);
   box('roof-stair-penthouse',-L*.18,top+2,-1,7,2.8,6,red,0,true);
   const px=4,z=D/2;
   box('white-porch-roof',px,base+3.3,z+2.2,9,.4,4.4,pale,0,true);
@@ -1716,7 +1779,7 @@ function steppedScienceWing(b,cfg){
   }
   const roof=rect(x0t,-D/2,x1t,D/2);
   polygon('deep-cantilevered-roof-slab',offsetRing(roof,ringSign(roof),1.7),top,.55,white);
-  polygon('roof-deck',roof,top+.55,.12,roofMaterial);
+  polygon('roof-deck',roof,top+.55,.12,cfg.deck||roofMaterial);
   ringRail(m,offsetRing(roof,ringSign(roof),1.4),top+.55,{mat:white,thick:.2,h:.95,post:3});
   if(low){
     const y=base+low.floors*fh,x0=low.side<0?-L/2:L/2-low.length,r=rect(x0,-D/2+step,x0+low.length,D/2-step);
@@ -1741,20 +1804,23 @@ function steppedScienceWing(b,cfg){
 }
 function science24(b){
   // West front and both ends photographed; north three-storey end with a roof terrace.
-  const s=steppedScienceWing(b,{front:1,balconies:[1],entryX:6,lowEnd:{side:-1,length:9.5,floors:3}});
-  s.m.box('roof-plant-room',10,s.top+2.2,0,12,3.2,8,s.white,0,true);
+  const s=steppedScienceWing(b,{front:1,deck:jadeDeck,balconies:[1],entryX:6,lowEnd:{side:-1,length:9.5,floors:3}});
+  roofRoom(s.m,s.top+.67,3,-3,65,6,1.4,jadeDeck);
+  roofRoom(s.m,s.top+.67,14,-2,10,12,3,jadeDeck);
+  roofBank(s.m,s.top+.67,-5,4,4,3);
   return s.m.finish(s.top+3.9,['outward-stepping-floors','white-frame-brown-spandrels','angled-rear-sunshades','north-end-roof-terrace','brick-end-with-balconies','deep-roof-slab']);
 }
 function science25(b){
-  const s=steppedScienceWing(b,{front:1,balconies:[1,-1],entryX:-8,spandrel:'#75604d'});
+  const s=steppedScienceWing(b,{front:1,deck:jadeDeck,balconies:[1,-1],entryX:-8,spandrel:'#75604d'});
   const {box}=s.m,x=s.L/2,y=s.base+s.fh;
   // South end: glazed link toward the 25–27 connecting block (reach estimated).
   box('link-bridge-floor',x+5,y,-3,10,.35,4.2,s.white,0,true);box('link-bridge-roof',x+5,y+3.3,-3,10,.3,4.6,s.white,0,true);
   for(const zz of [-5,-1])box('link-bridge-glazing',x+5,y+1.75,zz,10,2.6,.1,darkGlass,0,true);
   for(const xx of [x+3,x+8])box('link-bridge-column',xx,y/2,-3,.5,y,.5,s.white);
+  roofRoom(s.m,s.top+.67,0,-5,78,6,1.5,jadeDeck);
   // Tilted roof solar frames seen above the eave.
-  for(let i=-3;i<=3;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(7,.12,3.2),blackMetal);p.position.set(i*10,s.top+2.1,0);p.rotation.x=-.42;s.m.root.add(p);
-    for(const xx of [-3,3])box('solar-frame-post',i*10+xx,s.top+1.4,.9,.1,1.6,.1,metal);}
+  for(let i=-3;i<=3;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(7,.12,3.2),blackMetal);p.position.set(i*10,s.top+2.1,4);p.rotation.x=-.42;s.m.root.add(p);
+    for(const xx of [-3,3])box('solar-frame-post',i*10+xx,s.top+1.4,4.9,.1,1.6,.1,metal);}
   return s.m.finish(s.top+3.2,['outward-stepping-floors','white-frame-brown-spandrels','brick-ends-with-balcony-stacks','glazed-south-link-bridge','tilted-roof-solar-frames']);
 }
 function science27(b){
@@ -1762,12 +1828,14 @@ function science27(b){
   // end block follows the single close view, its depth is an estimate.
   const s=steppedScienceWing(b,{front:-1,balconies:[1],entryX:-4,spandrel:'#6a5646'});
   const {m}=s,panel=tone('#cbc5b6',.9),x=-s.L/2,r=rect(x-7,-s.D/2+1,x,s.D/2-1);
+  roofRoom(m,s.top+.67,0,3,77,5,1.1);
+  for(const x of [-27,-10,12,27])roofBank(m,s.top+.67,x,-4,4,6);
   m.polygon('south-annex-base',r,0,.5,stoneBase);
   storey(m,r,.5,4.4,panel,panel,e=>e.nx<-.7?{count:4,w:3.6,h:2.5,sill:.5,depth:.5,glass:darkGlass}:e.nx>.7?false:null);
   storey(m,r,4.4,8.2,panel,null,e=>e.nx>.7?false:null);
   flatRoof(m,r,8.2,{h:.3,parapet:.4,parapetMat:panel});
   ringEdges(r).edges.filter(e=>e.nx<-.7).forEach(e=>{const part=edgePart(m,e);for(let j=0;j<=4;j++)part('stone-annex-pilaster',j*e.length/4,2.5,.55,4,.5,panel,.12);part('dark-window-head-band',e.length/2,4.25,e.length,.4,.12,blackMetal,.02);});
-  return m.finish(s.top+1.6,['outward-stepping-floors','white-frame-brown-spandrels','north-brick-end-balconies','stone-panelled-south-annex','deep-roof-slab']);
+  return m.finish(s.top+1.95,['outward-stepping-floors','white-frame-brown-spandrels','north-brick-end-balconies','stone-panelled-south-annex','deep-roof-slab']);
 }
 
 // --- 26동 자연과학관8 --------------------------------------------------------
@@ -1836,7 +1904,7 @@ function engineering31(b){
     const lo=base+f*fh,hi=lo+fh;
     storey(m,pts,lo,hi,white,null,e=>e.length<9?{count:1,w:e.length-3,h:1.5,sill:1.3,glass:band}:{pitch:7.4,w:6.5,h:1.5,sill:1.3,depth:.25,glass:band,mullions:6,sash:blackMetal});
   }
-  flatRoof(m,pts,top,{h:.35,mat:white});
+  flatRoof(m,pts,top,{h:.35,mat:jadeDeck});
   ringRail(m,offsetRing(pts,ringSign(pts),-.3),top+.35,{mat:metal});
   beam('glazed-roof-vault',[-18,top+.3,3],[22,top+.3,3],4.6,greenGlass);
   for(let x=-18;x<=22;x+=4)box('roof-vault-rib',x,top+1.4,3,.12,2.3,4.7,metal);
@@ -1967,6 +2035,7 @@ function engineering35(b){
   box('entrance-glass-canopy',0,base+3.7,zw-2.2,7,.14,3.6,metal,0,true);
   for(const s of [-1,1])box('approach-deck-parapet',s*3.3,.75,zw-9.4,.4,1.1,14.4,pale,0,true);
   box('approach-deck',0,.2,zw-9.4,6.2,.2,14.4,concrete);
+  for(const x of [-31,0,31])roofStrip(m,top+.45,x,-6,29,12);
   // East side: blank core tower in the recess and roof plant.
   box('blank-grey-core-tower',-17,(top+4.6)/2,13.4,8.5,top+4.6,7,core,0,true);
   for(let x=-8;x<=10;x+=3.6)box('roof-cooling-unit',x,top+1.5,4,2.4,2,2.4,blackMetal,0,true);
@@ -2308,7 +2377,7 @@ function b_101(b){
   // West and rear faces of the top floor are solid brick with windows.
   for(const e of [b_101_edge([X0,Z1],[X0,-6.65]),b_101_edge([X0,-6.65],[-6,-6.65]),b_101_edge([-6,-6.65],[-6,2]),b_101_edge([-6,2],[ax0,2])])
     windowRow(m,e,L6,TOPM-.6,{...mainRow,h:2.1},brick,stone);
-  polygon('main-roof',A,TOPM,.3,roofM);
+  polygon('main-roof',A,TOPM,.3,jadeDeck);
 
   // ---------- tower (front-right) on a round column ----------
   const T=b_101_faces(ax1,X1,tz0,Z1);
@@ -3524,7 +3593,7 @@ function b_122_1_skirt(m,b,outer,inner,y0,y1,mat){
   const P=[],idx=[],n=outer.length;
   for(const [x,z] of outer)P.push(x,y0,z);
   for(const [x,z] of inner)P.push(x,y1,z);
-  for(let i=0;i<n;i++){const j=(i+1)%n;idx.push(i,j,n+j,i,n+j,n+i);}
+  for(let i=0;i<n;i++){const j=(i+1)%n;idx.push(i,n+j,j,i,n+i,n+j);}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setIndex(idx);geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,mat);mesh.name='mansard-roof-skirt';mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.id=b.id;m.root.add(mesh);
 }
@@ -4641,12 +4710,13 @@ function b_126(b){
   np('shaft-cap',north.length/2,top+2.75,6,.3,1.7,dark,.45);
   elev(seg('west-end',[x0,z0],[x0,z1],-1,0),{pitch:4.2,w:1.4});
   elev(seg('east-end',[x1,z1],[x1,z0],1,0),{pitch:4.2,w:1.4});
-  // Roof.
+  // Terracotta slopes and central ridge seen from above.
   box('roof-slab',0,top+.05,0,w-.2,.1,d-.2,roofT);
+  gableRoof(m,b,0,0,Math.PI/2,d+.8,w+.8,top+1.12,3.6,tone('#c5835e'));
+  box('tile-ridge',0,top+4.74,0,w+1,.22,.32,brickD);
   box('rooftop-machine-room',0,top+1.4,z0+4,6,2.8,5,brickD,0,true);
   box('machine-room-coping',0,top+2.85,z0+4,6.3,.12,5.3,coping);
-  for(const x of [-15,15])box('rooftop-ac-unit',x,top+.75,0,3,1.4,2.2,tone('#a7b0b2',.5,.3),0,true);
-  return m.finish(top+1.1,['five-storey-brick-lodging-slab','flush-end-pavilions-with-recessed-middle','paired-punched-windows-with-reveals','stone-bands-and-corbelled-parapet','dark-flat-entrance-canopy','blue-glass-stair-hall-and-shaft']);
+  return m.finish(top+4.9,['five-storey-brick-lodging-slab','flush-end-pavilions-with-recessed-middle','paired-punched-windows-with-reveals','stone-bands-and-corbelled-parapet','dark-flat-entrance-canopy','blue-glass-stair-hall-and-shaft']);
 }
 
 // 127
@@ -4658,7 +4728,7 @@ function b_126(b){
 // coping, a glass-gabled entrance porch on brick piers at the bend, and a
 // taller brick stair/lobby block at the wide east end. The bent plan follows
 // the mapped outline.
-function b_127_gable(m,b,cx,cz,angle,span,len,y,rise,mat){
+function gableRoof(m,b,cx,cz,angle,span,len,y,rise,mat){
   // Triangular prism roof: ridge along the local run direction `angle`.
   const shape=new THREE.Shape([new THREE.Vector2(-span/2,0),new THREE.Vector2(span/2,0),new THREE.Vector2(0,rise)]);
   const geo=new THREE.ExtrudeGeometry(shape,{depth:len,bevelEnabled:false});geo.translate(0,0,-len/2);
@@ -4690,6 +4760,22 @@ function b_127(b){
     part('brick-parapet',e.length/2,(FL[4]+TOP)/2,e.length+.02,TOP-FL[4],.38,brickM,-.19,true);
     part('stone-coping',e.length/2,TOP+.06,e.length+.08,.12,.5,stoneM,-.18);});
   polygon('roof-slab',offsetRing(pts,sign,-.3),FL[4],.3,roofMaterial);
+  // Join the pitched wings along the same bends as the surveyed walls.
+  const tile=tone('#c98962'),faces=[];
+  const sections=[[4,5],[3,6],[2,7],[1,0]].map(([i,j])=>{
+    const [a,c]=[pts[i],pts[j]];
+    return [[a[0],TOP,a[1]],[(a[0]+c[0])/2,TOP+3.6,(a[1]+c[1])/2],[c[0],TOP,c[1]]];
+  });
+  for(let i=1;i<sections.length;i++){
+    const a=sections[i-1],c=sections[i];
+    for(let k=0;k<2;k++)faces.push(...a[k],...a[k+1],...c[k],...a[k+1],...c[k+1],...c[k]);
+    m.beam('clay-ridge',a[1],c[1],.24,tile);
+  }
+  faces.push(...sections[0].flat(),...sections.at(-1).slice().reverse().flat());
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(faces,3));
+  g.computeVertexNormals();
+  const pitched=new THREE.Mesh(g,tile);pitched.castShadow=true;m.root.add(pitched);
   // East end lobby block rises one storey higher with a glazed stair face.
   const ec=[(pts[0][0]+pts[1][0]+pts[2][0]+22.84)/4,(pts[0][1]+pts[1][1]+pts[2][1]+12.2)/4];
   const ea=-Math.atan2(pts[1][1]-pts[0][1],pts[1][0]-pts[0][0]);
@@ -4702,16 +4788,13 @@ function b_127(b){
   for(const s of [-1,1])bp('porch-brick-pier-rear',bu+s*3.1,1.9,1.0,3.8,1.0,brickM,1.0,true);
   bp('porch-stone-beam',bu,4.05,7.4,.5,5.2,stoneM,2.5,true);
   const [px,pz]=bend.at(bu/bend.length);
-  b_127_gable(m,b,px+bend.nx*2.5,pz+bend.nz*2.5,bend.angle+Math.PI/2,6.8,5.4,4.3,2.6,roofGlass);
+  gableRoof(m,b,px+bend.nx*2.5,pz+bend.nz*2.5,bend.angle+Math.PI/2,6.8,5.4,4.3,2.6,roofGlass);
   for(let k=-2;k<=2;k++)bp('gable-glazing-bar',bu+k*1.3,5.5,.06,2.4,5.3,frame,2.5);
   bp('entrance-doors',bu,1.4,4.6,2.8,.12,glassM,.03,true);
   for(let k=0;k<=4;k++)bp('door-mullion',bu-2.3+1.15*k,1.4,.07,2.8,.1,frame,.1);
   for(let i=0;i<4;i++)bp('entrance-step',bu,.08+.0*i,7.4,.16,.4,stoneM,5.2+i*.4);
   bp('entrance-landing',bu,.15,7.4,.3,4.6,stoneM,2.5);
-  // Roof plant: lift overrun and condensers along the spine.
-  box('lift-overrun',-5,TOP+1.2,0,4,2.4,3.5,brickM,-.1,true);
-  for(let i=0;i<5;i++)box('roof-condenser',-28+i*9,FL[4]+.8,(i%2?2:-2)+i*.3,1.8,1.1,1,tone('#c7c8c4',.6),-.2);
-  return m.finish(TOP+3.4,['brick-room-wing','punched-window-rhythm','stone-strings-and-coping','glass-gable-entrance-porch','raised-east-lobby-block']);
+  return m.finish(TOP+3.75,['brick-room-wing','punched-window-rhythm','stone-strings-and-coping','glass-gable-entrance-porch','raised-east-lobby-block']);
 }
 
 // 129
@@ -6719,7 +6802,7 @@ function b_150(b){
 function b_151(b){
   const m=builder(b),{box,polygon}=m;
   const T=(c,r=.88,me=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:me});
-  const channel=T('#d6e5e2',.35,.12),truss=T('#eef1ef',.5,.3),soffitM=T('#a9aca8',.85),joint=T('#bccfcb',.4,.1);
+  const channel=T('#9bafaf',.35,.12),truss=T('#eef1ef',.5,.3),soffitM=T('#a9aca8',.85),joint=T('#bccfcb',.4,.1);
   const coping=T('#d9dcdb',.45,.45),lobbyWhite=T('#eceae4',.8),dark=T('#33454a',.25,.35),paving=T('#a8a59d',.92),roofM=T('#c2c3bf',.85);
   const X0=-30.1,X1=30.1,Z=12.11,TOP=19.2,FRONT=7.5,LOBBYX=-17,LOBBYY=3.6,FOOTX=-8,FOOTY=.6;
   const bottom=x=>x<=LOBBYX?FRONT+(LOBBYY-FRONT)*(x-X0)/(LOBBYX-X0):x<=FOOTX?LOBBYY+(FOOTY-LOBBYY)*(x-LOBBYX)/(FOOTX-LOBBYX):FOOTY;
@@ -7237,6 +7320,9 @@ function b_200(b){
     ringRail(m,offsetRing(r,ringSign(r),-.2),h+.35,{mat:railMaterial});
     box('courtyard-skylight',(a+c)/2,h+.9,0,6,.8,10,glz,0,true);
   }
+  // Rows of equipment visible along each tall bar, clear of the inner courts.
+  for(const x of [-34,6,34])roofBank(m,east.top+.44,x,-26,6,8);
+  for(const x of [-40,-20,22,41])roofBank(m,wa.top+.44,x,26,3,8);
   // ---- rooftop plant rooms on the two tall bars
   box('east-bar-plant-room',-10,east.top+2,(Z0+zi0)/2,16,3.2,9,white,0,true);
   box('east-bar-plant-louvre',-10,east.top+2,Z0+3.4,15,2.4,.1,tone('#9da5a7',.5,.3));
@@ -7409,7 +7495,7 @@ function b_203(b){
     p('east-parapet',e.length/2,top+.45,e.length,.9,.4,brickW,-.2,true);
   }
   // Wing roof: slab, plant screen and AHUs.
-  polygon('wing-roof',offsetRing(wing,ringSign(wing),-.35),top-.25,.25,roofMaterial);
+  polygon('wing-roof',offsetRing(wing,ringSign(wing),-.35),top-.25,.25,jadeDeck);
   box('roof-plant-room',8,top+1.6,2,10,3.2,7,grey,0,true);
   for(const x of [-4,0,18,22])box('roof-ahu',x,top+.8,6,2.8,1.6,2.2,alu);
   // ---- Entrance tower (north-east corner) ---------------------------------
@@ -7492,7 +7578,7 @@ function b_203(b){
       p('lab-parapet',e.length/2,top+.45,e.length,.9,.45,white,-.1,true);
     }
   }
-  box('lab-roof',(x0+xA)/2,top-.1,0,xA-x0-.8,.2,z1-z0-.8,roofMaterial);
+  box('lab-roof',(x0+xA)/2,top-.1,0,xA-x0-.8,.2,z1-z0-.8,jadeDeck);
   box('lab-roof-unit',(x0+xA)/2,top+1.1,-3,6,2.2,4,alu,0,true);
   return m.finish(par+1.9,['louvred-glass-lab-block','glass-stair-shaft-and-open-balcony-core','ribbon-window-brick-wing-over-undercroft','projecting-brick-window-frames','glass-entrance-tower-with-brick-piers','timber-pergola-roof','planted-lobby-roof']);
 }
@@ -7553,7 +7639,7 @@ function b_220(b){
     const at=(u,d)=>[a[0]+t[0]*u+n[0]*d,a[1]+t[1]*u+n[1]*d],gu0=12-4.5,gu1=12+4.5;
     const low=[...spine.slice(0,4),at(gu0,0),at(gu0,6),at(gu1,6),at(gu1,0),...spine.slice(4)];
     polygon('inner-mass-lower',offsetRing(low,ringSign(low),-.5),0,2*fh,dark);}
-  polygon('roof-slab',offsetRing(spine,ringSign(spine),-.2),top-.4,.4,roofMaterial);
+  polygon('roof-slab',offsetRing(spine,ringSign(spine),-.2),top-.4,.4,jadeDeck);
   // ---- Brick faces of the comb ------------------------------------------
   const brickFaces=[
     {e:E([.47,59.59],[44.54,58.78],[0,1]),name:'north-wing-end-face'},
@@ -7615,7 +7701,7 @@ function b_220(b){
   const y0=2*fh;
   polygon('bar-floor-slab',bar,y0-.5,.5,pale);
   polygon('bar-inner-mass',offsetRing(bar,ringSign(bar),-.5),y0,top-y0-.4,dark);
-  polygon('bar-roof',offsetRing(bar,ringSign(bar),-.2),top-.4,.4,roofMaterial);
+  polygon('bar-roof',offsetRing(bar,ringSign(bar),-.2),top-.4,.4,jadeDeck);
   const barN=E([coreX,-13.37],[-25.19,-13.72],[0,1]),barN2=E([-25.19,-13.72],[-2.89,-14.95],[0,1]),barS=E([-2.6,-39.48],[coreX,zs(coreX)],[0,-1]);
   for(const e of [barN,barN2,barS]){curtain(e,y0,top,{glass:glz});P(e)('bar-parapet',e.length/2,top+.5,e.length,1.0,.4,pale,-.2,true);}
   // big round columns carrying the bar, and the soffit
@@ -7965,7 +8051,7 @@ function b_223(b){
   porch(m,backs[1],backs[1].length/2,{w:5,h:3,reach:3,mat:pale,steps:2});
   // Roof: plant enclosure and skylight.
   box('roof-plant-screen',14,par+1.0,2,9,2.0,7,stone,0,true);
-  box('roof-skylight',-6,top+.5,1,6,.6,4,glzL);
+  for(let x=-24;x<=-6;x+=4.5)roofStrip(m,top,x,-1,3,16);
   return m.finish(par+2.0,['cantilevered-stone-panel-boxes','recessed-glazed-ground-floor','punched-window-bays','vertical-glass-fin-strips','roof-terrace-glass-guard']);
 }
 
@@ -8431,7 +8517,7 @@ function b_301_lowFace(m,e,u0,u1,o){
 }
 function b_301(b){
   const m=builder(b),{box,polygon}=m;
-  const glassT=new THREE.MeshStandardMaterial({color:'#b4c6cf',roughness:.18,metalness:.45});
+  const glassT=new THREE.MeshStandardMaterial({color:'#c0d0db',roughness:.28,metalness:.16});
   const backGlass=new THREE.MeshStandardMaterial({color:'#4e6069',roughness:.25,metalness:.35});
   const frame=new THREE.MeshStandardMaterial({color:'#3d4448',roughness:.5,metalness:.4});
   const opaque=new THREE.MeshStandardMaterial({color:'#3f474c',roughness:.45,metalness:.3});
@@ -8607,7 +8693,7 @@ function b_301(b){
   box('low-roof-plant',30,lowTop+1.4,4,12,2.8,8,panel,0,true);
   box('low-roof-plant',52,lowTop+1.1,6,8,2.2,6,panel,0,true);
   for(let i=0;i<3;i++)box('low-roof-skylight',0+i*10,lowTop+.5,4,6,1,5,lowMat.stripGlass);
-  return m.finish(top+3,['15-storey-curtain-wall-tower','recessed-slots-with-ledge-boxes','opaque-spandrel-scatter','white-truss-crown','raised-south-end-parapet','sloped-glass-entrance-canopy-west','five-storey-glass-block','dark-base-band','strip-glazing','curved-glass-eave','glass-arch-vault','parking-ramp-opening','roof-plant']);
+  return m.finish(top+7.5,['15-storey-curtain-wall-tower','recessed-slots-with-ledge-boxes','opaque-spandrel-scatter','white-truss-crown','raised-south-end-parapet','sloped-glass-entrance-canopy-west','five-storey-glass-block','dark-base-band','strip-glazing','curved-glass-eave','glass-arch-vault','parking-ramp-opening','roof-plant']);
 }
 
 // 302
@@ -10073,8 +10159,8 @@ function b_36(b){
   box('roof-stair-house',-14,py+1.6,-3,6.5,3.2,5,white,0,true);
   box('stair-house-cap',-14,py+3.27,-3,7,.14,5.5,white);
   box('stair-house-door',-14,py+1.1,-5.53,1.1,2.1,.06,bars);
-  box('roof-plant-box',12,py+.9,2,5,1.8,3.2,tone('#9fa5a6',.6,.3),0,true);
-  for(let x=10;x<=14;x+=2)box('plant-fan-cap',x,py+1.85,2,1.2,.12,1.2,bars);
+  roofRoom(m,py+.05,6,-3,33,4,1.7,roofGrey);
+  roofBank(m,py+.05,-7,-8,4,4);
   // South entrance near the east end, with steps (photo shows the stair there).
   const eu=x0+6.5*(W/bays);
   S('entrance-glass-doors',eu,1.6,3.2,3.0,.08,pane,.02,true);
@@ -10172,6 +10258,7 @@ function b_37(b){
   }
   // Roof slab and brick penthouse at the south end (top left of the photo).
   box('main-roof-slab',(x0+mainEnd)/2,top+.15,0,mainEnd-x0,.3,D,roof,0,true);
+  roofRoom(m,top+.3,(x0+mainEnd)/2,0,mainEnd-x0-22,6,1.95);
   box('brick-roof-penthouse',x0+6,top+1.6,-1,8.5,3.2,9,brown,0,true);
   box('penthouse-white-cap',x0+6,top+3.3,-1,9.2,.3,9.7,white,0,true);
   box('penthouse-cap-fascia',x0+6,top+3.0,-1,9.4,.25,9.9,white);
@@ -10476,13 +10563,13 @@ function b_39(b){
     box('tower-slot-mullions',15.26,(L2+top)/2,tz,.05,top-L2,.06,wframe);
   }
   // Roof: slab, edge rail, lift overruns and plant.
-  polygon('roof-slab',offsetRing(pts,sign,-.4),top,.35,roof);
+  polygon('roof-slab',offsetRing(pts,sign,-.4),top,.35,jadeDeck);
   ringRail(m,offsetRing(pts,sign,-.5),top+.35,{mat:rail,post:6.5});
   box('roof-lift-overrun',-12,top+1.8,-20,6,3.6,8,conc,0,true);
   box('roof-lift-overrun',-12,top+1.8,18,6,3.6,8,conc,0,true);
   for(const z of [-30,-6,10,34])box('roof-air-handler',-2,top+1.1,z,8,1.5,3.5,tone('#9da3a4',.6,.3),0,true);
   box('roof-skylight',-6,top+.7,-1,14,.6,6,pane,0,true);
-  return m.finish(top+2.6,['east-fingers-and-courtyard-notches','timber-louvre-balcony-bays','full-height-timber-slat-end-panel','alternating-timber-and-window-end-faces','round-pilotis-entrance-with-canopy','grand-stair-into-through-passage','courtyard-ribbon-glazing','concrete-stair-towers','roof-rail']);
+  return m.finish(top+3.6,['east-fingers-and-courtyard-notches','timber-louvre-balcony-bays','full-height-timber-slat-end-panel','alternating-timber-and-window-end-faces','round-pilotis-entrance-with-canopy','grand-stair-into-through-passage','courtyard-ribbon-glazing','concrete-stair-towers','roof-rail']);
 }
 
 // 40
@@ -12186,7 +12273,7 @@ function b_49(b){
 // downpipe at the step. Far (west/north) faces and the roof are estimated.
 function b_50(b){
   const m=builder(b),{box}=m;
-  const M={wall:photoMasonry('#7a4b3d'),trim:photoMasonry('#5d382d'),frame:tone('#36383a',.5,.35),glass:tone('#4b5d66',.28,.3),
+  const M={wall:photoMasonry('#936354'),trim:photoMasonry('#5d382d'),frame:tone('#36383a',.5,.35),glass:tone('#76888e',.28,.3),
     coping:tone('#b9bab6',.5,.4),roof:tone('#a6a49d',.92),vent:tone('#8c9091',.6,.3),plant:tone('#b8bcbb',.6,.3),rail:tone('#c4c8c9',.35,.6)};
   const plinth=tone('#a9a59b',.95),granite=tone('#9d9c97',.9),pipe=tone('#6b4c40',.6,.3),sign=tone('#2f62a8',.5),signPost=tone('#d9dad5',.6);
   const P=localFootprint(b);
@@ -12476,7 +12563,8 @@ function b_500(b){
   box('roof-air-handler',-14,top+1.3,-4,7,2.0,3.4,M.plant);
   box('roof-air-handler',6,top+1.3,-5,5,2.0,3.0,M.plant);
   box('roof-stair-house',-24,top+1.6,2,4,2.6,4.5,M.white);
-  for(let k=0;k<5;k++)box('roof-exhaust-fan',-6+k*3,top+.9,4,1,.9,1,M.plant);
+  roofBank(m,top+.3,-15,7,5,5);
+  roofRoom(m,top+.3,13,5,31,5,1.65,roofGrey);
   return m.finish(th+.4,['five-brick-storeys-paired-windows','continuous-glazed-sixth-floor','projecting-roof-eave','glazed-corner-stair-tower','white-concrete-entrance-portico','round-portico-columns','soldier-course-floor-lines','rooftop-plant']);
 }
 
@@ -12630,11 +12718,12 @@ function b_502(b){
   for(const e of ringEdges(offsetRing(room,ringSign(room),.7)).edges)edgePart(m,e)('top-floor-eave-fascia',e.length/2,top+.3+ph+.12,e.length,.45,.12,M.cornice,.06);
   ringRail(m,offsetRing(pts,sign,-.5),top+.3,{mat:M.rail});
   // rooftop plant on the top-floor roof
+  roofStrip(m,top+ph+.6,(px0+px1)/2,0,8,10);
   box('roof-air-handler',px0+6,top+ph+1.6,0,6,1.8,3.2,M.plant);
   box('roof-air-handler',px1-7,top+ph+1.6,-1.5,4.5,1.8,3,M.plant);
   box('roof-stair-hatch',px0+16,top+ph+1.3,pz1-3,3,1.2,2.4,M.panel);
   for(let k=0;k<4;k++)box('roof-exhaust-fan',px0+22+k*3,top+ph+1.1,pz0+2,1.0,.9,1.0,M.plant);
-  return m.finish(top+.3+ph+.4,['two-storey-exposed-concrete-podium','projecting-concrete-pilasters','podium-louvre-band','one-way-car-tunnel','louvred-light-well-fence','six-brick-storeys-paired-windows','dark-metal-window-heads','dark-projecting-cornice','setback-grey-top-floor','rooftop-plant']);
+  return m.finish(top+ph+2.5,['two-storey-exposed-concrete-podium','projecting-concrete-pilasters','podium-louvre-band','one-way-car-tunnel','louvred-light-well-fence','six-brick-storeys-paired-windows','dark-metal-window-heads','dark-projecting-cornice','setback-grey-top-floor','rooftop-plant']);
 }
 
 // 506
@@ -12799,7 +12888,7 @@ function b_506(b){
 // west tip, a service door on the east end, skylights and roof plant.
 function b_51(b){
   const m=builder(b),{box}=m;
-  const M={wall:photoMasonry('#76493c'),trim:photoMasonry('#5d382d'),frame:tone('#36383a',.5,.35),glass:tone('#4b5d66',.28,.3),
+  const M={wall:photoMasonry('#997267'),trim:photoMasonry('#5d382d'),frame:tone('#36383a',.5,.35),glass:tone('#72878f',.28,.3),
     coping:tone('#b9bab6',.5,.4),roof:tone('#a6a49d',.92),vent:tone('#8c9091',.6,.3),plant:tone('#b8bcbb',.6,.3),rail:tone('#c4c8c9',.35,.6)};
   const granite=tone('#9d9c97',.9),plinth=tone('#a9a59b',.95),pipe=tone('#6b4c40',.6,.3);
   const S=localFootprint(b),[S0,S1,,S3,S4,,S6,S7,S8,,S10,S11,S12,S13,S14,S15]=S;
@@ -12965,7 +13054,7 @@ function b_51_ladderPier(part,u,lo,hi,M,red){
 // long bar are estimated.
 function b_52_1(b){
   const m=builder(b),{box}=m;
-  const M={wall:photoMasonry('#634640'),trim:photoMasonry('#553a35'),frame:tone('#333536',.5,.35),glass:tone('#4a5b63',.28,.3),
+  const M={wall:photoMasonry('#9b7163'),trim:photoMasonry('#553a35'),frame:tone('#333536',.5,.35),glass:tone('#82919b',.28,.3),
     coping:tone('#b8b9b5',.5,.4),roof:tone('#a6a49d',.92),vent:tone('#7f8486',.6,.3),plant:tone('#b8bcbb',.6,.3),rail:tone('#474b4c',.5,.5)};
   const red=tone('#9c3d2e',.55,.3),copper=tone('#b07a55',.35,.6),shutter=tone('#d8d6cc',.55,.3),soffit=tone('#5c4a44',.95),paving=tone('#8e8b84',.95);
   const Q=localFootprint(b),[Q0,Q1,Q2,Q3,Q4,Q5,Q6,Q7,Q8,Q9,Q10,Q11,Q12,Q13]=Q;
@@ -13170,8 +13259,8 @@ function b_52_1_ladderPier(part,u,lo,hi,M,red){
 // north/east faces are estimated in the same brick vocabulary.
 function b_52(b){
   const m=builder(b),{box}=m;
-  const M={wall:photoMasonry('#6f4a40'),trim:photoMasonry('#5c3c33'),frame:tone('#353739',.5,.35),glass:tone('#4a5c66',.28,.3),
-    coping:tone('#bdbdb8',.5,.4),roof:tone('#a7a59e',.92),vent:tone('#8c9091',.6,.3),plant:tone('#b8bcbb',.6,.3),rail:tone('#c5c9ca',.35,.6)};
+  const M={wall:photoMasonry('#946d61'),trim:photoMasonry('#5c3c33'),frame:tone('#353739',.5,.35),glass:tone('#71828a',.28,.3),
+    coping:tone('#bdbdb8',.5,.4),roof:jadeDeck,vent:tone('#8c9091',.6,.3),plant:tone('#b8bcbb',.6,.3),rail:tone('#c5c9ca',.35,.6)};
   const cream=tone('#e3d6bb',.9),creamTrim=tone('#d4c6a8',.9),granite=tone('#a4a29c',.9),paving=tone('#9a6a5c',.95),pipe=tone('#5a4038',.6,.3);
   const C={...M,wall:cream,trim:creamTrim};
   const A=localFootprint(b),sign=ringSign(A),fh=3.8,base=.3,top=base+3*fh,par=.8,podium=base+2*fh,towerTop=base+4*fh;
@@ -13358,7 +13447,7 @@ function b_52_ladderPier(part,u,lo,hi,M,red){
 // and repeated in estimate on the other faces, the hall block and the roof.
 function b_53(b){
   const m=builder(b),{box}=m;
-  const M={wall:photoMasonry('#6a4a3c'),trim:photoMasonry('#5a3e33'),frame:tone('#3c4044',.5,.35),glass:tone('#8aa3ad',.2,.4),
+  const M={wall:photoMasonry('#9f785e'),trim:photoMasonry('#5a3e33'),frame:tone('#3c4044',.5,.35),glass:tone('#a3b9c2',.2,.4),
     coping:tone('#c4c5c1',.5,.4),roof:tone('#a6a49d',.92),vent:tone('#7f8486',.6,.3),plant:tone('#b8bcbb',.6,.3),rail:tone('#b9bec0',.35,.6)};
   const R=localFootprint(b),[R0,R1,R2,R3,R4,R5,R6,R7,R8,R9,R10,R11,R12,R13,R14,R15,R16]=R;
   const base=.3,fh=3.9,top=base+4*fh,par=.6,hallTop=top+2.6;
@@ -13522,9 +13611,9 @@ function b_53_ladderPier(part,u,lo,hi,M,red){
 // projecting south block with a top-floor rail. Rear faces are estimated.
 function b_54(b){
   const m=builder(b),{box}=m;
-  const M={wall:photoMasonry('#5b463e'),trim:photoMasonry('#4d3a33'),frame:tone('#5a4a3c',.55,.25),glass:tone('#5d7f86',.25,.35),
+  const M={wall:photoMasonry('#8c7066'),trim:photoMasonry('#4d3a33'),frame:tone('#5a4a3c',.55,.25),glass:tone('#86a0a8',.25,.35),
     coping:tone('#b5b6b2',.5,.4),roof:tone('#a4a29b',.92),vent:tone('#7f8486',.6,.3),plant:tone('#b8bcbb',.6,.3),rail:tone('#b9bec0',.35,.6)};
-  const timber=tone('#7b4434',.8),timberDark=tone('#5e3327',.85),steel=tone('#c3c6c6',.45,.45),soffit=tone('#d9dbd8',.6,.2),granite=tone('#b1afa8',.85),lettering=tone('#5c6266',.5,.4);
+  const timber=tone('#8e3f42',.8),timberDark=tone('#5e3327',.85),steel=tone('#c3c6c6',.45,.45),soffit=tone('#d9dbd8',.6,.2),granite=tone('#b1afa8',.85),lettering=tone('#5c6266',.5,.4);
   const V=localFootprint(b);
   const [V0,V1,V2,,V4,V5,V6,V7,V8,V9,V10,V11,V12,V13,V14,V15,V16,V17]=V;
   const base=1.2,fh=3.9,top=base+4*fh,par=.6,wingTop=base+3*fh;
@@ -13725,8 +13814,8 @@ function b_55_wall(m,e,lo,hi,holes,wall,o={}){
 }
 function b_55(b){
   const m=builder(b),{box,polygon}=m,F=localFootprint(b);
-  const brick=photoMasonry('#80574a'),brickDark=photoMasonry('#6a463b'),coping=tone('#bcbab2',.55,.25);
-  const pane=tone('#9fb7bd',.3,.3),darkPane=tone('#33434a',.3,.3),frame=tone('#2b2b2c',.5,.4),core=tone('#3b3330',.95);
+  const brick=photoMasonry('#916658'),brickDark=photoMasonry('#6a463b'),coping=tone('#bcbab2',.55,.25);
+  const pane=tone('#aac6cf',.3,.3),darkPane=tone('#33434a',.3,.3),frame=tone('#2b2b2c',.5,.4),core=tone('#3b3330',.95);
   const concrete=tone('#b7b2a6',.95),hedge=tone('#4f7a3c',.95),roof=tone('#a9a69f',.9),louvre=tone('#3a3836',.6);
   const P=i=>F[i],S1=[-15.5,4.4];
   const cube=[P(32),P(33),P(0),P(1),P(2),S1,P(31)];
@@ -16223,7 +16312,7 @@ function b_70_prism(m,b,name,profile,x0,x1,mat){
 function b_70(b){
   const m=builder(b),{box,polygon}=m;
   const stone=tone('#d8cdc1',.9),joint=tone('#b9ab9d',.9),brown=tone('#4a3a30',.7),pierStone=tone('#7d746c',.85);
-  const gl=tone('#2f3a3e',.25,.35),frameC=tone('#3a3633',.5,.4),roofC=tone('#b4aea6',.9),steel=tone('#8f9698',.45,.5),paving=tone('#c8c0b4',.95);
+  const gl=tone('#2f3a3e',.25,.35),frameC=tone('#3a3633',.5,.4),roofC=jadeDeck,steel=tone('#8f9698',.45,.5),paving=tone('#c8c0b4',.95);
   const xW=-33.5,zP0=-13,zP1=.96,zS1=15.4;
   // South gallery: concave sweep from the pavilion up to the drum.
   const ySouth=z=>z>=8?14.3:6.4+7.9*Math.pow((z+13)/21,1.8);
@@ -16411,7 +16500,9 @@ function b_71_1(b){
   }
   // A single framed window strip on the hall front (seen in the street view).
   {const e=he.find(e=>e.nz>.9);if(e)edgePart(m,e)('hall-front-window-strip',e.length*.35,8.4,8,1.6,.1,glassT,.02);}
-  polygon('hall-roof',hall,hallTop,.15,roofMaterial);
+  polygon('hall-roof',hall,hallTop,.15,roofGrey);
+  for(let x=X0+1;x<lX1;x+=2.7)box('hall-roof-long-rib',x,hallTop+.31,(hz0+Z1)/2,.18,.32,Z1-hz0,trim);
+  for(let z=hz0+1;z<Z1;z+=2.7)box('hall-roof-cross-rib',(X0+lX1)/2,hallTop+.33,z,lX1-X0,.32,.18,trim);
   box('hall-roof-plant',(X0+lX1)/2,hallTop+1,(hz0+Z1)/2,8,2,5,tone('#9fa4a3',.6,.3),0,true);
   // Glazed link D between hall and wing B, with an upper box cantilevering into the court.
   const dx0=lX1,dx1=bX0,dcx=(dx0+dx1)/2;
@@ -16665,15 +16756,12 @@ function b_71(b){
     part('arena-eave-fascia',e.length/2,arenaTop+.35,e.length+.8,.7,.5,frame,.25);
   });
   polygon('arena-roof',offsetRing(arena,ringSign(arena),.3),arenaTop,.35,roofT);
-  // Long roof monitor (clerestory lantern) along the arena.
-  const mw=aw-14,md=7,my=arenaTop+.35;
-  box('roof-monitor-base',acx,my+.15,acz,mw,.3,md+1,roofT);
-  for(const s of [-1,1]){
-    box('roof-monitor-glazing',acx,my+1.1,acz+s*md/2,mw,1.6,.1,glassT);
-    for(let x=acx-mw/2;x<=acx+mw/2+.01;x+=2.4)box('monitor-mullion',x,my+1.1,acz+s*(md/2+.05),.08,1.6,.1,sash);
+  // Nine parallel ridges run across the arena, perpendicular to the long wall.
+  for(let i=-4;i<=4;i++){
+    const x=acx+i*4.5;
+    box('arena-roof-ridge',x,arenaTop+.65,acz,2.4,.6,ad-5,beigeDark);
+    box('arena-ridge-cap',x,arenaTop+1,acz,1.9,.12,ad-5,frame);
   }
-  for(const s of [-1,1])box('roof-monitor-end',acx+s*mw/2,my+1.1,acz,.25,1.6,md,beige);
-  box('roof-monitor-cap',acx,my+2.05,acz,mw+.6,.3,md+.8,roofT,0,true);
   // Rooftop plant on the ring roof (north wing) and roof drains.
   box('ring-roof-plant',-20,top+1.1,22,12,2.0,5,plant,0,true);
   box('ring-roof-plant',25,top+.9,-44,6,1.6,4,plant,0,true);
@@ -16688,7 +16776,7 @@ function b_71(b){
     part('east-entrance-doors',u,1.6,6,3.2,.12,dark,-2.85,true);
     for(let i=0;i<3;i++)part('east-entrance-step',u,.08+i*.14,9,.16,.5,tone('#b8b2a4',.95),1.0+i*.5);
   }
-  return m.finish(arenaTop+2.2,['arena-hall-with-clerestory','roof-monitor-lantern','three-storey-ring-wings','south-and-east-colonnades','recessed-glazed-ground-floor','close-framed-second-storey-ribbon','blank-third-storey-band','raised-front-block']);
+  return m.finish(arenaTop+1.1,['arena-hall-with-clerestory','parallel-roof-ridges','three-storey-ring-wings','south-and-east-colonnades','recessed-glazed-ground-floor','close-framed-second-storey-ribbon','blank-third-storey-band','raised-front-block']);
 }
 
 // 72
@@ -17056,6 +17144,7 @@ function b_75_1(b){
     b_75_1_wall(m,e,low,high,holes,tile,{frame,from:east?0:0,to:L});
   }
   b_75_1_roof(m,U,high,{mat:roof,parapet:.8,pmat:tile,pt:.32});
+  for(let x=-21;x<7;x+=5)roofStrip(m,high+.3,x,-5,3.5,17);
   box('roof-vent-box',-12,high+1.5,-6,3,1.6,2.4,tileDark,0,true);
   // ---- recessed blue-green curtain-wall entrance bay on the east face ----
   const ex=(ent.u0+ent.u1)/2,ew=ent.u1-ent.u0,ez=-18.4,gTop=low+fh;
@@ -17079,7 +17168,7 @@ function b_75_1(b){
     box('approach-handrail',x,1.15,ez-7,.05,.05,10,railMaterial);box('approach-midrail',x,.65,ez-7,.035,.035,10,railMaterial);
     for(let z=-5;z<=5;z+=1.25)box('approach-rail-post',x,.6,ez-7+z,.045,1.1,.045,railMaterial);
   }
-  return m.finish(high+1,['grey-square-tile-cladding','recessed-curtain-wall-entrance-bay','white-slab-canopy-and-sign','taller-rear-block-with-small-square-windows','bowed-south-west-dining-face','approach-with-rails']);
+  return m.finish(high+2.3,['grey-square-tile-cladding','recessed-curtain-wall-entrance-bay','white-slab-canopy-and-sign','taller-rear-block-with-small-square-windows','bowed-south-west-dining-face','approach-with-rails']);
 }
 
 // 75
@@ -17735,6 +17824,8 @@ function b_81(b){
   // rear part of the west end below the upper box sits on the lower glass end; above roof edge
   // ---------- roof ----------
   polygon('roof-slab',upperRing,roof,.25,roofM);
+  roofStrip(m,roof+.25,0,15,17,4);
+  roofBank(m,roof+.25,17,-9,4,8);
   // open steel pergola over the roof terrace and plant enclosures
   const px0=-12,px1=10,pz0=-12,pz1=-3;
   for(let x=px0;x<=px1;x+=3.67)for(const z of [pz0,pz1])box('pergola-post',x,roof+1.8,z,.25,3.6,.25,mull);
@@ -18009,8 +18100,9 @@ function b_83(b){
   for(const e of fe){if(e.length<4)continue;for(let t=.2;t<1;t+=.3){const [x,z]=e.at(t);box('foyer-column',x,2.4,z,.5,4.8,.5,white,0,true);}}
   for(const e of fe){if(e.length<4)continue;const [x,z]=e.at(.5);box('foyer-door',x-e.nx*2.2,1.3,z-e.nz*2.2,Math.min(4,e.length*.4),2.6,.14,glassM,e.angle);}
   polygon('fan-roof',offsetRing(fan,sign,-.2),16.6,.3,fanJoint);
-  polygon('fan-roof-membrane',offsetRing(fan,sign,-.6),16.9,.12,roofM);
+  polygon('fan-roof-membrane',offsetRing(fan,sign,-.6),16.9,.12,tone('#cba780'));
   // rooftop plant on the bar
+  roofStrip(m,roof+.35,19,-12,26,11);
   box('roof-plant-room',-6,roof+1.9,-13,14,3.2,7,plant,0,true);
   for(let x=-12;x<=0;x+=2.4)box('plant-louvre',x,roof+2,-9.45,1.8,2.2,.08,grille);
   box('roof-stair-house',22,roof+1.6,-14,5,3,5,conc,0,true);
@@ -18192,7 +18284,7 @@ function b_85(b){
   const T=(c,r=.85,me=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:me});
   const stone=b_85_stone('#ddd5c4'),podium=b_85_stone('#c4bcac'),towerStone=b_85_stone('#c4c6c3'),inner=T('#cfc7b6',.9);
   const glassG=T('#6fa9a1',.25,.3),teal=T('#62bbb4',.22,.3),mull=T('#7d8b8b',.4,.5),white=T('#eeeee9',.6,.2);
-  const roofM=T('#c6c3ba',.9),plant=T('#a9aca8',.6,.3),dark=T('#33393b',.5,.3),blue=T('#1f3f86',.6),steel=T('#d0d4d4',.35,.6),stepM=T('#c3beb2',.9);
+  const roofM=jadeDeck,plant=T('#a9aca8',.6,.3),dark=T('#33393b',.5,.3),blue=T('#1f3f86',.6),steel=T('#d0d4d4',.35,.6),stepM=T('#c3beb2',.9);
   const fh=3.75,hA=7*fh,hS=6*fh,hC=6*fh,hG=11.2,hT=hA+3.2;
   // ---------- plan blocks ----------
   const A=[[-30.84,-6.41],[-30.82,-28.3],[-5.21,-28.3],[-5.2,-37.83],[37.55,-37.83],[37.51,-2.66],[2.85,-2.66],[-12.34,-2.66],[-12.33,-6.42]];
@@ -22525,14 +22617,14 @@ function b_940_skirt(m,b,outer,inner,y0,y1,mat){
   const P=[],idx=[],n=outer.length;
   for(const [x,z] of outer)P.push(x,y0,z);
   for(const [x,z] of inner)P.push(x,y1,z);
-  for(let i=0;i<n;i++){const j=(i+1)%n;idx.push(i,j,n+j,i,n+j,n+i);}
+  for(let i=0;i<n;i++){const j=(i+1)%n;idx.push(i,n+j,j,i,n+i,n+j);}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setIndex(idx);geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,mat);mesh.name='atrium-glass-roof-slopes';mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.id=b.id;m.root.add(mesh);
 }
 function b_940(b){
   const m=builder(b),{box,polygon,beam}=m;
-  const blueGlass=tone('#6e9fcf',.2,.45),mullion=tone('#c3ccd2',.45,.5),slab=tone('#9aa6ae',.5,.4),spandrel=tone('#3a4c5c',.4,.4),
-    darkFrame=tone('#262d33',.45,.5),roofGrey=tone('#b9bcb8',.85),skylight=tone('#c9dde4',.2,.3),entryGlass=tone('#2f3f45',.25,.3),
+  const blueGlass=tone('#8bb8df',.24,.18),mullion=tone('#c3ccd2',.45,.5),slab=tone('#9aa6ae',.5,.4),spandrel=tone('#3a4c5c',.4,.4),
+    darkFrame=tone('#262d33',.45,.5),roofGrey=tone('#b9bcb8',.85),skylight=tone('#dfebef',.3,.12),entryGlass=tone('#2f3f45',.25,.3),
     paving=tone('#a9a49a',.95),lamp=tone('#6b5a3a',.5,.5);
   const fh=4;
   const pts=localFootprint(b),sign=ringSign(pts);
@@ -23388,7 +23480,7 @@ function b_950(b){
   const T=(c,r=.88,me=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:me});
   const stone=T('#e2dfd6',.9),trim=T('#cbc6ba',.9),joint=T('#bdb8ac',.92),core=T('#a9a59c',.95);
   const blue=T('#5a8fc4',.22,.45),dkGlass=T('#2f3f4c',.25,.35),mull=T('#aab3b8',.45,.5),louvre=T('#b9bfbf',.5,.4);
-  const roofM=T('#d2d2cc',.9),plant=T('#b7b9b4',.8,.2),paving=T('#c6c1b5',.95),pole=T('#d6d9db',.4,.6),emblem=T('#2f68a8',.5,.2);
+  const roofM=jadeDeck,plant=T('#b7b9b4',.8,.2),paving=T('#c6c1b5',.95),pole=T('#d6d9db',.4,.6),emblem=T('#2f68a8',.5,.2);
   const G=4.5,FH=3.8,H5=G+4*FH,H4=G+3*FH,TWR=H5+4.6,POD=7.6;
   // ---- masses
   const east=[[16.7,-9.4],[47.51,-9.4],[46.99,14.85],[16.7,14.88]];

@@ -8,6 +8,7 @@
 
 - **웹사이트:** HTML, CSS, JavaScript (빌드 과정 없는 정적 사이트)
 - **3D 렌더링:** Three.js, OrbitControls
+- **가로수 위치 계산:** Rust와 WebAssembly. 모듈을 불러올 수 없으면 JavaScript로 계산합니다.
 - **지도 데이터:** OpenStreetMap 건물 윤곽·층수(Overture Maps 2026-11-18 배포본으로 보강), 서울대 공식 캠퍼스 지도
 - **지형:** AWS Terrain Tiles 공개 수치표고모델(원자료 약 30m 격자)을 10m 간격으로 보간
 - **배포:** GitHub Pages
@@ -32,7 +33,21 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 
 http://127.0.0.1:8080 에 접속합니다. `dist/` 폴더만으로 실행·배포할 수 있고, `research/`에는 모델링에 참고한 사진과 이미지가 있습니다.
 
+가로수 계산 코드를 변경한 경우에만 Rust와 wasm-pack으로 다시 빌드합니다.
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-pack --locked
+web_out=$(mktemp -d)
+wasm-pack build placement --target web --release --no-typescript --out-dir "$web_out" --locked
+cp "$web_out/placement.js" "$web_out/placement_bg.wasm" dist/assets/
+```
+
 ## 4. 최근 업데이트
+
+2026-12-14
+- 보관 사진과 [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer)를 참고해 옥상과 외벽을 수정했습니다. 항공 영상에서 가려진 부분, 설비의 용도와 치수는 추정입니다.
+- 미술관 외피와 동물병원 건물 선택을 복구하고 가로수가 배치되지 않던 오류를 수정했습니다.
 
 2026-12-12
 - 관악산 자락의 실제 지형 고도를 넣었습니다. 캠퍼스 안 고도 차가 약 160m(정문 쪽 해발 약 80m, 공대 위쪽 약 240m)라 건물이 경사지에 계단처럼 놓입니다.
