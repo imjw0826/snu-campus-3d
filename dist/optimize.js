@@ -44,14 +44,15 @@ export function mergeBuilding(root, id) {
   root.traverse(o => {
     if (o === root) return;
     if (o.isMesh && !Array.isArray(o.material) && !o.isSkinnedMesh && o.geometry?.attributes?.position) meshes.push(o);
-    else if (!o.isMesh && (o.isLine || o.isLineSegments || o.isPoints || o.isSprite)) others.push(o);
+    else if (o.isMesh || o.isLine || o.isLineSegments || o.isPoints || o.isSprite) others.push(o);
   });
 
   // Every placed piece: geometry, material class, matrix relative to root, colour.
-  const byGeometry = new Map();
+  const byGeometry = new Map(), classes = new Map();
   for (const mesh of meshes) {
     if (!mesh.visible) continue;
-    const cls = classOf(mesh.material);
+    if (!classes.has(mesh.material)) classes.set(mesh.material, classOf(mesh.material));
+    const cls = classes.get(mesh.material);
     const local = new THREE.Matrix4().multiplyMatrices(toRoot, mesh.matrixWorld);
     const key = mesh.geometry.uuid + '#' + cls.key;
     const vc = !!(mesh.material.vertexColors && mesh.geometry.attributes.color);
@@ -112,12 +113,15 @@ export function mergeBuilding(root, id) {
       const g = p.geometry, pos = g.attributes.position, nor = g.attributes.normal, n = pos.count;
       normalMatrix.getNormalMatrix(p.matrix);
       const flip = p.matrix.determinant() < 0;
+      const vcol = p.vc ? g.attributes.color : null, tint = bucket.cls.own ? white : p.color;
       for (let i = 0; i < n; i++) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(p.matrix); position.set([v.x, v.y, v.z], (vo + i) * 3);
-        if (nor) { v.fromBufferAttribute(nor, i).applyMatrix3(normalMatrix).normalize(); normal.set([v.x, v.y, v.z], (vo + i) * 3); }
+        const offset = (vo + i) * 3;
+        v.fromBufferAttribute(pos, i).applyMatrix4(p.matrix).toArray(position, offset);
+        if (nor) v.fromBufferAttribute(nor, i).applyMatrix3(normalMatrix).normalize().toArray(normal, offset);
         if (color) {
-          const vcol = p.vc ? g.attributes.color : null, tint = bucket.cls.own ? white : p.color;
-          color.set(vcol ? [tint.r * vcol.getX(i), tint.g * vcol.getY(i), tint.b * vcol.getZ(i)] : [tint.r, tint.g, tint.b], (vo + i) * 3);
+          color[offset] = vcol ? tint.r * vcol.getX(i) : tint.r;
+          color[offset+1] = vcol ? tint.g * vcol.getY(i) : tint.g;
+          color[offset+2] = vcol ? tint.b * vcol.getZ(i) : tint.b;
         }
       }
       const src = g.index;
@@ -138,12 +142,14 @@ export function mergeBuilding(root, id) {
     add(new THREE.Mesh(geometry, sharedMaterial(bucket.cls, true)), bucket.shadow);
   }
 
-  // Lines and sprites keep their own objects.
+  // Preserve material groups (including the museum's glass and sloping soffit)
+  // and other primitives the single-material merger cannot represent.
   for (const o of others) {
     o.updateMatrixWorld(true);
     const local = new THREE.Matrix4().multiplyMatrices(toRoot, o.matrixWorld);
     o.removeFromParent();
     local.decompose(o.position, o.quaternion, o.scale);
+    if (o.isMesh) { o.userData.id = id; picks.push(o); }
     group.add(o);
   }
   return { group, picks };
