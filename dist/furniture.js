@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261222-a';
-import {isWalk} from './terrain.js?v=20261222-a';
+import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261222-b';
+import {isWalk} from './ground.js?v=20261222-b';
 
 const rand0=random(20260929);
 function blob(k,x,y,z,r,sy,color,seed,w=7,h=5){
@@ -41,12 +41,13 @@ class Scatter {
     for(const [key,items] of this.map){const [kind,i,j]=key.split('|'),t=TREES[kind],mk=g=>{const mesh=new THREE.InstancedMesh(g,kitMaterial,items.length);items.forEach(([x,y,z,a,s,tint,sy],n)=>{mesh.setMatrixAt(n,m.compose(new THREE.Vector3(x,y,z),q.setFromAxisAngle(up,a),new THREE.Vector3(s,sy,s)));if(tint)mesh.setColorAt(n,c.set(tint));});mesh.castShadow=true;mesh.receiveShadow=!t;this.group.add(mesh);return mesh;};
       const near=mk(t?t.near:PROPS[kind]),far=t?mk(t.far):null;this.cells.push({x:(+i+.5)*this.cell,z:(+j+.5)*this.cell,near,far,small:!t||kind==='shrub'});}
     // The overview draws each kind once, always with the light mesh.
-    for(const [kind,items] of every){if(['bollard','bin'].includes(kind))continue;const mesh=new THREE.InstancedMesh(TREES[kind]?.far||PROPS[kind],kitMaterial,items.length);items.forEach(([x,y,z,a,s,tint,sy],n)=>{mesh.setMatrixAt(n,m.compose(new THREE.Vector3(x,y,z),q.setFromAxisAngle(up,a),new THREE.Vector3(s,sy,s)));if(tint)mesh.setColorAt(n,c.set(tint));});mesh.castShadow=kind!=='shrub';this.whole.add(mesh);}
+    for(const [kind,items] of every){if(TREES[kind]||['bollard','bin'].includes(kind))continue;const mesh=new THREE.InstancedMesh(TREES[kind]?.far||PROPS[kind],kitMaterial,items.length);items.forEach(([x,y,z,a,s,tint,sy],n)=>{mesh.setMatrixAt(n,m.compose(new THREE.Vector3(x,y,z),q.setFromAxisAngle(up,a),new THREE.Vector3(s,sy,s)));if(tint)mesh.setColorAt(n,c.set(tint));});mesh.castShadow=kind!=='shrub';this.whole.add(mesh);}
     this.map.clear();this.update(null);}
   update(p){this.whole.visible=!p;this.group.visible=!!p;if(p)for(const c of this.cells){const d=p?Math.hypot(p.x-c.x,p.z-c.z):1e9,n=d<230;if(c.far){c.near.visible=n;c.far.visible=!n&&(!c.small||d<420||!p);}else c.near.visible=!p||d<520;}}
 }
 export class Furniture {
-  constructor(data,terrain,streets,doors){
+  constructor(data,terrain,streets,doors,plan){
+    this.plan=plan;
     this.data=data;this.t=terrain;this.s=streets;this.scatter=new Scatter();this.solids=[];this.extra=new THREE.Group();
     this.placed=new Map();this.doors=doors;
     this.streetLife();this.busStops();this.gate();this.vegetation();this.signs();this.cars();
@@ -77,7 +78,7 @@ export class Furniture {
     }
     this.benches=n;
     for(const l of this.s.roads)if(l.footway==='crossing')for(const p of [l.points[0],l.points.at(-1)])for(const o of [-1.5,1.5]){const q=l.points[0]===p?l.points[1]:l.points.at(-2),m=Math.hypot(q[0]-p[0],q[1]-p[1])||1,x=p[0]-(q[1]-p[1])/m*o,z=p[1]+(q[0]-p[0])/m*o;if(this.inCampus(x,z)&&this.free(x,z,.1,.2)){S.add('bollard',x,h(x,z)+.08,z);this.put(x,z,.12,.1);}}
-    for(const [x,z] of this.data.features.bicycle_parking)if(this.free(x,z,1,.2)){S.add('bikerack',x,h(x,z)+.05,z);this.put(x,z,1.6,1.1);}
+    for(const [x,z] of this.data.features.bicycle_parking)if(this.free(x,z,1,.2)&&!this.s.roads.some(r=>!r.area&&r.points.some((p,i)=>i&&segment(x,z,r.points[i-1],p)<1.6))){S.add('bikerack',x,h(x,z)+.05,z);this.put(x,z,1.6,1.1);}
     let q=0;for(const [b,d] of this.doors)if(d&&b.area>900&&q++%2===0){const x=d.x+d.nx*2.6-d.nz*6.5,z=d.z+d.nz*2.6+d.nx*6.5;if(this.free(x,z,1.2,.2)){S.add('bikerack',x,h(x,z)+.03,z,Math.atan2(d.nx,d.nz));this.put(x,z,1.7,1.1);}}
   }
   busStops(){
@@ -99,16 +100,18 @@ export class Furniture {
     const m=k.mesh();this.extra.add(m);for(const u of [-W-2.6,W+2.6,-W*.02])this.solids.push([c[0]+ux*u,c[1]+uz*u,1]);this.gateAt={x:c[0],z:c[1],ux,uz};
   }
   vegetation(){
-    const S=this.scatter,h=(x,z)=>this.t.height(x,z),rnd=random(77),pick=a=>a[Math.floor(rnd()*a.length)],tints=['#ffffff','#eef3da','#dfe8cf','#fff6d8','#e6efe0'];
-    const plant=(kind,x,z,s,r=.34)=>{S.add(kind,x,h(x,z),z,rnd()*6.28,s,pick(tints),s*(.88+rnd()*.28));this.put(x,z,r+.5,r);};let count=0;
+    const S=this.scatter,h=(x,z)=>this.t.height(x,z),rnd=random(77),pick=a=>a[Math.floor(rnd()*a.length)],tints=['#ffffff','#eef3da','#dfe8cf','#fff6d8','#e6efe0'],P=this.planted={broad:[],conifer:[],shrub:[]};let count=0;
+    const plant=(kind,x,z,s,lone,seed=count*31,r=.34)=>{S.add(kind,x,h(x,z),z,rnd()*6.28,s,pick(tints),s*(.88+rnd()*.28));this.put(x,z,r+.5,r);P[kind==='pine'?'conifer':'broad'].push([x,z,s*.95,seed,lone]);count++;};
+    const pitches=this.data.land.filter(l=>['pitch','water','parking','track'].includes(l.type)).map(l=>({p:l.points,b:this.t.bounds(l.points,0)})),areas=this.s.roads.filter(r=>r.area).map(r=>({p:r.points,b:this.t.bounds(r.points,0)}));
+    const within=(list,x,z)=>list.some(l=>x>=l.b[0]&&x<=l.b[2]&&z>=l.b[1]&&z<=l.b[3]&&inside(x,z,l.p)),gate=this.gateAt;
+    const clear=(x,z,gap)=>this.free(x,z,.5,gap)&&!this.s.walks.hit(x,z,.6)&&!this.s.building(x,z,2.6)&&!this.s.crossings.hit(x,z,2)&&!within(pitches,x,z)&&!within(areas,x,z)&&!(gate&&Math.hypot(x-gate.x,z-gate.z)<22);
+    // roadside places and the vegetation raster come from the shared planting plan
+    for(const [x,z,s,seed,lone] of this.plan.broad)if(lone&&clear(x,z,2.4))plant(pick(['zelkova','ginkgo']),x,z,s,true,seed);
     for(const r of this.s.roads){if(r.bridge||r.area||r.type==='steps'||r.type==='path'||r.footway==='crossing')continue;const car=!isWalk(r.type);if(car&&(r.half<2.9||r.service==='parking_aisle'))continue;const kind=car?(r.half>4?'ginkgo':'zelkova'):null;
-      this.along(r,car?9:13,(x,z,ux,uz)=>{for(const d of [-1,1]){if(!car&&rnd()<.35)continue;const o=(r.half+(car?1.25:1.5+rnd()))*d,px=x-uz*o,pz=z+ux*o;if(!this.free(px,pz,.5,car?3:2.6)||this.s.walks.hit(px,pz,car?-.55:.3)||this.s.building(px,pz,3))continue;if(this.s.crossings.hit(px,pz,2))continue;plant(kind||pick(['zelkova','pine','zelkova','ginkgo']),px,pz,.8+rnd()*.35);count++;}});}
-    const pitches=this.data.land.filter(l=>l.type==='pitch'||l.type==='water'),woods=this.data.land.filter(l=>l.type==='wood'||l.type==='forest').map(l=>({p:l.points,b:this.t.bounds(l.points,0)})),grass=this.data.land.filter(l=>l.type==='grass').map(l=>({p:l.points,b:this.t.bounds(l.points,0)})),lots=this.data.parking.filter(p=>p.kind==='surface');
-    const within=(list,x,z)=>list.some(l=>x>=l.b[0]&&x<=l.b[2]&&z>=l.b[1]&&z<=l.b[3]&&inside(x,z,l.p));
-    for(let gx=-780;gx<780;gx+=9)for(let gz=-1380;gz<1380;gz+=9){const x=gx+rnd()*7,z=gz+rnd()*7,campus=this.inCampus(x,z),wood=within(woods,x,z);
-      if(!campus){const d=Math.min(...this.data.boundary.map(b=>ringDistance(x,z,b)));if(d>40&&rnd()<(d-40)/150)continue;}if(campus&&!wood&&rnd()<(within(grass,x,z)?.93:.55))continue;
-      if(pitches.some(l=>inside(x,z,l.points))||lots.some(l=>inside(x,z,l.points))||this.s.roads.some(r=>r.area&&inside(x,z,r.points)))continue;if(!this.free(x,z,.6,2.4)||this.s.walks.hit(x,z,.8)||this.s.building(x,z,2.6))continue;
-      const gate=this.gateAt;if(gate&&Math.hypot(x-gate.x,z-gate.z)<22)continue;plant(wood||!campus?pick(['pine','zelkova','zelkova','pine']):pick(['zelkova','zelkova','pine','ginkgo']),x,z,.85+rnd()*.55);count++;}
+      this.along(r,car?11:15,(x,z,ux,uz)=>{for(const d of [-1,1]){if(!car&&rnd()<.35)continue;const o=(r.half+(car?1.25:1.5+rnd()))*d,px=x-uz*o,pz=z+ux*o;if(!this.inCampus(px,pz)||!this.free(px,pz,.5,car?4:3.2)||this.s.walks.hit(px,pz,car?-.55:.3)||this.s.building(px,pz,3)||this.s.crossings.hit(px,pz,2)||within(pitches,px,pz))continue;plant(kind||pick(['zelkova','pine','zelkova','ginkgo']),px,pz,.8+rnd()*.35,true);}});}
+    for(const [x,z,s,seed,lone] of this.plan.broad)if(!lone&&clear(x,z,2.2))plant(pick(['zelkova','zelkova','ginkgo']),x,z,s,false,seed);
+    for(const [x,z,s,seed] of this.plan.conifer)if(clear(x,z,2.2))plant('pine',x,z,s,false,seed);
+    for(const [x,z,s,seed] of this.plan.shrub)if(clear(x,z,.4)){S.add('shrub',x,h(x,z),z,rnd()*6.28,s,pick(tints));P.shrub.push([x,z,s,seed]);}
     for(const b of this.data.buildings){if(!b.area)continue;const q=b.ring,s=ringSign(q),d=this.doors.get(b);for(let i=0;i<q.length;i++){const a=q[i],c=q[(i+1)%q.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<7||rnd()<.25)continue;const nx=s*(c[1]-a[1])/l,nz=-s*(c[0]-a[0])/l;for(let u=1.5;u<l-1;u+=1.25){const x=a[0]+(c[0]-a[0])*u/l+nx*1.9,z=a[1]+(c[1]-a[1])*u/l+nz*1.9;if(d&&Math.hypot(x-d.x,z-d.z)<7)continue;if(this.s.insideBuilding(x,z)||this.s.carriage.hit(x,z,.8)||this.s.walks.hit(x,z,.6)||this.s.stairs.hit(x,z,.8))continue;S.add('shrub',x,h(x,z)-.05,z,rnd()*6.28,.85+rnd()*.4,pick(tints));}}}
     this.trees=count;
   }
@@ -118,7 +121,6 @@ export class Furniture {
     list.forEach(([b,d],i)=>{const cx=(i%cols)*cw,cy=Math.floor(i/cols)*ch;x.fillStyle='#2a5d9c';x.fillRect(cx,cy,cw,ch);x.fillStyle='#4f9a5b';x.fillRect(cx,cy,b.number?70:0,ch);x.fillStyle='#fff';x.textBaseline='middle';x.font='700 '+(b.number?.length>4?22:30)+'px system-ui, sans-serif';x.textAlign='center';if(b.number)x.fillText(b.number,cx+35,cy+ch/2+1,64);x.textAlign='left';x.font='600 21px system-ui, sans-serif';const name=b.name.replace(/^관악 \S+동/,'').replace(/[\[\]]/g,'')||b.name;x.fillText(name,cx+(b.number?80:12),cy+ch/2+1,cw-(b.number?90:24));
       let spot=null;for(const o of [5.4,-5.4,7.5,-7.5,3.8,-3.8]){const px=d.x+d.nx*3.4-d.nz*o,pz=d.z+d.nz*3.4+d.nx*o;if(this.free(px,pz,.3,.1)&&!this.s.walks.hit(px,pz,0)){spot=[px,pz];break;}}
       if(spot){const g=this.t.height(...spot),ux=d.nz,uz=-d.nx;this.put(spot[0],spot[1],1,.3);for(const o of [-.85,.85])k.box(spot[0]+ux*o,g-.2,spot[1]+uz*o,.07,1.7,.07,dark);k.obox(spot[0],g+.72,spot[1],ux,uz,1.95,.62,.07,'#24496f');for(const f of [1,-1])quad([spot[0]+d.nx*.045*f,g+1.03,spot[1]+d.nz*.045*f],ux*f,uz*f,d.nx*f,d.nz*f,1.9,.55,cx/cv.width,cy/cv.height,(cx+cw)/cv.width,(cy+ch)/cv.height);}
-      const w=b.wallSign;if(w&&b.number){const sx=(i%16)*128,sy=off+Math.floor(i/16)*64;x.font='800 46px system-ui, sans-serif';x.textAlign='center';x.fillStyle='#eef0ec';x.strokeStyle='rgba(40,46,50,.75)';x.lineWidth=5;x.strokeText(b.number,sx+64,sy+33,120);x.fillText(b.number,sx+64,sy+33,120);const ux=w.nz,uz=-w.nx;quad([w.x+b.box.center[0]+w.nx*.35,w.y+b.ground,w.z+b.box.center[1]+w.nz*.35],ux,uz,w.nx,w.nz,3.6,1.8,sx/cv.width,sy/cv.height,(sx+128)/cv.width,(sy+64)/cv.height);}
     });
     const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
     this.extra.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:t,alphaTest:.35,roughness:.7})),k.mesh());
@@ -131,3 +133,5 @@ export class Furniture {
     this.carCount=n;
   }
 }
+
+function segment(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);}

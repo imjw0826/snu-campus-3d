@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // panel joints and paving stay at true scale on every building without textures.
 export const PAT={none:0,brick:1,panel:2,concrete:3,glass:4,asphalt:5,paving:6,brickpave:7,grass:8,seam:9,wood:10,tile:11,stone:12,smalltile:13,water:14};
 const PATTERN_GLSL=`
-float kHash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float kHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float kNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(kHash(i),kHash(i+vec2(1,0)),f.x),mix(kHash(i+vec2(0,1)),kHash(i+vec2(1,1)),f.x),f.y);}
 float kJoint(vec2 p,vec2 size,float w){vec2 q=abs(fract(p/size)-.5)*size;vec2 d=size*.5-q;return 1.-smoothstep(w*.5,w*1.5,min(d.x,d.y));}
 vec3 kPattern(vec3 c,float id,vec3 wp,vec3 wn,inout float rough,inout float metal){

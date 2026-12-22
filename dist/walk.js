@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,ringDistance} from './mesh-kit.js?v=20261222-a';
+import {Kit,PAT,inside,ringDistance} from './mesh-kit.js?v=20261222-b';
 
 const RADIUS=.36,WALK=2.6,RUN=8.5,GRAVITY=20;
 // On-foot mode: third-person figure, collisions, stairs, decks and touch controls.
 export class Walker {
-  constructor(view,world,ui){
+  constructor(view,world,ui={}){
     this.view=view;this.world=world;this.ui=ui;this.active=false;this.keys=new Set();this.pos=new THREE.Vector3();this.vy=0;this.yaw=0;this.pitch=.2;this.dist=5.2;this.first=false;this.phase=0;this.move=[0,0];
     this.camera=new THREE.PerspectiveCamera(62,1,.2,5200);this.figure=this.makeFigure();this.figure.visible=false;view.scene.add(this.figure);
     this.grid=new Map();for(const s of world.solids){const k=this.key(s[0],s[1]);(this.grid.get(k)||this.grid.set(k,[]).get(k)).push(s);}
@@ -28,23 +28,36 @@ export class Walker {
   ground(x,z,y=1e9){
     let g=this.world.terrain.height(x,z);const s=this.world.streets;
     if(s.stairs.hit(x,z,0))g+=.12;else if(s.walks.hit(x,z,0)&&!s.carriage.hit(x,z,-.1))g+=.13;else g+=.05;
-    for(const p of this.world.platforms){const dx=x-p.x,dz=z-p.z,n=dx*p.nx+dz*p.nz+p.d/2,u=dx*p.ux+dz*p.uz;if(Math.abs(u)<p.w/2+.2&&n>-.3&&n<p.d)g=Math.max(g,p.ground+Math.max(.05,p.h*(n<p.land?1:1-(n-p.land)/(p.d-p.land+.01))));}
-    for(const t of this.world.tiers){const dx=x-t.x,dz=z-t.z,r=Math.hypot(dx,dz);let a=Math.atan2(dz,dx)-t.a;a=Math.atan2(Math.sin(a),Math.cos(a));if(Math.abs(a)<t.span&&r>t.r0&&r<t.r0+t.step*t.n)g=Math.max(g,t.ground+t.rise*(Math.floor((r-t.r0)/t.step)+1));}
     for(const d of s.decks){const dx=d.b[0]-d.a[0],dz=d.b[1]-d.a[1],q=dx*dx+dz*dz,t=((x-d.a[0])*dx+(z-d.a[1])*dz)/q;if(t<-.02||t>1.02)continue;if(Math.abs((x-d.a[0])*dz-(z-d.a[1])*dx)/Math.sqrt(q)>d.half)continue;const h=d.y0+(d.y1-d.y0)*t;if(h>g&&h<y+.9)g=h;}
     return g;
   }
-  onPassage(x,z){return this.world.passages.some(p=>{const dx=p.b[0]-p.a[0],dz=p.b[1]-p.a[1],q=dx*dx+dz*dz||1,t=((x-p.a[0])*dx+(z-p.a[1])*dz)/q;if(t<-.15||t>1.15)return false;return Math.abs((x-p.a[0])*dz-(z-p.a[1])*dx)/Math.sqrt(q)<p.w/2-.2;});}
+  // Walls come from the building models themselves: whatever a model has between
+  // knee and head height blocks the way, so passages and pilotis stay open.
+  mask(b){
+    if(b.mask)return b.mask;
+    const S=.35,T=this.world.terrain,R=b.reach+6,n=Math.ceil(R*2/S),x0=b.center[0]-R,z0=b.center[1]-R,bits=new Uint8Array(n*n);b.mask={S,n,x0,z0,bits};
+    let lo=1e9,hi=-1e9;for(let x=x0;x<=x0+R*2;x+=3)for(let z=z0;z<=z0+R*2;z+=3)if(ringDistance(x,z,b.ring)<7||inside(x,z,b.ring)){const y=T.height(x,z);lo=Math.min(lo,y);hi=Math.max(hi,y);}
+    const levels=[];for(let y=lo;y<=hi+.5;y+=.7)levels.push(y);
+    const heights=new Float32Array(n*n).fill(NaN),mark=(x,z,g)=>{const i=Math.floor((x-x0)/S),j=Math.floor((z-z0)/S);if(i<0||j<0||i>=n||j>=n)return;const k=j*n+i;if(bits[k])return;if(heights[k]!==heights[k])heights[k]=T.height(x0+(i+.5)*S,z0+(j+.5)*S);if(Math.abs(heights[k]-g)<=.4)bits[k]=1;};
+    const cut=(p,y,up)=>{const o=[];for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],da=(a.y-y)*up,dc=(c.y-y)*up;if(da>=0)o.push(a);if((da>=0)!==(dc>=0))o.push(a.clone().lerp(c,da/(da-dc)));}return o;};
+    const M=new THREE.Matrix4(),I=new THREE.Matrix4(),V=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
+    for(const mesh of b.meshes||[]){mesh.updateWorldMatrix(true,false);const g=mesh.geometry,p=g.attributes.position,ix=g.index,count=ix?ix.count:p.count;if(!g.boundingBox)g.computeBoundingBox();const bb=new THREE.Box3();
+      for(let k=0;k<(mesh.isInstancedMesh?mesh.count:1);k++){M.copy(mesh.matrixWorld);if(mesh.isInstancedMesh){mesh.getMatrixAt(k,I);M.multiply(I);}bb.copy(g.boundingBox).applyMatrix4(M);if(bb.min.y>hi+1.8||bb.max.y<lo+.45)continue;
+        for(let t=0;t<count;t+=3){for(let q=0;q<3;q++)V[q].fromBufferAttribute(p,ix?ix.getX(t+q):t+q).applyMatrix4(M);const top=Math.max(V[0].y,V[1].y,V[2].y),low=Math.min(V[0].y,V[1].y,V[2].y);
+          for(const g0 of levels){if(top<g0+.45||low>g0+1.7)continue;const c=cut(cut(V,g0+.45,1),g0+1.7,-1);for(let q=0;q<c.length;q++){const a=c[q],d=c[(q+1)%c.length],l=Math.hypot(d.x-a.x,d.z-a.z),m=Math.max(1,Math.ceil(l/(S*.8)));for(let e=0;e<=m;e++)mark(a.x+(d.x-a.x)*e/m,a.z+(d.z-a.z)*e/m,g0);}}}}}
+    return b.mask;
+  }
   hitsWall(x,z,r=RADIUS,y=null){
-    for(const b of this.world.buildings){const c=b.center,R=b.reach+r;if(Math.abs(x-c[0])>R||Math.abs(z-c[1])>R)continue;
-      if(y!==null&&y>b.ground+(b.detailHeight||b.height)+.2)continue;
-      if(b.open?.length){let out=true;for(const o of b.open){for(const q of [o.inner,...(o.extra||[])])if(q&&(inside(x,z,q)||ringDistance(x,z,q)<r))return b;if(inside(x,z,o.outer))out=false;}if(!out)continue;if(b.openOnly)continue;}
-      if((inside(x,z,b.ring)||ringDistance(x,z,b.ring)<r)&&!this.onPassage(x,z))return b;}
+    for(const b of this.world.buildings){const c=b.center,R=b.reach+6;if(Math.abs(x-c[0])>R||Math.abs(z-c[1])>R)continue;
+      if(y!==null&&y>b.base+(b.detailHeight||b.height)+.2)continue;
+      const {S,n,x0,z0,bits}=this.mask(b),i0=Math.max(0,Math.floor((x-r-x0)/S)),i1=Math.min(n-1,Math.floor((x+r-x0)/S)),j0=Math.max(0,Math.floor((z-r-z0)/S)),j1=Math.min(n-1,Math.floor((z+r-z0)/S));
+      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(bits[j*n+i]&&Math.hypot(Math.max(0,Math.abs(x0+(i+.5)*S-x)-S/2),Math.max(0,Math.abs(z0+(j+.5)*S-z)-S/2))<r-.1)return b;}
     return null;
   }
   blocked(x,z,y){const d=this.world.streets.decks.some(k=>y>this.world.terrain.height(x,z)+2.5&&Math.hypot(k.a[0]-x,k.a[1]-z)<200);if(!d&&this.hitsWall(x,z,RADIUS,y))return true;
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const s of this.grid.get(this.key(x+i*6,z+j*6))||[])if(Math.hypot(s[0]-x,s[1]-z)<s[2]+RADIUS-.08&&y<this.world.terrain.height(x,z)+1.6)return true;
     return !this.world.terrain.inFine(x,z,12)||this.world.water.some(w=>inside(x,z,w.points));}
-  clear(x,z){const ok=(a,b)=>!this.blocked(a,b,this.world.terrain.height(a,b));if(ok(x,z))return [x,z];for(let r=1;r<60;r+=1)for(let a=0;a<6.28;a+=.4){const p=[x+Math.cos(a)*r,z+Math.sin(a)*r];if(ok(...p))return p;}return [x,z];}
+  clear(x,z){const ok=(a,b)=>!this.world.buildings.some(q=>Math.abs(q.center[0]-a)<q.reach&&Math.abs(q.center[1]-b)<q.reach&&inside(a,b,q.ring))&&!this.blocked(a,b,this.world.terrain.height(a,b));if(ok(x,z))return [x,z];for(let r=1;r<60;r+=1)for(let a=0;a<6.28;a+=.4){const p=[x+Math.cos(a)*r,z+Math.sin(a)*r];if(ok(...p))return p;}return [x,z];}
   enter(x,z,yaw){[x,z]=this.clear(x,z);this.pos.set(x,this.ground(x,z),z);if(yaw!==undefined)this.yaw=yaw;this.heading=this.yaw+Math.PI;this.vy=0;this.pitch=.16;this.active=true;this.figure.visible=true;this.last=performance.now();this.snap=true;}
   leave(){this.active=false;this.figure.visible=false;this.keys.clear();this.move=[0,0];if(document.pointerLockElement)document.exitPointerLock();}
   jump(){if(this.grounded)this.vy=6.4;}

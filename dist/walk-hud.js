@@ -1,5 +1,5 @@
-import { inside, ringDistance } from './mesh-kit.js?v=20261222-a';
-import { isWalk, roadWidth } from './terrain.js?v=20261222-a';
+import { inside, ringDistance } from './mesh-kit.js?v=20261222-b';
+import { isWalk, roadWidth } from './ground.js?v=20261222-b';
 
 const SCALE = 1.6, X0 = -800, Z0 = -1400, W = 1600, H = 2800;
 // Overlay for on-foot mode: where am I, a round map, key hints and touch controls.
@@ -48,7 +48,7 @@ ${this.touch ? '<div class="walk-stick" aria-label="이동"><i></i></div><button
     this.north.style.transform = `translate(-50%,-50%) translate(${Math.sin(w.yaw) * -78}px,${-Math.cos(w.yaw) * 78}px)`;
     if (this.tick % 12 !== 1) return;
     let best = null, near = 45;
-    for (const b of this.data.buildings) { if (Math.abs(b.center[0] - x) > 140 || Math.abs(b.center[1] - z) > 140) continue; const d = inside(x, z, b.ring) ? 0 : ringDistance(x, z, b.ring); if (d < near) { near = d; best = b; } }
+    for (const b of this.data.buildings) { if (!b.ring) continue; if (Math.abs(b.center[0] - x) > 140 || Math.abs(b.center[1] - z) > 140) continue; const d = inside(x, z, b.ring) ? 0 : ringDistance(x, z, b.ring); if (d < near) { near = d; best = b; } }
     const road = this.data.roads.find(r => r.name && !/둘레길/.test(r.name) && r.points.some((p, i) => i && segment(x, z, r.points[i - 1], p) < 14));
     const title = best ? (best.number ? `${best.number}동 ${best.name.replace(/^관악 \S+동/, '').replace(/[\[\]]/g, '')}` : best.name) : road?.name || '관악캠퍼스';
     if (this.title.textContent !== title) this.title.textContent = title;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261222-a';
-import {roadWidth,isWalk} from './terrain.js?v=20261222-a';
+import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261222-b';
+import {roadWidth,isWalk} from './ground.js?v=20261222-b';
 
 const C={asphalt:'#5b5e60',lane:'#66696a',paving:'#b9b4a8',plaza:'#c2b8a6',red:'#a4705c',dirt:'#a08e6e',kerb:'#cfccc4',step:'#bdb8ac',white:'#eceae2',yellow:'#e0a92e',rail:'#4b5355',tactile:'#dcae3c',deck:'#a8a59d',blue:'#2b5d9b'};
 const TILE=200;
@@ -42,6 +42,7 @@ export class Streets {
       if(!isWalk(r.type))this.carriageway(r);else if(r.type==='steps')this.steps(r);else if(r.footway==='crossing')this.zebra(r);else this.footway(r);}
     const near=(p,ix)=>ix.hit(p[0],p[1],1.5);
     for(const p of this.data.features.crossing){if(near(p,this.crossings))continue;const l=this.carriage.hit(p[0],p[1],1);if(!l)continue;const dx=l.b[0]-l.a[0],dz=l.b[1]-l.a[1],m=Math.hypot(dx,dz)||1,nx=-dz/m,nz=dx/m,w=l.half+.5;this.zebra({points:[[p[0]-nx*w,p[1]-nz*w],[p[0]+nx*w,p[1]+nz*w]]});this.crossings.add([p[0]-nx*w,p[1]-nz*w],[p[0]+nx*w,p[1]+nz*w],1.6,{});}
+    for(const l of this.data.land)if(l.type==='parking')this.terrain.drapePolygon(this.kit(...l.points[0]),l.points,.03,C.lane,PAT.asphalt);
     for(const p of this.data.parking)if(p.kind==='surface')this.parking(p);
     for(const l of this.data.land){if(l.type==='pitch')this.pitch(l);if(l.type==='water')this.pond(l);}
     for(const w of this.data.walls||[])this.wall(w);
@@ -104,10 +105,12 @@ export class Streets {
   wall(w){const h=w.type==='fence'?1.4:1.3;for(let i=1;i<w.points.length;i++){const a=w.points[i-1],b=w.points[i],k=this.kit(...a);if(!this.terrain.inFine(...a,5)||!this.terrain.inFine(...b,5))continue;if(w.type==='fence'){this.rail(a,b,this.h(...a),this.h(...b),k,C.rail,h,3);continue;}const pts=this.resample([a,b],3);for(let j=1;j<pts.length;j++){const p=pts[j-1],q=pts[j],l=Math.hypot(q[0]-p[0],q[1]-p[1]),x=(p[0]+q[0])/2,z=(p[1]+q[1])/2;k.obox(x,this.h(x,z)-.8,z,(q[0]-p[0])/l,(q[1]-p[1])/l,l+.05,h+.8,.35,'#aaa49a',PAT.stone);}}}
   // Short paved link from a door to the closest mapped path or road.
   doorway(b){
-    let best=null;for(let i=0;i<b.ring.length;i++){const a=b.ring[i],c=b.ring[(i+1)%b.ring.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<3)continue;const m=[(a[0]+c[0])/2,(a[1]+c[1])/2],s=ringSign(b.ring),nx=s*(c[1]-a[1])/l,nz=-s*(c[0]-a[0])/l,o=[m[0]+nx*3,m[1]+nz*3];if(this.insideBuilding(...o))continue;
+    const edges=b.ring.map((a,i)=>{const c=b.ring[(i+1)%b.ring.length];return {a,c,l:Math.hypot(c[0]-a[0],c[1]-a[1]),m:[(a[0]+c[0])/2,(a[1]+c[1])/2]};}).filter(e=>e.l>=2);
+    const doors=(b.entries||[]).map(p=>edges.map(e=>{const t=Math.max(0,Math.min(1,((p[0]-e.a[0])*(e.c[0]-e.a[0])+(p[1]-e.a[1])*(e.c[1]-e.a[1]))/(e.l*e.l))),m=[e.a[0]+(e.c[0]-e.a[0])*t,e.a[1]+(e.c[1]-e.a[1])*t];return {...e,m,d:Math.hypot(m[0]-p[0],m[1]-p[1])};}).sort((e,f)=>e.d-f.d)[0]).filter(Boolean);
+    let best=null;for(const {a,c,l,m} of doors.length?doors:edges.filter(e=>e.l>=3)){const s=ringSign(b.ring),nx=s*(c[1]-a[1])/l,nz=-s*(c[0]-a[0])/l,o=[m[0]+nx*3,m[1]+nz*3];if(this.insideBuilding(...o))continue;
       let near=null;for(const r of this.roads){if(r.bridge||r.type==='path')continue;for(let j=1;j<r.points.length;j++){const p=r.points[j-1],q=r.points[j];if(Math.min(p[0],q[0])>o[0]+60||Math.max(p[0],q[0])<o[0]-60||Math.min(p[1],q[1])>o[1]+60||Math.max(p[1],q[1])<o[1]-60)continue;const dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((o[0]-p[0])*dx+(o[1]-p[1])*dz)/(dx*dx+dz*dz||1))),v=[p[0]+dx*t,p[1]+dz*t],d=Math.hypot(v[0]-o[0],v[1]-o[1])-r.half,front=(v[0]-o[0])*nx+(v[1]-o[1])*nz;if(front<-4)continue;const score=d+(d>1&&front<d*.3?12:0);if(!near||score<near.score)near={score,v,r};}}
-      const score=(near?.score??60)-Math.min(l,40)*.35;if(!best||score<best.score)best={score,x:m[0],z:m[1],nx,nz,len:l,near};}
-    if(!best)return null;
+      const score=(near?.score??60)-(doors.length?0:Math.min(l,40)*.35);if(!best||score<best.score)best={score,x:m[0],z:m[1],nx,nz,len:l,near};}
+    if(!best)return b.entries?.length?(b.entries=null,this.doorway(b)):null;
     if(best.near&&best.near.score<45){const s=[best.x+best.nx*.4,best.z+best.nz*.4],e=best.near.v,m=[best.x+best.nx*3.6,best.z+best.nz*3.6],line=this.resample([s,m,e],1.5).filter((p,i)=>i<3||!this.insideBuilding(...p));const half=b.area>500?1.7:1,r={half,id:'door'+b.id};if(line.length>1){const [L,R]=this.sides(line,half);for(let i=1;i<line.length;i++){if(Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])>4)continue;if(this.carriage.hit(line[i][0],line[i][1],-.1)||this.walks.hit(line[i][0],line[i][1],-1)&&i>4||this.stairs.hit(line[i][0],line[i][1],0))break;this.terrain.drape(this.kit(...line[i]),[L[i-1],L[i],R[i],R[i-1]],.12,C.paving,PAT.paving);this.walks.add(line[i-1],line[i],half,r);}}}
     return best;
   }
