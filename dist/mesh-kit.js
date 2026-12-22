@@ -2,22 +2,47 @@ import * as THREE from 'three';
 
 // Surface patterns are drawn in the shader from world position, so brick courses,
 // panel joints and paving stay at true scale on every building without textures.
-export const PAT={none:0,brick:1,panel:2,concrete:3,glass:4,asphalt:5,paving:6,brickpave:7,grass:8,seam:9,wood:10,tile:11,stone:12,smalltile:13,water:14};
+export const PAT={none:0,brick:1,panel:2,concrete:3,glass:4,asphalt:5,paving:6,brickpave:7,grass:8,seam:9,wood:10,tile:11,stone:12,smalltile:13,water:14,auto:20,land:21};
+// Pattern 'auto' reads a plain building material: glass by its finish, brick,
+// cladding and render by colour, and gives each the grain the photos show.
 const PATTERN_GLSL=`
 float kHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float kNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(kHash(i),kHash(i+vec2(1,0)),f.x),mix(kHash(i+vec2(0,1)),kHash(i+vec2(1,1)),f.x),f.y);}
 float kJoint(vec2 p,vec2 size,float w){vec2 q=abs(fract(p/size)-.5)*size;vec2 d=size*.5-q;return 1.-smoothstep(w*.5,w*1.5,min(d.x,d.y));}
-vec3 kPattern(vec3 c,float id,vec3 wp,vec3 wn,inout float rough,inout float metal){
+vec3 kSky(vec3 r){vec3 s=mix(vec3(.60,.72,.84),vec3(.13,.29,.56),pow(clamp(r.y,0.,1.),.6));
+  float a=atan(r.z,r.x),ridge=.05+.17*kNoise(vec2(a*5.,1.))+.06*kNoise(vec2(a*23.,4.));
+  vec3 land=mix(vec3(.05,.075,.04),vec3(.17,.17,.15),step(.55,kNoise(vec2(a*9.,7.))));return mix(land,s,smoothstep(ridge-.012,ridge+.012,r.y));}
+vec3 kAuto(vec3 c,vec2 uv,float px,float up,vec3 wp,vec3 wn,inout float rough,inout float metal,inout vec3 glow){
+  float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),sat=(hi-lo)/max(hi,.001),lum=dot(c,vec3(.3,.59,.11));
+  if(rough<.42&&metal>.1&&up<.5){
+    vec2 cell=vec2(floor(uv.x/1.5),floor(uv.y/3.4));float q=kHash(cell+3.),w=fract(uv.y/3.4);
+    float dye=smoothstep(.3,.6,sat);vec3 tint=mix(vec3(lum),c,dye*.8+.2);c=tint*mix(.5,.85,dye)*(.75+.5*q);
+    float near=1.-smoothstep(.15,.6,px);c=mix(c,vec3(.36,.35,.31),near*.6*step(.6,q)*step(1.-(q-.6)*1.9,w));
+    vec3 v=normalize(wp-cameraPosition),n=dot(v,wn)>0.?-wn:wn;float f=1.-clamp(-dot(v,n),0.,1.);vec3 r=reflect(v,n);r=normalize(r+(vec3(kHash(cell),kHash(cell+9.),kHash(cell+5.))-.5)*.03);
+    glow+=kSky(r)*mix(vec3(1.),tint/max(max(tint.r,max(tint.g,tint.b)),.01),.35)*(.2+.8*pow(f,4.))*.75;rough=.12;metal=0.;return c;}
+  if(metal>.25)return c*(.94+.1*kNoise(uv*vec2(2.,.3)));
+  if(up>.5)return c*(.82+.2*kNoise(wp.xz*.5)+.1*kNoise(wp.xz*2.7));
+  float stain=kNoise(vec2(uv.x*1.7,uv.y*.09))*.6+kNoise(uv*.23)*.4;
+  if(lum>.16&&sat<.5){vec2 s=vec2(1.2,.6);float f=1.-smoothstep(.06,.3,px);c*=1.-.2*kJoint(uv,s,.012)*f;c*=1.+(kHash(floor(uv/s))-.5)*.07*f;}
+  return c*(.84+.24*stain)*(1.+(kHash(floor(uv*40.))-.5)*.08*(1.-smoothstep(.01,.05,px)));
+}
+vec3 kPattern(vec3 c,float id,vec3 wp,vec3 wn,inout float rough,inout float metal,inout vec3 glow){
   float up=step(.7,abs(wn.y));
   vec2 t=normalize(vec2(-wn.z,wn.x)+vec2(1e-4,0.));
   vec2 uv=mix(vec2(dot(wp.xz,t),wp.y),wp.xz,up);
   float px=max(length(fwidth(uv)),1e-4);
   if(id<.5)return c;
-  if(id<1.5){vec2 s=vec2(.24,.08);float row=floor(uv.y/s.y);vec2 q=uv+vec2(mod(row,2.)*s.x*.5,0.);float f=1.-smoothstep(.02,.07,px);
-    float tone=kHash(floor(q/s));c*=mix(1.,.82+.32*tone,f);c=mix(c,vec3(.62,.58,.53),kJoint(q,s,.01)*f*.34);return c*(.95+.1*kNoise(uv*.35));}
+  if(id>20.5){float n=kNoise(wp.xz*.07),m=kNoise(wp.xz*.9),f=1.-smoothstep(.02,.12,px),e=kHash(floor(wp.xz*22.))-.5;
+    if(c.g>c.r*1.04&&c.g>c.b*1.2){c=mix(c,c*vec3(1.35,1.12,.8),smoothstep(.5,.85,kNoise(wp.xz*.19+7.))*.55);return c*(.66+.34*n+.24*m+e*.5*f);}
+    if(c.r>c.b*1.6)return mix(c*(.7+.45*m+e*.45*f),vec3(.09,.13,.04),.5*smoothstep(.45,.75,kNoise(wp.xz*.5)));
+    vec2 s=vec2(.6,.6);return c*(.8+.18*n+.1*m)*(1.-.22*kJoint(wp.xz,s,.013)*(1.-smoothstep(.05,.18,px)));}
+  if(id>19.5)return kAuto(c,uv,px,up,wp,wn,rough,metal,glow);
+  if(id>3.5&&id<4.5){rough=.2;metal=.5;return kAuto(c,uv,px,0.,wp,wn,rough,metal,glow);}
+  if(id<1.5){if(up>.5)return c*(.85+.2*kNoise(wp.xz*.9));vec2 s=vec2(.23,.076);float row=floor(uv.y/s.y);vec2 q=uv+vec2(mod(row,2.)*s.x*.5,0.);float f=1.-smoothstep(.02,.085,px),k=kHash(floor(q/s)),l=dot(c,vec3(.3,.59,.11));
+    vec3 b=c*(.74+.5*k);b=mix(b,vec3(l)*vec3(.98,.86,.92),.55*step(.7,kHash(floor(q/s)+31.)));c=mix(c,b,f);c=mix(c,mix(vec3(.40,.37,.33),c*1.35,.35),kJoint(q,s,.011)*f*.55);
+    return c*(.86+.2*kNoise(vec2(uv.x*1.7,uv.y*.09))+.1*kNoise(uv*.23));}
   if(id<2.5){vec2 s=vec2(1.2,.6);float f=1.-smoothstep(.1,.35,px);c*=1.-.3*kJoint(uv,s,.016)*f;return c*(.965+.07*kHash(floor(uv/s))*f);}
   if(id<3.5){float f=1.-smoothstep(.1,.4,px);c*=1.-.14*kJoint(uv,vec2(1.8,.9),.014)*f;return c*(.9+.16*kNoise(uv*vec2(.9,.25)));}
-  if(id<4.5){rough=.09;metal=.55;return c*(.86+.28*kHash(floor(uv/vec2(1.5,1.9))));}
   if(id<5.5){float f=1.-smoothstep(.02,.12,px);return c*(.93+.1*kNoise(wp.xz*.22)+(kHash(floor(wp.xz*28.))-.5)*.16*f);}
   if(id<6.5){vec2 s=vec2(.6,.3);float row=floor(uv.y/s.y);vec2 q=uv+vec2(mod(row,2.)*.3,0.);float f=1.-smoothstep(.05,.18,px);c*=mix(1.,.9+.18*kHash(floor(q/s)),f);return c*(1.-.32*kJoint(q,s,.014)*f);}
   if(id<7.5){vec2 s=vec2(.22,.11);float row=floor(uv.y/s.y);vec2 q=uv+vec2(mod(row,2.)*.11,0.);float f=1.-smoothstep(.02,.09,px);c*=mix(1.,.8+.36*kHash(floor(q/s)),f);return c*(1.-.35*kJoint(q,s,.009)*f);}
@@ -31,16 +56,16 @@ vec3 kPattern(vec3 c,float id,vec3 wp,vec3 wn,inout float rough,inout float meta
 }`;
 function patch(material,fixed){
   material.onBeforeCompile=s=>{
-    s.vertexShader='varying vec3 vKPos;varying vec3 vKNormal;\n'+(fixed===undefined?'attribute float pat;varying float vKPat;\n':'')+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    s.vertexShader='varying vec3 vKPos;flat varying vec3 vKNormal;\n'+(fixed===undefined?'attribute float pat;varying float vKPat;\n':'')+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       vec4 kp=vec4(position,1.);vec3 kn=normal;
       #ifdef USE_INSTANCING
         kp=instanceMatrix*kp;kn=mat3(instanceMatrix)*kn;
       #endif
       vKPos=(modelMatrix*kp).xyz;vKNormal=mat3(modelMatrix)*kn;${fixed===undefined?'vKPat=pat;':''}`);
-    s.fragmentShader='varying vec3 vKPos;varying vec3 vKNormal;\n'+(fixed===undefined?'varying float vKPat;\n':'')+s.fragmentShader
+    s.fragmentShader='varying vec3 vKPos;flat varying vec3 vKNormal;\n'+(fixed===undefined?'varying float vKPat;\n':'')+s.fragmentShader
       .replace('#include <common>','#include <common>\n'+PATTERN_GLSL)
       .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
-      diffuseColor.rgb=kPattern(diffuseColor.rgb,${fixed===undefined?'floor(vKPat+.5)':fixed.toFixed(1)},vKPos,normalize(vKNormal),roughnessFactor,metalnessFactor);`);
+      diffuseColor.rgb=kPattern(diffuseColor.rgb,${fixed===undefined?'floor(vKPat+.5)':fixed.toFixed(1)},vKPos,normalize(vKNormal),roughnessFactor,metalnessFactor,totalEmissiveRadiance);`);
   };
   material.customProgramCacheKey=()=>'kit-'+(fixed===undefined?'attr':fixed);
   return material;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,ringDistance} from './mesh-kit.js?v=20261222-b';
+import {Kit,PAT,inside,ringDistance} from './mesh-kit.js?v=20261222-c';
 
 const RADIUS=.36,WALK=2.6,RUN=8.5,GRAVITY=20;
 // On-foot mode: third-person figure, collisions, stairs, decks and touch controls.
@@ -28,6 +28,7 @@ export class Walker {
   ground(x,z,y=1e9){
     let g=this.world.terrain.height(x,z);const s=this.world.streets;
     if(s.stairs.hit(x,z,0))g+=.12;else if(s.walks.hit(x,z,0)&&!s.carriage.hit(x,z,-.1))g+=.13;else g+=.05;
+    const p=this.step(x,z);if(p!==null&&p>g&&p<y+.75)g=p;
     for(const d of s.decks){const dx=d.b[0]-d.a[0],dz=d.b[1]-d.a[1],q=dx*dx+dz*dz,t=((x-d.a[0])*dx+(z-d.a[1])*dz)/q;if(t<-.02||t>1.02)continue;if(Math.abs((x-d.a[0])*dz-(z-d.a[1])*dx)/Math.sqrt(q)>d.half)continue;const h=d.y0+(d.y1-d.y0)*t;if(h>g&&h<y+.9)g=h;}
     return g;
   }
@@ -47,14 +48,38 @@ export class Walker {
           for(const g0 of levels){if(top<g0+.45||low>g0+1.7)continue;const c=cut(cut(V,g0+.45,1),g0+1.7,-1);for(let q=0;q<c.length;q++){const a=c[q],d=c[(q+1)%c.length],l=Math.hypot(d.x-a.x,d.z-a.z),m=Math.max(1,Math.ceil(l/(S*.8)));for(let e=0;e<=m;e++)mark(a.x+(d.x-a.x)*e/m,a.z+(d.z-a.z)*e/m,g0);}}}}}
     return b.mask;
   }
+  // Steps, ramps and landings modelled in front of the doors: every tread that
+  // can be reached from the ground in steps of at most 42 cm becomes floor.
+  porch(b){
+    const {S,n,x0,z0,bits}=this.mask(b),T=this.world.terrain,H=.2,K=32,tread=.42;
+    for(const door of b.entries||[]){const R=11,m=Math.ceil(R*2/S),i0=Math.floor((door[0]-R-x0)/S),j0=Math.floor((door[1]-R-z0)/S),gx=i=>x0+(i0+i+.5)*S,gz=j=>z0+(j0+j+.5)*S;
+      const soil=new Float32Array(m*m);let base=1e9;for(let j=0;j<m;j++)for(let i=0;i<m;i++){const h=T.height(gx(i),gz(j));soil[j*m+i]=h;if(Math.hypot(i-m/2,j-m/2)<18)base=Math.min(base,h);}base-=.2;
+      const solid=new Uint32Array(m*m),floor=new Float32Array(m*m*K).fill(NaN),V=[0,1,2].map(()=>new THREE.Vector3()),M=new THREE.Matrix4(),I=new THREE.Matrix4(),bb=new THREE.Box3(),xa=gx(0),za=gz(0),xb=gx(m),zb=gz(m);let treads=0;
+      for(const mesh of b.meshes||[]){const g=mesh.geometry,p=g.attributes.position,ix=g.index,count=ix?ix.count:p.count;
+        for(let k=0;k<(mesh.isInstancedMesh?mesh.count:1);k++){M.copy(mesh.matrixWorld);if(mesh.isInstancedMesh){mesh.getMatrixAt(k,I);M.multiply(I);}bb.copy(g.boundingBox).applyMatrix4(M);if(bb.min.x>xb||bb.max.x<xa||bb.min.z>zb||bb.max.z<za||bb.min.y>base+H*K||bb.max.y<base)continue;
+          for(let t=0;t<count;t+=3){for(let q=0;q<3;q++)V[q].fromBufferAttribute(p,ix?ix.getX(t+q):t+q).applyMatrix4(M);const [a,c,d]=V,lo=Math.min(a.y,c.y,d.y),hi=Math.max(a.y,c.y,d.y);if(lo>base+H*K||hi<base||Math.max(a.x,c.x,d.x)<xa||Math.min(a.x,c.x,d.x)>xb||Math.max(a.z,c.z,d.z)<za||Math.min(a.z,c.z,d.z)>zb)continue;
+            const ux=c.x-a.x,uy=c.y-a.y,uz=c.z-a.z,vx=d.x-a.x,vy=d.y-a.y,vz=d.z-a.z,ny=uz*vx-ux*vz,l=Math.hypot(uy*vz-uz*vy,ny,ux*vy-uy*vx);if(l<1e-6)continue;const flat=Math.abs(ny)/l>.8;
+            const e=Math.max(1,Math.min(200,Math.ceil(Math.max(Math.hypot(ux,uy,uz),Math.hypot(vx,vy,vz),Math.hypot(ux-vx,uy-vy,uz-vz))/.17)));
+            for(let q=0;q<=e;q++)for(let w=0;w<=e-q;w++){const i=Math.floor((a.x+(ux*q+vx*w)/e-xa)/S+.5),j=Math.floor((a.z+(uz*q+vz*w)/e-za)/S+.5),y=a.y+(uy*q+vy*w)/e,s=Math.floor((y-base)/H);if(i<0||j<0||i>=m||j>=m||s<0||s>=K)continue;const o=j*m+i;solid[o]|=1<<s;if(flat&&!(floor[o*K+s]>=y)){floor[o*K+s]=y;treads++;}}}}}
+      if(!treads)continue;
+      const free=(o,y)=>{for(let s=Math.ceil((y+.42-base)/H);s<=Math.floor((y+1.7-base)/H);s++)if(s>=0&&s<K&&solid[o]>>>s&1)return false;return true;};
+      const stand=new Float32Array(m*m).fill(NaN),queue=[];for(let o=0;o<m*m;o++)if(free(o,soil[o])){stand[o]=soil[o];queue.push(o);}
+      for(let h=0;h<queue.length&&h<4e5;h++){const o=queue[h],i=o%m,j=(o-i)/m;for(const [a,c] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=i+a,z=j+c;if(x<0||z<0||x>=m||z>=m)continue;const q=z*m+x;let best=NaN;
+        for(let s=0;s<K;s++){const y=floor[q*K+s];if(y>soil[q]+.04&&Math.abs(y-stand[o])<=tread&&!(best>=y)&&free(q,y))best=y;}if(best>(stand[q]===stand[q]?stand[q]+.01:-1e9)){stand[q]=best;queue.push(q);}}}
+      const F=b.floor||=new Float32Array(n*n).fill(NaN);for(let j=0;j<m;j++)for(let i=0;i<m;i++){const y=stand[j*m+i],I2=i0+i,J=j0+j;if(!(y>soil[j*m+i]+.04)||I2<0||J<0||I2>=n||J>=n)continue;const k=J*n+I2;if(!(F[k]>=y))F[k]=y;bits[k]=0;}
+    }
+  }
+  step(x,z){let best=null;for(const b of this.world.buildings){if(!b.floor||Math.abs(x-b.center[0])>b.reach+6||Math.abs(z-b.center[1])>b.reach+6)continue;const {S,n,x0,z0}=b.mask,i=Math.floor((x-x0)/S),j=Math.floor((z-z0)/S);if(i<0||j<0||i>=n||j>=n)continue;const y=b.floor[j*n+i];if(y===y&&!(best>=y))best=y;}return best;}
   hitsWall(x,z,r=RADIUS,y=null){
+    for(const b of this.world.blocks){const dx=x-b.x,dz=z-b.z;if(Math.abs(dx)<20&&Math.abs(dz)<20&&Math.abs(dx*b.ux+dz*b.uz)<b.w+r&&Math.abs(dz*b.ux-dx*b.uz)<b.d+r)return b;}
     for(const b of this.world.buildings){const c=b.center,R=b.reach+6;if(Math.abs(x-c[0])>R||Math.abs(z-c[1])>R)continue;
       if(y!==null&&y>b.base+(b.detailHeight||b.height)+.2)continue;
       const {S,n,x0,z0,bits}=this.mask(b),i0=Math.max(0,Math.floor((x-r-x0)/S)),i1=Math.min(n-1,Math.floor((x+r-x0)/S)),j0=Math.max(0,Math.floor((z-r-z0)/S)),j1=Math.min(n-1,Math.floor((z+r-z0)/S));
       for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(bits[j*n+i]&&Math.hypot(Math.max(0,Math.abs(x0+(i+.5)*S-x)-S/2),Math.max(0,Math.abs(z0+(j+.5)*S-z)-S/2))<r-.1)return b;}
     return null;
   }
-  blocked(x,z,y){const d=this.world.streets.decks.some(k=>y>this.world.terrain.height(x,z)+2.5&&Math.hypot(k.a[0]-x,k.a[1]-z)<200);if(!d&&this.hitsWall(x,z,RADIUS,y))return true;
+  trunk(x,z){for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const s of this.grid.get(this.key(x+i*6,z+j*6))||[])if(s[2]<.7&&Math.hypot(s[0]-x,s[1]-z)<s[2]+.5)return true;return false;}
+  blocked(x,z,y){const d=this.world.streets.decks.some(k=>y>this.world.terrain.height(x,z)+2.5&&Math.hypot(k.a[0]-x,k.a[1]-z)<200);if(!d&&this.hitsWall(x,z,RADIUS,y))return true;const p=this.step(x,z);if(p!==null&&p>y+.75)return true;
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const s of this.grid.get(this.key(x+i*6,z+j*6))||[])if(Math.hypot(s[0]-x,s[1]-z)<s[2]+RADIUS-.08&&y<this.world.terrain.height(x,z)+1.6)return true;
     return !this.world.terrain.inFine(x,z,12)||this.world.water.some(w=>inside(x,z,w.points));}
   clear(x,z){const ok=(a,b)=>!this.world.buildings.some(q=>Math.abs(q.center[0]-a)<q.reach&&Math.abs(q.center[1]-b)<q.reach&&inside(a,b,q.ring))&&!this.blocked(a,b,this.world.terrain.height(a,b));if(ok(x,z))return [x,z];for(let r=1;r<60;r+=1)for(let a=0;a<6.28;a+=.4){const p=[x+Math.cos(a)*r,z+Math.sin(a)*r];if(ok(...p))return p;}return [x,z];}
@@ -74,7 +99,7 @@ export class Walker {
     this.figure.position.copy(this.pos);this.figure.position.y+=speed?Math.abs(Math.cos(this.phase))*.045:0;this.figure.rotation.set(speed>4?.1:0,this.heading,0,'YXZ');
     const c=this.camera,ey=this.pos.y+1.6,cp=Math.cos(this.pitch),dir=[Math.sin(this.yaw)*cp,Math.sin(this.pitch),Math.cos(this.yaw)*cp];
     if(this.first){this.figure.visible=false;c.position.set(this.pos.x,ey,this.pos.z);}
-    else{this.figure.visible=true;let d=.5;const max=this.dist;for(;d<max;d+=.25){const x=this.pos.x+dir[0]*d,z=this.pos.z+dir[2]*d,y=ey+.15+dir[1]*d;if(y<this.world.terrain.height(x,z)+.3||this.hitsWall(x,z,.25,y))break;}
+    else{this.figure.visible=true;let d=.5;const max=this.dist;for(;d<max;d+=.25){const x=this.pos.x+dir[0]*d,z=this.pos.z+dir[2]*d,y=ey+.15+dir[1]*d;if(y<this.world.terrain.height(x,z)+.3||this.hitsWall(x,z,.25,y)||d>.9&&this.trunk(x,z))break;}
       this.reach=this.snap?d:this.reach+(Math.max(.6,d-.25)-this.reach)*Math.min(1,d<this.reach?1:dt*4);c.position.set(this.pos.x+dir[0]*this.reach,ey+.15+dir[1]*this.reach,this.pos.z+dir[2]*this.reach);if(this.reach<.9)this.figure.visible=false;}
     this.snap=false;c.rotation.set(-this.pitch,this.yaw,0,'YXZ');
     if(c.fov!==(speed>4?66:62)){c.fov+=((speed>4?66:62)-c.fov)*Math.min(1,dt*6);c.updateProjectionMatrix();}
