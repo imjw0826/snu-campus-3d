@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { patterned } from './mesh-kit.js?v=20261222-b';
 
 // Geometry in each building's local survey frame: X along the long facade,
 // +Z toward the campus courtyard. Dimensions beyond the mapped footprint are
 // photo-derived estimates, not survey measurements. Keep the actual voids open.
 const concrete = new THREE.MeshStandardMaterial({color:'#c9c7bb',roughness:.88});
-const brick = new THREE.MeshStandardMaterial({color:'#886b53',roughness:.95});
+const brick = patterned(new THREE.MeshStandardMaterial({color:'#886b53',roughness:.95}), 'brick');
 const glass = new THREE.MeshStandardMaterial({color:'#648891',roughness:.3,metalness:.28});
 const darkGlass = new THREE.MeshStandardMaterial({color:'#314d54',roughness:.32,metalness:.25});
 const metal = new THREE.MeshStandardMaterial({color:'#a8b7b8',roughness:.48,metalness:.35});
@@ -225,13 +226,13 @@ function humanities14(b){
 // and pilasters stand PROUD of the brick, so every opening sits in a real
 // recess. Dimensions are read off the official photographs, not surveyed.
 // ---------------------------------------------------------------------------
-const darkBrick  = new THREE.MeshStandardMaterial({color:'#6d5546',roughness:.96});
-const warmBrick  = new THREE.MeshStandardMaterial({color:'#96604a',roughness:.95});
-const tanBrick   = new THREE.MeshStandardMaterial({color:'#a8724c',roughness:.94});
+const darkBrick  = patterned(new THREE.MeshStandardMaterial({color:'#6d5546',roughness:.96}), 'brick');
+const warmBrick  = patterned(new THREE.MeshStandardMaterial({color:'#96604a',roughness:.95}), 'brick');
+const tanBrick   = patterned(new THREE.MeshStandardMaterial({color:'#a8724c',roughness:.94}), 'brick');
 const paleFrame  = new THREE.MeshStandardMaterial({color:'#e4e2d7',roughness:.87});
 const agedFrame  = new THREE.MeshStandardMaterial({color:'#d8d4c4',roughness:.9});
-const stoneBase  = new THREE.MeshStandardMaterial({color:'#b3ac9d',roughness:.97});
-const panelClad  = new THREE.MeshStandardMaterial({color:'#d3d2cb',roughness:.62,metalness:.14});
+const stoneBase  = patterned(new THREE.MeshStandardMaterial({color:'#b3ac9d',roughness:.97}), 'stone');
+const panelClad  = patterned(new THREE.MeshStandardMaterial({color:'#d3d2cb',roughness:.62,metalness:.14}), 'panel');
 const blackMetal = new THREE.MeshStandardMaterial({color:'#2f3134',roughness:.44,metalness:.42});
 const steelColumn= new THREE.MeshStandardMaterial({color:'#b6bbbd',roughness:.34,metalness:.66});
 const greenGlass = new THREE.MeshStandardMaterial({color:'#6f9e95',roughness:.22,metalness:.3});
@@ -14818,10 +14819,13 @@ function b_60(b){
   for(const u of [-4,0,4]){box('flagpole',u+18,6,z1+7,.14,12,.14,steel);box('flag',u+18+.7,11.2,z1+7,1.3,.85,.03,flagW);}
   for(let k=0;k<4;k++)box('forecourt-step',0,.08,z1+2.6+k*.5,24+k*2,.16,.5,paving);
   for(const sx of [-1,1]){
-    box('terraced-planter',sx*26,.35,z1+6,22,.7,4,concD,0,true);
-    box('planter-shrubs',sx*26,.85,z1+6,21,.4,3.4,plant);
-    box('terraced-planter',sx*24,.25,z1+10.5,26,.5,3,concD);
-    box('planter-shrubs',sx*24,.6,z1+10.5,25,.3,2.4,plant);
+    // Split and set apart so the mapped front walk and the steps stay clear.
+    for(const [x,w] of [[15.7,3.4],[27.2,9.6]]){
+      box('terraced-planter',sx*x,.35,z1+5.1,w,.7,3,concD,0,true);
+      box('planter-shrubs',sx*x,.85,z1+5.1,w-.6,.4,2.4,plant);
+      box('terraced-planter',sx*x,.25,z1+11.2,w,.5,3,concD);
+      box('planter-shrubs',sx*x,.6,z1+11.2,w-.6,.3,2.4,plant);
+    }
   }
   box('signboard',-14,.7,z1+4,5,1.2,.8,granite,0,true);
   return m.finish(top+par,['deep-concrete-egg-crate-facade','projecting-floor-ledges-and-fins','recessed-ground-storey-on-square-piers','two-bay-through-passage','thick-parapet-band','end-wall-framed-glazed-bay','roof-penthouses','flagpoles-and-terraced-forecourt']);

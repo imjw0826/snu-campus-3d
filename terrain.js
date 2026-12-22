@@ -93,11 +93,12 @@ export class Terrain {
     texture.anisotropy=renderer.capabilities.getMaxAnisotropy();texture.generateMipmaps=true;
     return texture;
   }
-  mesh(texture){
+  mesh(texture,hole){
     const {cols,rows,step,x0,z0}=this,pos=new Float32Array(cols*rows*3),uv=new Float32Array(cols*rows*2),index=[];
     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
       const k=j*cols+i;pos.set([x0+i*step,this.h[k],z0+j*step],k*3);uv.set([i/(cols-1),1-j/(rows-1)],k*2);
-      if(i<cols-1&&j<rows-1){const a=k,b=k+1,c=k+cols,d=k+cols+1;index.push(a,c,d,a,d,b);}
+      const covered=hole&&x0+i*step>=hole.x0&&x0+i*step<hole.x1&&z0+j*step>=hole.z0&&z0+j*step<hole.z1;
+      if(i<cols-1&&j<rows-1&&!covered){const a=k,b=k+1,c=k+cols,d=k+cols+1;index.push(a,c,d,a,d,b);}
     }
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals();
     const surface=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:texture,roughness:1,metalness:0}));surface.receiveShadow=true;
