@@ -4,9 +4,9 @@ import * as THREE from 'three';
 // regular 10 m lattice; every cell is split along the same diagonal as the
 // mesh, so heightAt() returns exactly the rendered surface and roads, trees
 // and buildings can be placed on it without floating or sinking.
-const LAND_COLORS={residential:'#c7c0b3',industrial:'#bdb8ae',construction:'#b9a88c',wood:'#4c7040',forest:'#4c7040',scrub:'#6f8d52',rock:'#a9a59b',sand:'#d8c9a3',grass:'#86a865',park:'#8fae6c',garden:'#88a866',stadium:'#9a9c96',track:'#b4553f',pitch:'#5e9a4a',parking:'#8a8c8d',water:'#5f8fa6'};
+const LAND_COLORS={residential:'#b4afa5',industrial:'#aeaaa1',construction:'#b9a88c',wood:'#4c7040',forest:'#4c7040',scrub:'#677f42',rock:'#a9a59b',sand:'#d8c9a3',grass:'#7b9148',park:'#7d934d',garden:'#758d47',stadium:'#9a9c96',track:'#b4553f',pitch:'#5e9a4a',parking:'#8a8c8d',water:'#5f8fa6'};
 // Ground under each vegetation class: forest floor, park lawn, scrub, town.
-const VEG_GROUND=['#aab592','#4f7442','#86a466','#62844b','#c4bdb0','#55784a'];
+const VEG_GROUND=['#7f8f52','#4a6536','#798f4a','#5d763c','#b0aba1','#4e6a3a'];
 
 function decode(base64){
   const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));

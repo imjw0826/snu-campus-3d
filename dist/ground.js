@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {Kit,PAT,kitMaterial,inside,openRing,ringDistance} from './mesh-kit.js?v=20261222-b';
+import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261222-c';
 
 // Fine 5 m grid over the campus, laid on the 10 m elevation model of terrain.js. Buildings,
 // playing fields and ponds are level pads; the ground between them is relaxed
@@ -26,6 +26,7 @@ export class Ground {
     const pad=(ring,margin,level)=>{const q=openRing(ring);let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,s=0;
       for(const [x,z] of q){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);s+=this.bicubic(x,z);}
       const y=level===undefined?s/q.length:level(q);this.cells(x0-margin,z0-margin,x1+margin,z1+margin,(id,cx,cz)=>{if(inside(cx,cz,q)||ringDistance(cx,cz,q)<margin){h[id]=fixed[id]?(h[id]+y)/2:y;fixed[id]=1;}});return y;};
+    this.courts=data.land.filter(l=>l.type==='pitch').map(l=>{const x=l.points.map(p=>p[0]),z=l.points.map(p=>p[1]);return {p:l.points,a:Math.min(...x),b:Math.max(...x),c:Math.min(...z),d:Math.max(...z)};});
     for(const l of data.land){if(l.type==='pitch')l.level=pad(l.points,5.2);if(l.type==='water')l.level=pad(l.points,1.5,q=>Math.min(...q.map(p=>this.bicubic(...p)))-.7);}
     for(const p of data.parking||[])if(p.kind==='surface')pad(p.points,1);
     fixed.fill(0);for(const l of data.land)if(l.level!==undefined)this.cells(...this.bounds(l.points,6),(id,x,z)=>{if(inside(x,z,l.points)||ringDistance(x,z,openRing(l.points))<5.2)fixed[id]=1;});
@@ -76,13 +77,29 @@ export class Ground {
   drapePolygon(kit,ring,lift,color,pat){const q=openRing(ring),tri=THREE.ShapeUtils.triangulateShape(q.map(p=>new THREE.Vector2(...p)),[]);for(const t of tri)this.drape(kit,t.map(i=>q[i]),lift,color,pat);}
   // Lowest ground along an outline, so foundations always reach it.
   lowest(ring){let y=1e9;for(let k=1;k<ring.length;k++){const a=ring[k-1],b=ring[k],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));for(let i=0;i<n;i++)y=Math.min(y,this.height(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n));}return y;}
-  // The land-cover painting of the wider model colours the fine grid as well.
-  mesh(canvas){
-    const T=this.dem,image=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data,n=NX*NZ,p=new Float32Array(n*3),c=new Float32Array(n*3),idx=[],col=new THREE.Color();
-    for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const k=j*NX+i,x=X0+i*STEP,z=Z0+j*STEP,q=(Math.min(canvas.height-1,Math.floor((z-T.z0)/T.depth*canvas.height))*canvas.width+Math.min(canvas.width-1,Math.floor((x-T.x0)/T.width*canvas.width)))*4;
-      col.setRGB(image[q]/255,image[q+1]/255,image[q+2]/255,THREE.SRGBColorSpace);p.set([x,this.h[k],z],k*3);c.set([col.r,col.g,col.b],k*3);if(i<NX-1&&j<NZ-1)idx.push(k,k+NX,k+1,k+1,k+NX,k+NX+1);}
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));g.setAttribute('pat',new THREE.BufferAttribute(new Float32Array(n).fill(PAT.grass),1));g.setIndex(idx);g.computeVertexNormals();
-    const m=new THREE.Mesh(g,kitMaterial);m.receiveShadow=true;return m;
+  // Half-metre painting of what covers the ground: planting by default, beds
+  // along walls, paving where a building stands close to a road.
+  cover(canvas,data){
+    const T=this.dem,w=(NX-1)*STEP,d=(NZ-1)*STEP,cw=2048,ch=Math.round(cw*d/w),k=cw/w,layer=()=>{const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d',{willReadFrequently:true});x.setTransform(k,0,0,k,-X0*k,-Z0*k);x.lineJoin=x.lineCap='round';return [c,x];},[cv,x]=layer();
+    x.drawImage(canvas,(X0-T.x0)/T.width*canvas.width,(Z0-T.z0)/T.depth*canvas.height,w/T.width*canvas.width,d/T.depth*canvas.height,X0,Z0,w,d);
+    const path=(c,p,close)=>{c.beginPath();p.forEach((q,i)=>c[i?'lineTo':'moveTo'](q[0],q[1]));if(close)c.closePath();},own=data.buildings.filter(b=>!b.parent&&!b.context);
+    x.strokeStyle='#75735f';for(const q of data.waterways||[]){x.lineWidth=q.type==='river'?15:7;path(x,q.points);x.stroke();}
+    // forecourts: near a wall and near a road at once
+    const [pc,p]=layer(),[rc,r]=layer();p.strokeStyle=p.fillStyle=r.strokeStyle='#aaa598';p.lineWidth=17;for(const b of own){path(p,b.footprint,true);p.stroke();p.fill();}
+    for(const q of data.roads){if(q.bridge||q.area||['path','steps'].includes(q.type))continue;r.lineWidth=roadWidth(q)+(isWalk(q.type)?4.5:9);path(r,q.points);r.stroke();}
+    p.setTransform(1,0,0,1,0,0);p.globalCompositeOperation='destination-in';p.drawImage(rc,0,0);
+    x.strokeStyle='#6a6044';x.lineWidth=5.4;for(const b of own){path(x,b.footprint,true);x.stroke();}
+    x.save();x.setTransform(1,0,0,1,0,0);x.drawImage(pc,0,0);x.restore();
+    for(const l of data.land)if(l.type==='grass'||l.type==='garden'){path(x,l.points,true);x.fillStyle='#7b9148';x.fill();}
+    x.strokeStyle=x.fillStyle='#a19d92';for(const q of data.roads){if(q.bridge||q.type==='path')continue;path(x,q.points,q.area);if(q.area)x.fill();else{x.lineWidth=roadWidth(q)+.3;x.stroke();}}
+    this.paint={data:x.getImageData(0,0,cw,ch).data,cw,ch,k};const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.flipY=false;return t;
+  }
+  green(x,z){for(const c of this.courts)if(x>c.a&&x<c.b&&z>c.c&&z<c.d&&inside(x,z,c.p))return false;const p=this.paint,i=((Math.min(p.ch-1,Math.max(0,Math.floor((z-Z0)*p.k)))*p.cw)+Math.min(p.cw-1,Math.max(0,Math.floor((x-X0)*p.k))))*4;return p.data[i+1]>p.data[i]+6&&p.data[i+1]>p.data[i+2]+20;}
+  mesh(canvas,data){
+    const n=NX*NZ,p=new Float32Array(n*3),uv=new Float32Array(n*2),idx=[];
+    for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const k=j*NX+i;p.set([X0+i*STEP,this.h[k],Z0+j*STEP],k*3);uv.set([i/(NX-1),j/(NZ-1)],k*2);if(i<NX-1&&j<NZ-1)idx.push(k,k+NX,k+1,k+1,k+NX,k+NX+1);}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+    const m=new THREE.Mesh(g,patterned(new THREE.MeshStandardMaterial({map:this.cover(canvas,data),roughness:.95}),'land'));m.receiveShadow=true;return m;
   }
 }
 export {Kit};

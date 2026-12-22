@@ -1,16 +1,23 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261222-b';
-import { mergeBuilding } from './optimize.js?v=20261222-b';
-import { roadsideTrees } from './landscape.js?v=20261222-b';
-import { inside, ringDistance } from './mesh-kit.js?v=20261222-b';
-import { Ground, FINE, isWalk } from './ground.js?v=20261222-b';
-import { Streets } from './streets.js?v=20261222-b';
-import { Furniture } from './furniture.js?v=20261222-b';
-import { Walker } from './walk.js?v=20261222-b';
-import { findPassages, carve } from './passages.js?v=20261222-b';
-import { Terrain } from './terrain.js?v=20261222-b';
-import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261222-b';
+import { createBuildingStructure } from './building-structures.js?v=20261222-c';
+import { mergeBuilding } from './optimize.js?v=20261222-c';
+import { roadsideTrees } from './landscape.js?v=20261222-c';
+import { inside, ringDistance } from './mesh-kit.js?v=20261222-c';
+import { Ground, FINE, isWalk } from './ground.js?v=20261222-c';
+import { Streets } from './streets.js?v=20261222-c';
+import { Furniture } from './furniture.js?v=20261222-c';
+import { Walker } from './walk.js?v=20261222-c';
+import { buildTown } from './town.js?v=20261222-c';
+import { linkStreets } from './links.js?v=20261222-c';
+import { findPassages, carve } from './passages.js?v=20261222-c';
+import { Terrain } from './terrain.js?v=20261222-c';
+import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261222-c';
+// Neutral tone curve without its dark offset, which turned brown brick bright red:
+// colours below the shoulder reach the screen as they were read from the photos.
+THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 color ) {
+  color*=toneMappingExposure;float peak=max(color.r,max(color.g,color.b));if(peak<.76)return color;
+  float d=.24,n=1.-d*d/(peak+d-.76);color*=n/peak;return mix(color,vec3(n),1.-1./(.15*(peak-n)+1.));}`);
 
 const UP = new THREE.Vector3(0,1,0);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -48,10 +55,10 @@ export class CampusRenderer {
     this.container=container;this.data=data;this.profiles=profiles;this.onSelect=onSelect;this.view='3d';this.scope='all';this.detailed=true;this.selected=null;this.models=new Map();this.labelElements=[];this.picks=[];this.needsRender=true;
     this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#d6e3ea');
     this.camera=new THREE.OrthographicCamera(-1000,1000,1000,-1000,1,14000);this.camera.position.set(-450,2600,2000);
-    this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));this.renderer.setClearColor('#edf0ed');this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=.85;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;
+    this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));this.renderer.setClearColor('#edf0ed');this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.CustomToneMapping;this.renderer.toneMappingExposure=.85;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;
     this.renderer.domElement.setAttribute('aria-label','서울대학교 캠퍼스 3D 지도');this.renderer.domElement.setAttribute('role','img');container.append(this.renderer.domElement);
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.1;this.controls.minZoom=.45;this.controls.maxZoom=65;this.controls.maxPolarAngle=Math.PI*.46;this.controls.minPolarAngle=.015;this.controls.screenSpacePanning=true;this.applyGestures();this.controls.addEventListener('change',()=>{this.needsRender=true});
-    this.scene.add(new THREE.HemisphereLight('#eef4f8','#8a9478',2.1));
+    this.hemi=new THREE.HemisphereLight('#eef4f8','#8a9478',2.1);this.scene.add(this.hemi);
     const sun=new THREE.DirectionalLight('#fff3df',2.35);sun.position.set(-1000,2000,-600);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});sun.shadow.normalBias=1.1;sun.shadow.bias=-.0002;sun.shadow.radius=3;this.scene.add(sun);this.scene.add(sun.target);
     // Buildings stand on the median ground along their outline; the terrain
     // inside each outline is then cut down to that floor level.
@@ -60,7 +67,9 @@ export class CampusRenderer {
     for(const b of data.buildings)if(b.parent){const p=data.buildings.find(q=>q.id===b.parent);b.base=p.base;b.low=p.low;}
     // The fine grid levels the ground under roads and buildings; everything in
     // the walkable area stands on it, the wider model keeps the 10 m terrain.
-    this.ground=new Ground(data,this.terrain);
+    // Loose ends of the mapped ways are joined first, then the ground follows them.
+    const linked=linkStreets(data);data.streets=linked.streets;this.router=linked.router;
+    this.ground=new Ground({...data,roads:data.streets},this.terrain);
     this.terrain.excavate(data.buildings.filter(b=>!b.parent));
     for(const b of data.buildings)if(!b.parent)b.low=Math.min(b.base,this.ground.lowest(b.footprint));
     const built=data.buildings.filter(b=>!b.parent);this.groundLevel=built.reduce((a,b)=>a+b.base,0)/built.length;
@@ -83,16 +92,18 @@ export class CampusRenderer {
     const site=this.site={...all,buildings:all.buildings.filter(b=>!b.parent),roads:all.streets};
     await step('지형을 만드는 중');this.createGround();
     await step('건물을 세우는 중');this.createBuildings();
-    await step('길과 보도를 까는 중');this.streets=new Streets(site,this.ground);this.streets.build();
+    await step('길과 보도를 까는 중');this.streets=new Streets(site,this.ground,this.router);this.streets.build();
+    for(const b of site.buildings)if(this.ground.inFine(...b.center,60)){b.reach=Math.max(...b.ring.map(p=>Math.hypot(p[0]-b.center[0],p[1]-b.center[1])));const w={world:{terrain:this.ground},mask:Walker.prototype.mask};Walker.prototype.porch.call(w,b);this.router.stamp3d(b.mask);}
     this.doors=new Map(site.buildings.map(b=>[b,this.streets.doorway(b)]));this.scene.add(this.streets.meshes());
+    const town=buildTown(all,this.ground.dem===this.terrain?{contains:(x,z)=>this.terrain.contains(x,z),heightAt:(x,z)=>this.ground.height(x,z)}:this.terrain);this.town=new THREE.Group();this.town.add(...town.meshes);this.scene.add(this.town);
     await step('나무와 벤치를 놓는 중');this.createTrees();
-    this.walker=new Walker(this,{terrain:this.ground,streets:this.streets,buildings:site.buildings,solids:this.props.solids,water:all.land.filter(l=>l.type==='water')});
+    this.walker=new Walker(this,{terrain:this.ground,streets:this.streets,buildings:site.buildings,blocks:town.blocks,solids:this.props.solids,water:all.land.filter(l=>l.type==='water')});
     this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(this.container);this.resize();this.reset();this.renderer.setAnimationLoop(()=>this.frame());
   }
   isVisible(object){for(let item=object;item;item=item.parent)if(!item.visible)return false;return true;}
   createGround(){
     const T=this.terrain,ground=(x,z)=>T.heightAt(x,z),camp=this.data.boundary;
-    const land=T.landTexture({...this.data,land:this.data.land.filter(l=>!['pitch','track','stadium','parking'].includes(l.type)||!l.points.every(p=>this.ground.inFine(p[0],p[1])))},this.renderer);this.scene.add(T.mesh(land,FINE),this.ground.mesh(land.image));
+    const land=T.landTexture({...this.data,land:this.data.land.filter(l=>!['pitch','track','stadium','parking'].includes(l.type)||!l.points.every(p=>this.ground.inFine(p[0],p[1])))},this.renderer);this.scene.add(T.mesh(land,FINE),this.ground.mesh(land.image,{...this.data,roads:this.data.streets}));
     // Inside the fine grid the streets module draws roads with kerbs and paving.
     const beyond=runs=>runs.flatMap(run=>{const out=[];let part=[];for(const p of run){if(this.ground.inFine(p[0],p[1],1)){if(part.length){part.push(p);out.push(part);part=[];}}else part.push(p);}if(part.length>1)out.push(part);return out;});
     // Roads are strips draped on the terrain: kerb or verge, then the surface,
@@ -198,8 +209,8 @@ export class CampusRenderer {
       let details=b.review?this.createDetailed(b):null;
       // Buildings beyond 35동 use their photo-reference model when one exists;
       // the rest (sheds, off-campus context) keep the generic façade.
-      if(!b.review&&!b.context){const s=createBuildingStructure(b);if(s){b.modelled=true;b.detailHeight=s.height;b.entries=entrances(s.group,b);opened(s.group,b);const merged=mergeBuilding(s.group,b.id);this.picks.push(...merged.picks);b.meshes=merged.picks;details=merged.group;}}
-      if(!b.review&&!b.modelled){const gen=genericBuilding(b,sink);b.detailHeight=gen.height;const merged=mergeBuilding(gen.group,b.id);this.picks.push(...merged.picks);b.meshes=merged.picks;details=merged.group;group.add(details);}
+      if(!b.review&&!b.context){const s=createBuildingStructure(b);if(s){b.modelled=true;b.detailHeight=s.height;b.entries=entrances(s.group,b);opened(s.group,b);const merged=mergeBuilding(s.group,b.id,b.number||b.name);this.picks.push(...merged.picks);b.meshes=merged.picks;details=merged.group;}}
+      if(!b.review&&!b.modelled){const gen=genericBuilding(b,sink);b.detailHeight=gen.height;const merged=mergeBuilding(gen.group,b.id,b.number||b.name);this.picks.push(...merged.picks);b.meshes=merged.picks;details=merged.group;group.add(details);}
       else if(details){
         details.position.y=b.base;
         // Foundation under a hillside building, in world coordinates (the detail
@@ -217,7 +228,7 @@ export class CampusRenderer {
   }
   createDetailed(b){
     const structure=createBuildingStructure(b);
-    if(structure){b.detailHeight=structure.height;b.entries=entrances(structure.group,b);this.opened(structure.group,b);const merged=mergeBuilding(structure.group,b.id);this.picks.push(...merged.picks);b.meshes=merged.picks;return merged.group;}
+    if(structure){b.detailHeight=structure.height;b.entries=entrances(structure.group,b);this.opened(structure.group,b);const merged=mergeBuilding(structure.group,b.id,b.number||b.name);this.picks.push(...merged.picks);b.meshes=merged.picks;return merged.group;}
     const p=this.profiles[b.number]||{};const floors=p.floors||4;const height=floors*(p.floorHeight||3.6);b.detailHeight=height;
     const group=new THREE.Group();const wallMat=material(p.wall||'#a48070');
     const lifted=p.style==='pilotis'||p.style==='fins';const lift=lifted?7.2:0;
@@ -312,6 +323,7 @@ export class CampusRenderer {
     this.isolated=id;this.renderer.shadowMap.needsUpdate=true;
     this.trees.visible=!id&&this.view==='3d';
     for(const [key,m] of this.models)m.group.visible=!id||key===id;
+    if(this.town)this.town.visible=!id;
     
     this.needsRender=true;
   }
@@ -326,18 +338,25 @@ export class CampusRenderer {
     const door=b&&this.doors.get(b),g=this.props.gateAt;
     if(door)this.walker.enter(door.x+door.nx*9,door.z+door.nz*9,Math.atan2(door.nx,door.nz));
     else{const x=g.x-g.uz*34,z=g.z+g.ux*34,campus=[-330,-560],flip=Math.hypot(x-campus[0],z-campus[1])<Math.hypot(g.x*2-x-campus[0],g.z*2-z-campus[1]),px=flip?g.x*2-x:x,pz=flip?g.z*2-z:z;this.walker.enter(px,pz,Math.atan2(px-g.x,pz-g.z));}
-    this.sky.visible=true;this.mapTrees.visible=false;this.scene.environmentIntensity=.3;this.scene.fog=new THREE.Fog('#d3dfe4',220,2600);this.scene.background=new THREE.Color('#d3dfe4');this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    this.sky.visible=true;this.mapTrees.visible=false;this.scene.environmentIntensity=.45;this.hemi.intensity=1.15;this.sun.intensity=3.9;this.renderer.toneMappingExposure=.92;this.scene.fog=new THREE.Fog('#c9d9e6',260,3000);this.scene.background=new THREE.Color('#d3dfe4');this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
     const c=this.sun.shadow.camera;Object.assign(c,{left:-95,right:95,top:95,bottom:-95,near:20,far:700});c.updateProjectionMatrix();this.sun.shadow.normalBias=.09;for(const {el} of this.labelElements)el.hidden=true;this.scatterAt=null;this.renderer.shadowMap.autoUpdate=true;
   }
   stopWalk(){
-    this.walking=false;this.walker.leave();this.controls.enabled=true;this.sky.visible=false;this.mapTrees.visible=true;this.scene.environmentIntensity=0;this.scene.fog=null;this.scene.background=new THREE.Color('#d6e3ea');this.props.scatter.update(null);this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    this.walking=false;this.walker.leave();this.controls.enabled=true;this.sky.visible=false;this.mapTrees.visible=true;this.scene.environmentIntensity=0;this.hemi.intensity=2.1;this.sun.intensity=2.35;this.renderer.toneMappingExposure=.85;this.scene.fog=null;this.scene.background=new THREE.Color('#d6e3ea');this.thin(null);this.props.scatter.update(null);this.props.lawn(null);this.lawnAt=null;this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
     const c=this.sun.shadow.camera;Object.assign(c,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});c.updateProjectionMatrix();this.sun.shadow.normalBias=this.overviewSun.bias;this.sun.position.copy(this.overviewSun.position);this.sun.target.position.set(0,this.groundLevel,0);this.sun.target.updateMatrixWorld();
     this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;
     const p=this.walker.pos.clone();this.controls.target.copy(p);this.camera.position.copy(p).add(new THREE.Vector3(-.65,.95,1).normalize().multiplyScalar(3000));this.camera.zoom=9;this.camera.updateProjectionMatrix();this.needsRender=true;
   }
+  // Mullions and rails thinner than half a pixel at their distance are skipped.
+  thin(p){
+    for(const b of this.site.buildings){const d=p?Math.max(1,Math.hypot(b.center[0]-p.x,b.center[1]-p.z)-(b.reach||30)):0;
+      for(const m of b.meshes){if(!m.isInstancedMesh)continue;if(m.userData.fine===undefined){const M=new THREE.Matrix4(),s=new THREE.Vector3(),g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();const e=g.boundingBox.getSize(new THREE.Vector3());let w=0;for(let i=0;i<m.count;i++){m.getMatrixAt(i,M);s.setFromMatrixScale(M).multiply(e);w=Math.max(w,s.x+s.y+s.z-Math.max(s.x,s.y,s.z)-Math.min(s.x,s.y,s.z));}m.userData.fine=w;}
+        m.visible=m.userData.fine>d*.0015;}}
+  }
   walkFrame(){
     const w=this.walker;w.update(performance.now());const p=w.pos,step=2;this.sun.target.position.set(Math.round(p.x/step)*step,Math.round(p.y/step)*step,Math.round(p.z/step)*step);this.sun.target.updateMatrixWorld();this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(-170,250,190));
-    this.sky.position.copy(w.camera.position);if(!this.scatterAt||this.scatterAt.distanceTo(p)>15){this.scatterAt=p.clone();this.props.scatter.update(p);}
+    this.sky.position.copy(w.camera.position);if(!this.scatterAt||this.scatterAt.distanceTo(p)>15){this.scatterAt=p.clone();this.props.scatter.update(p);this.thin(p);}
+    if(!this.lawnAt||this.lawnAt.distanceTo(p)>3){this.lawnAt=p.clone();this.props.lawn(p);}
     this.renderer.render(this.scene,w.camera);this.onTick?.(w);
   }
   frame(){
@@ -358,8 +377,8 @@ export class CampusRenderer {
 function skyDome(radius){
   const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{},vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`varying vec3 d;float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-    void main(){vec3 v=normalize(d);float t=max(v.y,0.);vec3 c=mix(vec3(.68,.78,.83),vec3(.20,.42,.70),pow(t,.55));vec2 q=v.xz/(t+.18)*1.4;float f=n(q)*.5+n(q*2.1)*.27+n(q*4.3)*.14+n(q*8.7)*.07;c=mix(c,vec3(.95),smoothstep(.5,.78,f)*smoothstep(.02,.25,t)*.8);
-    if(v.y<0.)c=mix(vec3(.68,.78,.83),vec3(.36,.38,.33),min(1.,-v.y*5.));gl_FragColor=vec4(c,1.);
+    void main(){vec3 v=normalize(d);float t=max(v.y,0.);vec3 c=mix(vec3(.62,.75,.86),vec3(.12,.32,.66),pow(t,.5));vec2 q=v.xz/(t+.18)*1.4;float f=n(q)*.5+n(q*2.1)*.27+n(q*4.3)*.14+n(q*8.7)*.07;c=mix(c,vec3(.95),smoothstep(.54,.84,f)*smoothstep(.02,.25,t)*.75);
+    if(v.y<0.)c=mix(vec3(.62,.75,.86),vec3(.36,.38,.33),min(1.,-v.y*5.));gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }`});

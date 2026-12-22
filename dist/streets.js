@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261222-b';
-import {roadWidth,isWalk} from './ground.js?v=20261222-b';
+import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261222-c';
+import {roadWidth,isWalk} from './ground.js?v=20261222-c';
 
-const C={asphalt:'#5b5e60',lane:'#66696a',paving:'#b9b4a8',plaza:'#c2b8a6',red:'#a4705c',dirt:'#a08e6e',kerb:'#cfccc4',step:'#bdb8ac',white:'#eceae2',yellow:'#e0a92e',rail:'#4b5355',tactile:'#dcae3c',deck:'#a8a59d',blue:'#2b5d9b'};
+const C={asphalt:'#77756f',lane:'#7f7d77',paving:'#b9b4a8',plaza:'#c2b8a6',red:'#a4705c',dirt:'#a08e6e',kerb:'#cfccc4',step:'#bdb8ac',white:'#eceae2',yellow:'#e0a92e',rail:'#4b5355',tactile:'#dcae3c',deck:'#a8a59d',blue:'#2b5d9b'};
 const TILE=200;
 // Spatial index of line pieces, for "am I inside a carriageway here?" queries.
 class LineIndex {
@@ -13,8 +13,8 @@ class LineIndex {
   hit(x,z,grow=0,skip=null,interior=false){for(const l of this.at(x,z)){if(l.road===skip)continue;const dx=l.b[0]-l.a[0],dz=l.b[1]-l.a[1],q=dx*dx+dz*dz||1,t=((x-l.a[0])*dx+(z-l.a[1])*dz)/q;if(interior&&(t<.02||t>.98)&&(l.end0||l.end1||true)&&(t<0||t>1))continue;const u=Math.max(0,Math.min(1,t));if(Math.hypot(x-l.a[0]-dx*u,z-l.a[1]-dz*u)<l.half+grow)return l;}return null;}
 }
 export class Streets {
-  constructor(data,terrain){
-    this.data=data;this.terrain=terrain;this.kits=new Map();this.carriage=new LineIndex();this.walks=new LineIndex();this.crossings=new LineIndex();this.decks=[];this.stairs=new LineIndex();this.solids=[];
+  constructor(data,terrain,router){
+    this.router=router;this.data=data;this.terrain=terrain;this.kits=new Map();this.carriage=new LineIndex();this.walks=new LineIndex();this.crossings=new LineIndex();this.decks=[];this.stairs=new LineIndex();this.solids=[];
     this.points=new LineIndex(30);
     for(const b of data.buildings){const q=openRing(b.footprint);b.ring=q;for(let i=0;i<q.length;i++)this.points.add(q[i],q[(i+1)%q.length],3,b);}
     this.roads=data.roads.filter(r=>r.points.some(p=>terrain.inFine(p[0],p[1],30)));
@@ -45,6 +45,7 @@ export class Streets {
     for(const l of this.data.land)if(l.type==='parking')this.terrain.drapePolygon(this.kit(...l.points[0]),l.points,.03,C.lane,PAT.asphalt);
     for(const p of this.data.parking)if(p.kind==='surface')this.parking(p);
     for(const l of this.data.land){if(l.type==='pitch')this.pitch(l);if(l.type==='water')this.pond(l);}
+    for(const w of this.data.waterways||[])this.creek(w);
     for(const w of this.data.walls||[])this.wall(w);
   }
   carriageway(r){
@@ -98,20 +99,27 @@ export class Streets {
     const ring=(pts,w,lift,c)=>{const n=pts.length,cx=pts.reduce((s,p)=>s+p[0]/n,0),cz=pts.reduce((s,p)=>s+p[1]/n,0);for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n],f=p=>{const d=Math.hypot(p[0]-cx,p[1]-cz)||1;return [p[0]-(p[0]-cx)/d*w,p[1]-(p[1]-cz)/d*w];};this.terrain.drape(k,[a,b,f(b),f(a)],lift,c,0);}};
     if(big){this.terrain.drapePolygon(k,scaled(9.6),.05,color,PAT.grass);for(let i=0;i<7;i++)ring(scaled(.4+i*1.3),.09,.07,C.white);}
     else{ring(scaled(.6),.1,.055,C.white);if(q.length===4){const m=(a,b,t=.5)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],L=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1])>Math.hypot(q[2][0]-q[1][0],q[2][1]-q[1][1]),a=L?m(q[0],q[1]):m(q[1],q[2]),b=L?m(q[3],q[2]):m(q[0],q[3]),d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ox=-(b[1]-a[1])/d*.06,oz=(b[0]-a[0])/d*.06,y=this.h(...a);this.terrain.drape(k,[[a[0]+ox,a[1]+oz],[b[0]+ox,b[1]+oz],[b[0]-ox,b[1]-oz],[a[0]-ox,a[1]-oz]],.055,C.white,0);
-      if(tennis){k.beam([a[0],y+.5,a[1]],[b[0],y+.5,b[1]],.03,'#dfe3e0',0,.9);for(let i=0;i<q.length;i++){const u=q[i],v=q[(i+1)%q.length];this.rail(u,v,this.h(...u),this.h(...v),k,'#3e6f58',3,6);}}
+      if(tennis){k.beam([a[0],y+.95,a[1]],[b[0],y+.95,b[1]],.03,'#eef0ec',0,.07);for(let u=0;u<=d;u+=.28){const x=a[0]+(b[0]-a[0])*u/d,z=a[1]+(b[1]-a[1])*u/d;k.beam([x,y+.06,z],[x,y+.93,z],.014,'#2f3a36');}for(let u=.12;u<.9;u+=.2)k.beam([a[0],y+u,a[1]],[b[0],y+u,b[1]],.012,'#2f3a36');for(const p of [a,b])k.beam([p[0],y,p[1]],[p[0],y+1.05,p[1]],.08,'#3a4b45');for(let i=0;i<q.length;i++){const u=q[i],v=q[(i+1)%q.length];this.rail(u,v,this.h(...u),this.h(...v),k,'#3e6f58',3,6);}}
       if(l.sport==='basketball')for(const e of L?[[q[1],q[2]],[q[0],q[3]]]:[[q[0],q[1]],[q[3],q[2]]]){const c=m(...e);k.beam([c[0],y,c[1]],[c[0],y+3.4,c[1]],.16,C.rail);const g=m(c,m(a,b),.09);k.beam([c[0],y+3.3,c[1]],[g[0],y+3.3,g[1]],.1,C.rail);k.beam([g[0]+(e[1][0]-e[0][0])/16,y+3.4,g[1]+(e[1][1]-e[0][1])/16],[g[0]-(e[1][0]-e[0][0])/16,y+3.4,g[1]-(e[1][1]-e[0][1])/16],.06,C.white,0,1.05);}}}
   }
+  // Open stretches of a stream: shallow water between boulders. Where a road or
+  // building stands on the mapped line the stream runs in a culvert.
+  creek(w){const pts=this.resample(w.points,1.6).filter(p=>this.terrain.inFine(p[0],p[1],8)),half=w.type==='river'?3.2:1.1,[L,R]=pts.length>1?this.sides(pts,half):[[],[]],rand=random(pts.length*13);
+    for(let i=1;i<pts.length;i++){const p=pts[i],q=pts[i-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>3||this.carriage.hit(p[0],p[1],half+1)||this.walks.hit(p[0],p[1],half+.3)||this.stairs.hit(p[0],p[1],half)||this.building(p[0],p[1],half+1.5))continue;const k=this.kit(...p);this.quad(k,L[i-1],L[i],R[i],R[i-1],.04,'#5d7466',PAT.water);
+      for(const e of [L[i],R[i]]){const r=.28+rand()*.5,x=e[0]+(rand()-.5)*.8,z=e[1]+(rand()-.5)*.8;k.sphere(x,this.h(x,z)+r*.1,z,r,r*.6,r*.85,['#8f8b80','#7b776c','#a09b8f'][Math.floor(rand()*3)],PAT.concrete,6,4);}}}
   pond(l){const q=openRing(l.points),k=this.kit(...q[0]);k.polygon(q,l.level+.45,'#4f7f78',PAT.water);const rand=random(q.length*77);const n=q.length,sgn=ringSign(q);for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n],len=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<len;s+=1.1){const x=a[0]+(b[0]-a[0])*s/len,z=a[1]+(b[1]-a[1])*s/len,r=.45+rand()*.5;k.sphere(x,l.level+.45+rand()*.25,z,r,r*.6,r*.8,['#9a958a','#87837a','#aaa598'][Math.floor(rand()*3)],PAT.concrete,6,4);}}}
   wall(w){const h=w.type==='fence'?1.4:1.3;for(let i=1;i<w.points.length;i++){const a=w.points[i-1],b=w.points[i],k=this.kit(...a);if(!this.terrain.inFine(...a,5)||!this.terrain.inFine(...b,5))continue;if(w.type==='fence'){this.rail(a,b,this.h(...a),this.h(...b),k,C.rail,h,3);continue;}const pts=this.resample([a,b],3);for(let j=1;j<pts.length;j++){const p=pts[j-1],q=pts[j],l=Math.hypot(q[0]-p[0],q[1]-p[1]),x=(p[0]+q[0])/2,z=(p[1]+q[1])/2;k.obox(x,this.h(x,z)-.8,z,(q[0]-p[0])/l,(q[1]-p[1])/l,l+.05,h+.8,.35,'#aaa49a',PAT.stone);}}}
   // Short paved link from a door to the closest mapped path or road.
   doorway(b){
     const edges=b.ring.map((a,i)=>{const c=b.ring[(i+1)%b.ring.length];return {a,c,l:Math.hypot(c[0]-a[0],c[1]-a[1]),m:[(a[0]+c[0])/2,(a[1]+c[1])/2]};}).filter(e=>e.l>=2);
     const doors=(b.entries||[]).map(p=>edges.map(e=>{const t=Math.max(0,Math.min(1,((p[0]-e.a[0])*(e.c[0]-e.a[0])+(p[1]-e.a[1])*(e.c[1]-e.a[1]))/(e.l*e.l))),m=[e.a[0]+(e.c[0]-e.a[0])*t,e.a[1]+(e.c[1]-e.a[1])*t];return {...e,m,d:Math.hypot(m[0]-p[0],m[1]-p[1])};}).sort((e,f)=>e.d-f.d)[0]).filter(Boolean);
-    let best=null;for(const {a,c,l,m} of doors.length?doors:edges.filter(e=>e.l>=3)){const s=ringSign(b.ring),nx=s*(c[1]-a[1])/l,nz=-s*(c[0]-a[0])/l,o=[m[0]+nx*3,m[1]+nz*3];if(this.insideBuilding(...o))continue;
+    let best=null;const options=[];for(const {a,c,l,m} of doors.length?doors:edges.filter(e=>e.l>=3)){const s=ringSign(b.ring),nx=s*(c[1]-a[1])/l,nz=-s*(c[0]-a[0])/l,o=[m[0]+nx*3,m[1]+nz*3];if(this.insideBuilding(...o))continue;
       let near=null;for(const r of this.roads){if(r.bridge||r.type==='path')continue;for(let j=1;j<r.points.length;j++){const p=r.points[j-1],q=r.points[j];if(Math.min(p[0],q[0])>o[0]+60||Math.max(p[0],q[0])<o[0]-60||Math.min(p[1],q[1])>o[1]+60||Math.max(p[1],q[1])<o[1]-60)continue;const dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((o[0]-p[0])*dx+(o[1]-p[1])*dz)/(dx*dx+dz*dz||1))),v=[p[0]+dx*t,p[1]+dz*t],d=Math.hypot(v[0]-o[0],v[1]-o[1])-r.half,front=(v[0]-o[0])*nx+(v[1]-o[1])*nz;if(front<-4)continue;const score=d+(d>1&&front<d*.3?12:0);if(!near||score<near.score)near={score,v,r};}}
-      const score=(near?.score??60)-(doors.length?0:Math.min(l,40)*.35);if(!best||score<best.score)best={score,x:m[0],z:m[1],nx,nz,len:l,near};}
-    if(!best)return b.entries?.length?(b.entries=null,this.doorway(b)):null;
-    if(best.near&&best.near.score<45){const s=[best.x+best.nx*.4,best.z+best.nz*.4],e=best.near.v,m=[best.x+best.nx*3.6,best.z+best.nz*3.6],line=this.resample([s,m,e],1.5).filter((p,i)=>i<3||!this.insideBuilding(...p));const half=b.area>500?1.7:1,r={half,id:'door'+b.id};if(line.length>1){const [L,R]=this.sides(line,half);for(let i=1;i<line.length;i++){if(Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])>4)continue;if(this.carriage.hit(line[i][0],line[i][1],-.1)||this.walks.hit(line[i][0],line[i][1],-1)&&i>4||this.stairs.hit(line[i][0],line[i][1],0))break;this.terrain.drape(this.kit(...line[i]),[L[i-1],L[i],R[i],R[i-1]],.12,C.paving,PAT.paving);this.walks.add(line[i-1],line[i],half,r);}}}
+      const score=(near?.score??60)-(doors.length?0:Math.min(l,40)*.35);options.push({score,x:m[0],z:m[1],nx,nz,len:l,near});}
+    options.sort((e,f)=>e.score-f.score);best=options[0];const reach=(o,within)=>{for(const k of [2.6,4.5,7]){const w=this.router.find([o.x+o.nx*k,o.z+o.nz*k],id=>this.router.owner[id]>0,within>40?260:110,within);if(w)return w;}return null;};
+    let way=null;for(const within of [7,20,34,70]){for(const o of options)if((way=reach(o,within))){best=o;break;}if(way)break;}
+    if(!best||!way&&b.entries?.length)return b.entries?.length?(b.entries=null,this.doorway(b)):null;
+    {const s=[best.x+best.nx*.4,best.z+best.nz*.4],m=[best.x+best.nx*2.6,best.z+best.nz*2.6],line=this.resample([s,...(way||(best.near&&best.near.score<45?[m,best.near.v]:[m]))],1.5);const half=b.area>500?1.7:1,r={half,id:'door'+b.id};if(line.length>1){const [L,R]=this.sides(line,half);for(let i=1;i<line.length;i++){if(Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])>4)continue;if(this.carriage.hit(line[i][0],line[i][1],-.1)||this.stairs.hit(line[i][0],line[i][1],0))break;this.terrain.drape(this.kit(...line[i]),[L[i-1],L[i],R[i],R[i-1]],.12,C.paving,PAT.paving);this.walks.add(line[i-1],line[i],half,r);}}}
     return best;
   }
   meshes(){const g=new THREE.Group();for(const k of this.kits.values())if(!k.empty)g.add(k.mesh(true,true));this.kits.clear();return g;}

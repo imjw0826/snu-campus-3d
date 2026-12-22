@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { patterned } from './mesh-kit.js?v=20261222-b';
+import { patterned } from './mesh-kit.js?v=20261222-c';
 
 // Geometry in each building's local survey frame: X along the long facade,
 // +Z toward the campus courtyard. Dimensions beyond the mapped footprint are
 // photo-derived estimates, not survey measurements. Keep the actual voids open.
 const concrete = new THREE.MeshStandardMaterial({color:'#c9c7bb',roughness:.88});
-const brick = patterned(new THREE.MeshStandardMaterial({color:'#886b53',roughness:.95}), 'brick');
+const brick = Object.assign(new THREE.MeshStandardMaterial({color:'#886b53',roughness:.95}),{userData:{brick:true}});
 const glass = new THREE.MeshStandardMaterial({color:'#648891',roughness:.3,metalness:.28});
 const darkGlass = new THREE.MeshStandardMaterial({color:'#314d54',roughness:.32,metalness:.25});
 const metal = new THREE.MeshStandardMaterial({color:'#a8b7b8',roughness:.48,metalness:.35});
@@ -226,9 +226,9 @@ function humanities14(b){
 // and pilasters stand PROUD of the brick, so every opening sits in a real
 // recess. Dimensions are read off the official photographs, not surveyed.
 // ---------------------------------------------------------------------------
-const darkBrick  = patterned(new THREE.MeshStandardMaterial({color:'#6d5546',roughness:.96}), 'brick');
-const warmBrick  = patterned(new THREE.MeshStandardMaterial({color:'#96604a',roughness:.95}), 'brick');
-const tanBrick   = patterned(new THREE.MeshStandardMaterial({color:'#a8724c',roughness:.94}), 'brick');
+const darkBrick  = Object.assign(new THREE.MeshStandardMaterial({color:'#6d5546',roughness:.96}),{userData:{brick:true}});
+const warmBrick  = Object.assign(new THREE.MeshStandardMaterial({color:'#96604a',roughness:.95}),{userData:{brick:true}});
+const tanBrick   = Object.assign(new THREE.MeshStandardMaterial({color:'#a8724c',roughness:.94}),{userData:{brick:true}});
 const paleFrame  = new THREE.MeshStandardMaterial({color:'#e4e2d7',roughness:.87});
 const agedFrame  = new THREE.MeshStandardMaterial({color:'#d8d4c4',roughness:.9});
 const stoneBase  = patterned(new THREE.MeshStandardMaterial({color:'#b3ac9d',roughness:.97}), 'stone');
@@ -555,19 +555,7 @@ const photoMasonryCache=new Map();
 function photoMasonry(color){
   if(photoMasonryCache.has(color))return photoMasonryCache.get(color);
   const mat=new THREE.MeshStandardMaterial({color,roughness:.96});
-  mat.onBeforeCompile=s=>{
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMasonry;');
-    s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
-      vec4 p=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n p=instanceMatrix*p;\n#endif
-      vMasonry=(modelMatrix*p).xyz;`);
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMasonry;');
-    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      float row=floor(vMasonry.y/.085);
-      vec2 uv=vec2((vMasonry.x+vMasonry.z)/.245+mod(row,2.)*.5,vMasonry.y/.085);
-      vec2 a=max(fwidth(uv),vec2(.01));vec2 f=abs(fract(uv)-.5);
-      float mortar=max(smoothstep(.455-a.x,.49+a.x,f.x),smoothstep(.445-a.y,.49+a.y,f.y));
-      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.35,mortar*.3);`);
-  };mat.customProgramCacheKey=()=> 'photo-masonry-v1';photoMasonryCache.set(color,mat);return mat;
+  mat.userData.brick=true;photoMasonryCache.set(color,mat);return mat;
 }
 function photoWing(b,cfg){
   const m=builder(b),{box,polygon,beam}=m;
@@ -8109,7 +8097,7 @@ function b_252(b){
       const ww=6.2,wh=1.55,sill=1.0,y0=lo+sill+.2,y1=y0+wh;
       box('brick-below-ribbon',xc,(lo+y0)/2,wf,W,y0-lo,t,brickM,0,true);
       box('brick-above-ribbon',xc,(y1+hi)/2,wf,W,hi-y1,t,brickM,0,true);
-      for(const [a,c] of [[X0,-ww/2],[ww/2,X1]])box('brick-pier-beside-ribbon',(a+c)/2,(y0+y1)/2,c-a,y1-y0,t,brickM,0,false);
+      for(const [a,c] of [[X0,-ww/2],[ww/2,X1]])box('brick-pier-beside-ribbon',(a+c)/2,(y0+y1)/2,wf,c-a,y1-y0,t,brickM);
       box('ribbon-glass',0,(y0+y1)/2,fz(-.27),ww,wh,.06,glassM);
       for(let k=0;k<=6;k++)box('ribbon-mullion',-ww/2+ww*k/6,(y0+y1)/2,fz(-.22),k%6===0?.1:.07,wh,.09,sash);
       box('ribbon-head',0,y1+.04,fz(-.12),ww,.08,.28,white);
@@ -8735,7 +8723,7 @@ function b_302_face(m,e,lo,hi,o){
 }
 function b_302(b){
   const m=builder(b),{box,polygon}=m;
-  const blueGlass=new THREE.MeshStandardMaterial({color:'#5f86b8',roughness:.15,metalness:.45});
+  const blueGlass=new THREE.MeshStandardMaterial({color:'#6b86a6',roughness:.15,metalness:.45});
   const greyGlass=new THREE.MeshStandardMaterial({color:'#9fb0bd',roughness:.18,metalness:.45});
   const darkGlass2=new THREE.MeshStandardMaterial({color:'#2a3540',roughness:.2,metalness:.4});
   const frame=new THREE.MeshStandardMaterial({color:'#3b4650',roughness:.5,metalness:.4});
@@ -14211,7 +14199,7 @@ function b_57(b){
       triangle(xr,y,T,TH);
       box('small-window',xr-.85,y+1.05,face-.02,1.25,1.5,.1,win);
       box('small-window-frame',xr-.85,y+1.05,face,1.45,1.7,.05,frame);
-      box('red-lintel-bar',xr-.4,y+TH+.08,2.9,.16,.12,red);
+      box('red-lintel-bar',xr-.4,y+TH+.08,face+.03,2.9,.16,.12,red);
     }
   }
   // Porthole windows following the curve.
@@ -15226,7 +15214,7 @@ function b_62_1(b){
   box('gate-plaza',(G0+G1)/2,PL/2,0,G1-G0,PL,D,graniteL,0,true);
   box('gate-plaza-paving',(G0+G1)/2,PL+.03,0,G1-G0,.06,D,paving);
   box('gate-guard-rail',(G0+G1)/2,PL+.55,-(D/2-.1),G1-G0,1.1,.05,tone('#a9c0c2',.2,.3));
-  for(const [a,c] of [[G0+5.6,35],[40,G1]])box('gate-guard-rail',(a+c)/2,PL+.55,D/2-.1,c-a,1.1,.05,tone('#a9c0c2',.2,.3));
+  for(const [a,c] of [[G0+5.6,35],[40,G1]])if(c>a)box('gate-guard-rail',(a+c)/2,PL+.55,D/2-.1,c-a,1.1,.05,tone('#a9c0c2',.2,.3));
   // gate side walls: granite returns of the tower-side mass and the entrance block
   box('gate-west-wall-reveal',G0+.2,(PL+B0)/2,0,.4,B0-PL,D-1,granite,0,true);
   for(let y=PL+2;y<B0;y+=4)box('gate-west-window',G0+.42,y,0,.06,1.4,5,blue);
@@ -21868,7 +21856,7 @@ function b_931_apartments(m,b,c){
   c.segs.forEach((frontW,k)=>{
     // frontW: front plane position measured outward (toward the balconies).
     const u0=c.dir>0?-L/2+k*Ls:L/2-(k+1)*Ls,uc=u0+Ls/2,backW=frontW-Ds,mw=(frontW+backW)/2;
-    bx('segment-interior-core',uc,(P+Hb)/2,W(mw),Ls-.5,Hb-P,Ds-.6,t.dark);
+    bx('segment-interior-core',uc,(P+Hb)/2,W(mw),Ls-.5,Hb-P,Ds-1.2,t.dark);
     bx('segment-plinth',uc,P/2,W(mw),Ls+.1,P,Ds+.1,t.plinth,true);
     // Asymmetric roof volume and orange tile slopes.
     const ridgeW=frontW-.42*Ds,ridgeY=H+.9,k1=(ridgeY-H)/(frontW-ridgeW),k2=(ridgeY-Hb)/(ridgeW-backW);
@@ -22004,7 +21992,7 @@ function b_932_apartments(m,b,c){
   c.segs.forEach((frontW,k)=>{
     // frontW: front plane position measured outward (toward the balconies).
     const u0=c.dir>0?-L/2+k*Ls:L/2-(k+1)*Ls,uc=u0+Ls/2,backW=frontW-Ds,mw=(frontW+backW)/2;
-    bx('segment-interior-core',uc,(P+Hb)/2,W(mw),Ls-.5,Hb-P,Ds-.6,t.dark);
+    bx('segment-interior-core',uc,(P+Hb)/2,W(mw),Ls-.5,Hb-P,Ds-1.2,t.dark);
     bx('segment-plinth',uc,P/2,W(mw),Ls+.1,P,Ds+.1,t.plinth,true);
     // Asymmetric roof volume and orange tile slopes.
     const ridgeW=frontW-.42*Ds,ridgeY=H+.9,k1=(ridgeY-H)/(frontW-ridgeW),k2=(ridgeY-Hb)/(ridgeW-backW);
