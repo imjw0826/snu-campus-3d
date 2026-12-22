@@ -1,12 +1,13 @@
-import { campus as data, profiles, photos } from './data/map-data.js?v=20261214-a';
-import { CampusRenderer } from './renderer.js?v=20261214-a';
-import { estimatedModels, modelKey } from './building-structures.js?v=20261214-a';
+import { campus as data, profiles, photos } from './data/map-data.js?v=20261222-b';
+import { CampusRenderer } from './renderer.js?v=20261222-b';
+import { WalkHud } from './walk-hud.js?v=20261222-b';
+import { estimatedModels, modelKey } from './building-structures.js?v=20261222-b';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let viewer, selected, scope = 'all', photoIndex = 0;
+let viewer, hud, selected, scope = 'all', photoIndex = 0;
 let renderedId = null, closing = null, enterTimer = 0;
 
 /* ---------- motion helpers ---------- */
@@ -14,7 +15,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const mobile = matchMedia('(max-width: 760px)');
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-const ICON = { close: 'M6 6l12 12M18 6 6 18', prev: 'M14.5 6l-6 6 6 6', next: 'M9.5 6l6 6-6 6', out: 'M8 16 16 8M9 8h7v7', focus: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5' };
+const ICON = { close: 'M6 6l12 12M18 6 6 18', prev: 'M14.5 6l-6 6 6 6', next: 'M9.5 6l6 6-6 6', out: 'M8 16 16 8M9 8h7v7', walk: 'M13 4.5a1.6 1.6 0 1 0 0-.01M10 21l2-6-2.5-2.5L11 8l3 2 3 1M12 15l3 2 1 4M8 12l1-3 2-1', focus: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5' };
 
 function animate(el, keyframes, options) {
   if (!el || reduceMotion.matches || !el.animate) return null;
@@ -54,9 +55,10 @@ function setSegment(attribute, value) {
 
 /* ---------- building list ---------- */
 function displayNumber(b) { return b.number ? b.number.padStart(2, '0') : '—'; }
+const photoBased = b => b.modelled && !estimatedModels.has(modelKey(b));
 function filteredBuildings() {
   const q = $('#search').value.trim().toLowerCase().replace(/동$/, '');
-  return data.buildings.filter(b => !b.context && (b.number || b.name !== '이름 미등록 건물') && (scope === 'all' || b.review) && (!q || (/^\d+(?:-\d+)?$/.test(q) ? b.number === q : `${b.number} ${b.name}`.toLowerCase().includes(q))));
+  return data.buildings.filter(b => !b.context && (b.number || b.name !== '이름 미등록 건물') && (scope === 'all' || b.review || photoBased(b)) && (!q || (/^\d+(?:-\d+)?$/.test(q) ? b.number === q : `${b.number} ${b.name}`.toLowerCase().includes(q))));
 }
 function listBuildings(entering = false) {
   const filtered = filteredBuildings(), list = $('#building-list'), count = `${filtered.length}개`;
@@ -97,7 +99,7 @@ function renderInspector() {
   const panel = $('#inspector');
   const b = data.buildings.find(b => b.id === selected);
   if (!b) { closeInspector(); return; }
-  const record = photos.buildings.find(p => String(p.number) === b.number && b.review);
+  const record = photos.buildings.find(p => String(p.number) === (b.number || b.name));
   const images = record?.images || [];
   photoIndex = Math.min(photoIndex, Math.max(0, images.length - 1));
   const photo = images[photoIndex], profile = profiles[b.number];
@@ -118,10 +120,10 @@ function renderInspector() {
   panel.hidden = false;
   panel.innerHTML = `<div class="inspector-heading"><span class="inspector-number">${escapeHtml(displayNumber(b))}</span><h2>${escapeHtml(b.name)}</h2><button class="icon-button" id="close-inspector" aria-label="건물 정보 닫기">${icon(ICON.close)}</button></div>
 <div class="inspector-scroll"><div class="inspector-body">
-<div class="inspector-summary${photo ? ' has-photo' : ''}">${photo ? `<div class="photo"><div class="photo-frame"><img src="${escapeHtml(photo.path)}" alt="${escapeHtml(b.number + '동 ' + b.name)} 실제 외관 참고 사진" decoding="async"><span class="photo-count">${photoIndex + 1} / ${images.length}</span></div><div class="photo-nav"><a href="${escapeHtml(photo.sourcePage || record.sourcePage)}" target="_blank" rel="noreferrer"><span>${escapeHtml(photo.sourceName || '서울대학교 공식 자료')}</span>${icon(ICON.out)}</a>${images.length > 1 ? `<div class="photo-buttons"><button id="prev-photo" aria-label="이전 사진">${icon(ICON.prev)}</button><button id="next-photo" aria-label="다음 사진">${icon(ICON.next)}</button></div>` : ''}</div></div>` : ''}<dl class="data-grid"><div><dt>지도 윤곽 면적</dt><dd>${b.area === null ? (parent ? '따로 없음' : '윤곽 미확인') : '약 ' + b.area.toLocaleString('ko-KR') + ' m²'}</dd></div><div><dt>모형 높이</dt><dd>${height.toFixed(1)} m <span class="status${basis && !b.review ? ' is-map' : ''}">${b.review ? '추정' : basis || '추정'}</span></dd></div><div><dt>지반 고도</dt><dd>해발 약 ${Math.round(b.base)} m</dd></div><div><dt>모형</dt><dd>${detailed ? (b.modelled ? (estimated ? '추정 상세 모형' : '사진 참고 상세 모형') : '사진 참고 초안') : b.geometryStatus === 'schematic' ? '임시 상자' : b.parent ? '포함된 건물 윤곽' : b.context ? `캠퍼스 밖 주변 건물입니다. OpenStreetMap 윤곽을 세웠고, 높이는 ${b.heightBasis}입니다.` : b.footprintSource === 'link' ? '연결동 추정 모형' : '지도 윤곽 기본 모형'}</dd></div></dl></div>
+<div class="inspector-summary${photo ? ' has-photo' : ''}">${photo ? `<div class="photo"><div class="photo-frame"><img src="${escapeHtml(photo.path)}" alt="${escapeHtml(b.number + '동 ' + b.name)} 실제 외관 참고 사진" decoding="async"><span class="photo-count">${photoIndex + 1} / ${images.length}</span></div><div class="photo-nav">${photo.sourcePage ? `<a href="${escapeHtml(photo.sourcePage)}" target="_blank" rel="noreferrer"><span>${escapeHtml(photo.sourceName || '서울대학교 공식 자료')}</span>${icon(ICON.out)}</a>` : `<span class="photo-source">${escapeHtml(photo.sourceName || '보관 사진')}</span>`}${images.length > 1 ? `<div class="photo-buttons"><button id="prev-photo" aria-label="이전 사진">${icon(ICON.prev)}</button><button id="next-photo" aria-label="다음 사진">${icon(ICON.next)}</button></div>` : ''}</div></div>` : ''}<dl class="data-grid"><div><dt>지도 윤곽 면적</dt><dd>${b.area === null ? (parent ? '따로 없음' : '윤곽 미확인') : '약 ' + b.area.toLocaleString('ko-KR') + ' m²'}</dd></div><div><dt>모형 높이</dt><dd>${height.toFixed(1)} m <span class="status${basis && !b.review ? ' is-map' : ''}">${b.review ? '추정' : basis || '추정'}</span></dd></div><div><dt>지반 고도</dt><dd>해발 약 ${Math.round(b.base)} m</dd></div><div><dt>모형</dt><dd>${detailed ? (b.modelled ? (estimated ? '추정 상세 모형' : '사진 참고 상세 모형') : '사진 참고 초안') : b.geometryStatus === 'schematic' ? '임시 상자' : b.parent ? '포함된 건물 윤곽' : b.context ? `캠퍼스 밖 주변 건물입니다. OpenStreetMap 윤곽을 세웠고, 높이는 ${b.heightBasis}입니다.` : b.footprintSource === 'link' ? '연결동 추정 모형' : '지도 윤곽 기본 모형'}</dd></div></dl></div>
 <p class="model-note">${escapeHtml(floorNote)}${escapeHtml(b.geometryStatus === 'schematic' ? '공식 지도에서 위치만 확인했습니다. 윤곽 자료가 없어 16 × 12m 임시 상자로 표시하며, 실제 면적·형태를 뜻하지 않습니다.' : parent ? `공식 지도 위치가 ${parent.number ? parent.number + '동 ' : ''}${parent.name}의 지도 윤곽 안에 있어, 그 윤곽을 함께 표시합니다. 따로 나뉜 윤곽 자료는 없습니다.` : b.review ? profile?.note || '외관을 추정한 모형입니다.' : b.modelled ? (estimated ? '건물 윤곽과 주변 건물을 참고해 외관을 추정했습니다. 층수와 치수는 실측값이 아닙니다.' : '사진과 지도를 참고했습니다. 가려진 면과 옥상 설비의 용도·치수는 추정입니다.') : b.footprintSource === 'link' ? `두 건물을 잇는 연결동입니다. 지도에 따로 윤곽이 없어 공식 지도 위치를 지나는 폭 8m 통로로 만들었고, 높이는 ${b.heightBasis}입니다.` : `${b.footprintSource === 'ml' ? '위성사진 기계학습' : 'OpenStreetMap'} 건물 윤곽을 그대로 세운 모형입니다. 높이는 ${b.heightBasis}입니다. 경사지에서는 윤곽을 따라 잰 지반 높이의 중간값에 건물을 세웠습니다. 창·지붕·입구는 건물 종류에 맞춘 일반 외관이라 실제 모습과 다를 수 있습니다.`)}${b.number === '7' && b.review ? '<strong class="notice">증축 공사 중 · 기존 외관 기준</strong>' : ''}</p>
 ${profile?.structureFeatures ? `<ul class="structure-features">${profile.structureFeatures.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul><div class="facade-actions"><button class="button outline" id="front-building" ${flat ? 'disabled' : ''}>정면 구조 보기</button><button class="button outline" id="side-building" ${flat ? 'disabled' : ''}>측면 구조 보기</button></div>` : ''}
-<div class="model-actions"><button class="button primary" id="focus-building">${icon(ICON.focus)}가까이 보기</button><a class="button outline" href="${escapeHtml(record?.sourcePage || b.officialSource || b.source)}" target="_blank" rel="noreferrer">건물 자료${icon(ICON.out)}</a></div>
+<div class="model-actions"><button class="button primary" id="walk-here">${icon(ICON.walk)}여기서 걷기</button><button class="button outline" id="focus-building">${icon(ICON.focus)}가까이 보기</button><a class="button outline" href="${escapeHtml(record?.sourcePage || b.officialSource || b.source)}" target="_blank" rel="noreferrer">건물 자료${icon(ICON.out)}</a></div>
 </div></div>`;
 
   /* photo: skeleton sheen until the image has decoded, then cross-fade in */
@@ -148,6 +150,8 @@ ${profile?.structureFeatures ? `<ul class="structure-features">${profile.structu
 
   $('#close-inspector').onclick = deselect;
   $('#focus-building').onclick = () => viewer.focus(b, true);
+  $('#walk-here').onclick = () => startWalk(b);
+  $('#walk-here').hidden = !viewer.ground.inFine(...b.center, 30);
   const showFacade = side => { $('#detail-toggle').checked = true; viewer.setDetail(true); viewer.facade(b, side); renderInspector(); };
   if ($('#front-building')) $('#front-building').onclick = () => showFacade(false);
   if ($('#side-building')) $('#side-building').onclick = () => showFacade(true);
@@ -172,8 +176,21 @@ function setScope(value) {
 function setView(view) {
   setSegment('view', view);
   viewer.setView(view); viewer.select(selected);
+  $('.map-legend').hidden = view !== '2d';
   $('#detail-toggle').disabled = view === '2d';
   renderInspector();
+}
+
+/* ---------- on-foot mode ---------- */
+function startWalk(b) {
+  selected = null; closeInspector(); markActive(); closeSidebar(false);
+  setSegment('view', '3d'); $('#detail-toggle').checked = true; $('#detail-toggle').disabled = false;
+  document.body.classList.add('is-walking');
+  viewer.startWalk(b, walker => hud.update(walker)); hud.show();
+}
+function stopWalk() {
+  if (!viewer.walking) return;
+  document.body.classList.remove('is-walking'); hud.hide(); viewer.stopWalk();
 }
 
 /* ---------- mobile sidebar (sheet) ---------- */
@@ -207,7 +224,9 @@ function showError() {
 async function init() {
   for (const rec of photos.buildings) { const b = data.buildings.find(b => b.review && b.number === String(rec.number)); if (b && rec.officialName) b.name = rec.officialName; }
   viewer = new CampusRenderer($('#map'), $('#labels'), data, profiles, selectBuilding);
-  listBuildings(true); hideLoading();
+  await viewer.build(text => { $('#loading-step').textContent = text; });
+  hud = new WalkHud($('#walk-hud'), viewer, viewer.site, stopWalk); listBuildings(true); hideLoading();
+  $('#walk').disabled = false; $('#walk').onclick = () => startWalk(null);
   $('#building-list').addEventListener('click', e => { const row = e.target.closest('[data-id]'); if (row) selectBuilding(row.dataset.id); });
   $('#search').addEventListener('input', () => listBuildings());
   $('#clear-search').onclick = () => { $('#search').value = ''; listBuildings(); $('#search').focus(); };
@@ -219,6 +238,7 @@ async function init() {
   $('#north').onclick = () => viewer.north();
   $('#reset-view').onclick = () => setScope('all');
   document.addEventListener('keydown', e => {
+    if (viewer.walking) { if (e.key === 'Escape') stopWalk(); return; }
     if (e.key === 'Escape') { closeSidebar(); deselect(); }
     else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) {
       e.preventDefault(); if (mobile.matches) openSidebar(); $('#search').focus(); $('#search').select();
@@ -227,6 +247,7 @@ async function init() {
 }
 
 initSegments();
+$('.map-legend').hidden = true;
 $('#open-list').onclick = openSidebar;
 $('#close-list').onclick = () => closeSidebar();
 $('#scrim').onclick = () => closeSidebar();

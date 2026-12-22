@@ -1,10 +1,16 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261214-a';
-import { mergeBuilding } from './optimize.js?v=20261214-a';
-import { roadsideTrees } from './landscape.js?v=20261214-a';
-import { Terrain } from './terrain.js?v=20261214-a';
-import { genericBuilding, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261214-a';
+import { createBuildingStructure } from './building-structures.js?v=20261222-b';
+import { mergeBuilding } from './optimize.js?v=20261222-b';
+import { roadsideTrees } from './landscape.js?v=20261222-b';
+import { inside, ringDistance } from './mesh-kit.js?v=20261222-b';
+import { Ground, FINE, isWalk } from './ground.js?v=20261222-b';
+import { Streets } from './streets.js?v=20261222-b';
+import { Furniture } from './furniture.js?v=20261222-b';
+import { Walker } from './walk.js?v=20261222-b';
+import { findPassages, carve } from './passages.js?v=20261222-b';
+import { Terrain } from './terrain.js?v=20261222-b';
+import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261222-b';
 
 const UP = new THREE.Vector3(0,1,0);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,23 +58,43 @@ export class CampusRenderer {
     this.terrain=new Terrain(data.terrain);
     for(const b of data.buildings)if(!b.parent)Object.assign(b,(({base,low})=>({base,low}))(this.terrain.footing(b.footprint)));
     for(const b of data.buildings)if(b.parent){const p=data.buildings.find(q=>q.id===b.parent);b.base=p.base;b.low=p.low;}
+    // The fine grid levels the ground under roads and buildings; everything in
+    // the walkable area stands on it, the wider model keeps the 10 m terrain.
+    this.ground=new Ground(data,this.terrain);
     this.terrain.excavate(data.buildings.filter(b=>!b.parent));
+    for(const b of data.buildings)if(!b.parent)b.low=Math.min(b.base,this.ground.lowest(b.footprint));
     const built=data.buildings.filter(b=>!b.parent);this.groundLevel=built.reduce((a,b)=>a+b.base,0)/built.length;
     sun.position.y+=this.groundLevel;sun.target.position.y=this.groundLevel;
-    this.createGround();this.createTrees();this.createBuildings();
+    this.sun=sun;this.overviewSun={position:sun.position.clone(),bias:sun.shadow.normalBias};
+    const env=new THREE.Scene();env.add(skyDome(50));const pmrem=new THREE.PMREMGenerator(this.renderer);this.scene.environment=pmrem.fromScene(env,.02).texture;this.scene.environmentIntensity=0;pmrem.dispose();
+    this.sky=skyDome(4600);this.sky.visible=false;this.scene.add(this.sky);
     for(const b of [...data.buildings.filter(b=>b.review),...data.buildings.filter(b=>!b.review&&b.number)]){
       const el=document.createElement('button');el.className='map-label';el.textContent=b.number;el.setAttribute('tabindex','-1');el.title=`${b.number}동 ${b.name}`;el.addEventListener('click',e=>{e.stopPropagation();onSelect(b.id)});labels.append(el);this.labelElements.push({el,b});
     }
     this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();let pointerDown;
     this.renderer.domElement.addEventListener('pointerdown',e=>{pointerDown=[e.clientX,e.clientY]});
     this.renderer.domElement.addEventListener('pointerup',e=>{if(e.button!==0||!pointerDown||Math.hypot(e.clientX-pointerDown[0],e.clientY-pointerDown[1])>5)return;const rect=this.renderer.domElement.getBoundingClientRect();this.pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);this.raycaster.setFromCamera(this.pointer,this.camera);const hit=this.raycaster.intersectObjects(this.picks,false).find(h=>this.isVisible(h.object));if(hit)this.onSelect(hit.object.userData.id)});
-    this.frustum=2450;this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(container);this.resize();this.reset();this.renderer.setAnimationLoop(()=>this.frame());
+    this.frustum=2450;
     document.addEventListener('visibilitychange',()=>{this.needsRender=true});
+  }
+  // Built in steps so the page can report progress between them.
+  async build(progress=()=>{}){
+    const step=text=>{progress(text);return new Promise(done=>setTimeout(done,16));},all=this.data;
+    const site=this.site={...all,buildings:all.buildings.filter(b=>!b.parent),roads:all.streets};
+    await step('지형을 만드는 중');this.createGround();
+    await step('건물을 세우는 중');this.createBuildings();
+    await step('길과 보도를 까는 중');this.streets=new Streets(site,this.ground);this.streets.build();
+    this.doors=new Map(site.buildings.map(b=>[b,this.streets.doorway(b)]));this.scene.add(this.streets.meshes());
+    await step('나무와 벤치를 놓는 중');this.createTrees();
+    this.walker=new Walker(this,{terrain:this.ground,streets:this.streets,buildings:site.buildings,solids:this.props.solids,water:all.land.filter(l=>l.type==='water')});
+    this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(this.container);this.resize();this.reset();this.renderer.setAnimationLoop(()=>this.frame());
   }
   isVisible(object){for(let item=object;item;item=item.parent)if(!item.visible)return false;return true;}
   createGround(){
     const T=this.terrain,ground=(x,z)=>T.heightAt(x,z),camp=this.data.boundary;
-    this.scene.add(T.mesh(T.landTexture(this.data,this.renderer)));
+    const land=T.landTexture({...this.data,land:this.data.land.filter(l=>!['pitch','track','stadium','parking'].includes(l.type)||!l.points.every(p=>this.ground.inFine(p[0],p[1])))},this.renderer);this.scene.add(T.mesh(land,FINE),this.ground.mesh(land.image));
+    // Inside the fine grid the streets module draws roads with kerbs and paving.
+    const beyond=runs=>runs.flatMap(run=>{const out=[];let part=[];for(const p of run){if(this.ground.inFine(p[0],p[1],1)){if(part.length){part.push(p);out.push(part);part=[];}}else part.push(p);}if(part.length>1)out.push(part);return out;});
     // Roads are strips draped on the terrain: kerb or verge, then the surface,
     // then paint. Widths follow the road class (OSM has almost no measured widths).
     const WIDTH={trunk:16,primary:14,secondary:12,secondary_link:7,tertiary:10,residential:7,unclassified:6,living_street:5,service:5.5,pedestrian:5,track:3,footway:2.4,cycleway:2.5,path:1.6,steps:2.6,bridleway:2};
@@ -82,7 +108,7 @@ export class CampusRenderer {
       const stepped=road.type==='steps',walk=stepped||PEDESTRIAN.has(road.type),w=widthOf(road);
       const mid=road.points[Math.floor(road.points.length/2)];
       const trail=walk&&!stepped&&(road.surface==='dirt'||road.type==='path'||road.type==='track'||!inCampus(mid));
-      for(const run of T.drape(road.points,stepped?2:4)){
+      for(const run of beyond(T.drape(road.points,stepped?2:4))){
         if(!trail)stroke(run,w+(walk?.7:2.2),L.kerb,walk?.3:.25,ground);
         stroke(run,w,stepped?L.stairs:trail?L.dirt:walk?L.paving:L.asphalt,walk?.38:.33,ground);
         if(!CARS.has(road.type)||road.type==='service'&&!road.main||road.type==='living_street')continue;
@@ -95,7 +121,7 @@ export class CampusRenderer {
         const a=road.points[i-1],c=road.points[i],dx=c[0]-a[0],dz=c[1]-a[1],length=Math.hypot(dx,dz);
         for(let along=.8;along<length;along+=1.5){
           const t=along/length,mx=a[0]+dx*t,mz=a[1]+dz*t,ox=-dz/length*w/2,oz=dx/length*w/2,ux=dx/length*.16,uz=dz/length*.16;
-          if(!T.contains(mx,mz))continue;
+          if(!T.contains(mx,mz)||this.ground.inFine(mx,mz,1))continue;
           const y=(x,z)=>ground(x,z)+.42;
           L.treads.push(mx+ox,y(mx+ox,mz+oz),mz+oz,mx-ox,y(mx-ox,mz-oz),mz-oz,mx+ox+ux,y(mx+ox+ux,mz+oz+uz),mz+oz+uz,
                       mx+ox+ux,y(mx+ox+ux,mz+oz+uz),mz+oz+uz,mx-ox,y(mx-ox,mz-oz),mz-oz,mx-ox+ux,y(mx-ox+ux,mz-oz+uz),mz-oz+uz);
@@ -105,7 +131,7 @@ export class CampusRenderer {
     // Zebra crossings at the mapped crossing points.
     const f=this.data.features||{};
     for(const p of f.crossings||[]){
-      const s=nearestSegment(p,this.data.roads,CARS);if(!s||s.d>8||!T.contains(s.x,s.z))continue;
+      const s=nearestSegment(p,this.data.roads,CARS);if(!s||s.d>8||!T.contains(s.x,s.z)||this.ground.inFine(s.x,s.z,1))continue;
       const w=widthOf(s.road),nx=-s.uz,nz=s.ux;
       for(let k=-w/2+.6;k<=w/2-.6;k+=1.0){const cx=s.x+nx*k,cz=s.z+nz*k;stroke([[cx-s.ux*1.6,cz-s.uz*1.6],[cx+s.ux*1.6,cz+s.uz*1.6]],.5,L.white,.42,ground);}
     }
@@ -121,11 +147,11 @@ export class CampusRenderer {
       const w=widthOf(road);let acc=12,side=1;
       for(let i=1;i<road.points.length;i++){const a=road.points[i-1],b=road.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
         while(acc<len){const t=acc/len,x=a[0]+dx*t-dz/len*(w/2+1.1)*side,z=a[1]+dz*t+dx/len*(w/2+1.1)*side;
-          if(T.contains(x,z)&&!this.data.buildings.some(bd=>Math.abs(bd.center[0]-x)<60&&Math.abs(bd.center[1]-z)<60&&insidePoly([x,z],bd.footprint)))lamps.push([x,z,Math.atan2(dx,dz)+(side>0?Math.PI/2:-Math.PI/2)]);
+          if(T.contains(x,z)&&!this.ground.inFine(x,z,1)&&!this.data.buildings.some(bd=>Math.abs(bd.center[0]-x)<60&&Math.abs(bd.center[1]-z)<60&&insidePoly([x,z],bd.footprint)))lamps.push([x,z,Math.atan2(dx,dz)+(side>0?Math.PI/2:-Math.PI/2)]);
           acc+=30;side=-side;}
         acc-=len;}
     }
-    for(const p of this.data.features?.busStops||[]){const s=nearestSegment(p,this.data.roads,CARS);if(!s||s.d>14||!T.contains(...p))continue;
+    for(const p of this.data.features?.busStops||[]){const s=nearestSegment(p,this.data.roads,CARS);if(!s||s.d>14||!T.contains(...p)||this.ground.inFine(...p,1))continue;
       const side=Math.sign((p[0]-s.x)*-s.uz+(p[1]-s.z)*s.ux)||1,w=widthOf(s.road);
       shelters.push([s.x-s.uz*(w/2+2.2)*side,s.z+s.ux*(w/2+2.2)*side,Math.atan2(s.ux,s.uz),side]);}
     const group=new THREE.Group();
@@ -143,10 +169,18 @@ export class CampusRenderer {
     this.furniture=group;this.scene.add(group);
   }
   createTrees(){
-    const t=trees(this.data,this.terrain,roadsideTrees(this.data,900));
-    this.trees=t.group;this.scene.add(this.trees);
+    const plan=planting(this.data,roadsideTrees(this.data,900)),near=q=>this.ground.inFine(q[0],q[1],2),far={};
+    for(const k of ['broad','conifer','shrub'])far[k]=plan[k].filter(q=>!near(q));
+    this.props=new Furniture(this.site,this.ground,this.streets,this.doors,{broad:plan.broad.filter(near),conifer:plan.conifer.filter(near),shrub:plan.shrub.filter(near)});
+    // Same trees twice: light ones for the map, detailed ones around a walker.
+    const mapTrees=trees(this.props.planted,this.ground).group;this.mapTrees=mapTrees;
+    this.trees=new THREE.Group();this.trees.add(trees(far,this.terrain).group,mapTrees,this.props.extra);this.scene.add(this.trees);
   }
   createBuildings(){
+    const passages=findPassages(this.site);
+    // The root stands at the floor level while it is cut, as it does in the scene.
+    const opened=(root,b)=>{const way=passages.get(b);if(!way)return;const y=root.position.y;root.position.y=y+b.base;b.lining=carve(root,way,this.ground);root.position.y=y;root.updateMatrixWorld(true);};
+    this.opened=opened;
     for(const b of this.data.buildings){
       // Entries inside another building's outline (wings, link blocks) share
       // that building's model; selecting them highlights the shared outline.
@@ -158,20 +192,22 @@ export class CampusRenderer {
       const sink=b.base-b.low+1.5;
       const base=new THREE.Mesh(geometryOf(b.footprint,b.height+sink,b.holes),baseMat);base.position.y=b.base-sink;base.castShadow=true;base.receiveShadow=true;base.userData.id=b.id;group.add(base);this.picks.push(base);
       const outline=new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry,25),new THREE.LineBasicMaterial({color:b.review?'#59958b':'#b9c3c1',transparent:true,opacity:.45}));outline.position.copy(base.position);group.add(outline);
-      const flat=new THREE.Mesh(geometryOf(b.footprint,0,b.holes),new THREE.MeshBasicMaterial({color:b.review?'#9ccf8e':b.geometryStatus==='schematic'?'#d2bd96':'#c6cecd'}));flat.position.y=b.base+.7;flat.visible=false;flat.userData.id=b.id;group.add(flat);this.picks.push(flat);
-      const flatOutline=new THREE.LineSegments(new THREE.EdgesGeometry(flat.geometry),new THREE.LineBasicMaterial({color:b.review?'#6aa85b':'#a2b0b0'}));flatOutline.position.y=b.base+.72;flatOutline.visible=false;group.add(flatOutline);
+      const flat=new THREE.Mesh(geometryOf(b.footprint,0,b.holes),new THREE.MeshBasicMaterial({color:b.review?'#9ccf8e':b.geometryStatus==='schematic'?'#d2bd96':'#c6cecd'}));flat.position.y=b.base+.7;flat.material.depthTest=false;flat.renderOrder=5;flat.visible=false;flat.userData.id=b.id;group.add(flat);this.picks.push(flat);
+      const flatOutline=new THREE.LineSegments(new THREE.EdgesGeometry(flat.geometry),new THREE.LineBasicMaterial({color:b.review?'#6aa85b':'#a2b0b0'}));flatOutline.position.y=b.base+.72;flatOutline.material.depthTest=false;flatOutline.renderOrder=6;flatOutline.visible=false;group.add(flatOutline);
+      b.meshes=[];
       let details=b.review?this.createDetailed(b):null;
       // Buildings beyond 35동 use their photo-reference model when one exists;
       // the rest (sheds, off-campus context) keep the generic façade.
-      if(!b.review&&!b.context){const s=createBuildingStructure(b);if(s){b.modelled=true;b.detailHeight=s.height;const merged=mergeBuilding(s.group,b.id);this.picks.push(...merged.picks);details=merged.group;}}
-      if(!b.review&&!b.modelled){const gen=genericBuilding(b,sink);b.detailHeight=gen.height;const merged=mergeBuilding(gen.group,b.id);this.picks.push(...merged.picks);details=merged.group;group.add(details);}
+      if(!b.review&&!b.context){const s=createBuildingStructure(b);if(s){b.modelled=true;b.detailHeight=s.height;b.entries=entrances(s.group,b);opened(s.group,b);const merged=mergeBuilding(s.group,b.id);this.picks.push(...merged.picks);b.meshes=merged.picks;details=merged.group;}}
+      if(!b.review&&!b.modelled){const gen=genericBuilding(b,sink);b.detailHeight=gen.height;const merged=mergeBuilding(gen.group,b.id);this.picks.push(...merged.picks);b.meshes=merged.picks;details=merged.group;group.add(details);}
       else if(details){
         details.position.y=b.base;
         // Foundation under a hillside building, in world coordinates (the detail
         // group itself is rotated into the building's own frame).
-        if(sink>1.6){const plinth=new THREE.Mesh(geometryOf(b.footprint,sink,b.holes),material('#bdbab0'));plinth.position.y=b.base-sink;plinth.castShadow=true;plinth.receiveShadow=true;plinth.userData.id=b.id;const holder=new THREE.Group();holder.add(plinth,details);this.picks.push(plinth);details=holder;}
+        if(sink>1.6){const plinth=new THREE.Mesh(geometryOf(b.footprint,sink,b.holes),material('#bdbab0'));plinth.position.y=b.base-sink;plinth.castShadow=true;plinth.receiveShadow=true;plinth.userData.id=b.id;if(b.lining){const cut=new THREE.Group();cut.add(plinth);carve(cut,passages.get(b),this.ground,0);cut.remove(plinth);}const holder=new THREE.Group();holder.add(plinth,details);this.picks.push(plinth);details=holder;b.meshes.push(plinth);}
         group.add(details);
       }
+      if(b.lining){b.lining.userData.id=b.id;group.add(b.lining);b.meshes.push(b.lining);}
       // Only visibility and materials change after construction.
       group.updateMatrixWorld(true);
       group.traverse(o=>{o.matrixAutoUpdate=false;});
@@ -181,7 +217,7 @@ export class CampusRenderer {
   }
   createDetailed(b){
     const structure=createBuildingStructure(b);
-    if(structure){b.detailHeight=structure.height;const merged=mergeBuilding(structure.group,b.id);this.picks.push(...merged.picks);return merged.group;}
+    if(structure){b.detailHeight=structure.height;b.entries=entrances(structure.group,b);this.opened(structure.group,b);const merged=mergeBuilding(structure.group,b.id);this.picks.push(...merged.picks);b.meshes=merged.picks;return merged.group;}
     const p=this.profiles[b.number]||{};const floors=p.floors||4;const height=floors*(p.floorHeight||3.6);b.detailHeight=height;
     const group=new THREE.Group();const wallMat=material(p.wall||'#a48070');
     const lifted=p.style==='pilotis'||p.style==='fins';const lift=lifted?7.2:0;
@@ -227,7 +263,7 @@ export class CampusRenderer {
   }
   updateMode(){
     this.renderer.shadowMap.needsUpdate=true;
-    for(const [id,m] of this.models){const showDetail=!!m.details&&this.detailed&&this.view==='3d';m.base.visible=this.view==='3d'&&!showDetail;m.outline.visible=m.base.visible;m.flat.visible=this.view==='2d';m.flatOutline.visible=m.flat.visible;if(m.details)m.details.visible=showDetail;}
+    for(const [id,m] of this.models){const showDetail=!!m.details&&this.detailed&&this.view==='3d';m.base.visible=this.view==='3d'&&!showDetail;m.outline.visible=m.base.visible;m.flat.visible=this.view==='2d';m.flatOutline.visible=m.flat.visible;if(m.details)m.details.visible=showDetail;if(m.b.lining)m.b.lining.visible=showDetail;}
     this.needsRender=true;
   }
   // One finger (or left drag) moves the map; two fingers (or right drag) turn the view, pinch zooms.
@@ -283,11 +319,32 @@ export class CampusRenderer {
   moveTo(target,zoom){const offset=this.camera.position.clone().sub(this.controls.target);this.animation={start:performance.now(),fromTarget:this.controls.target.clone(),toTarget:target,offset,fromZoom:this.camera.zoom,toZoom:THREE.MathUtils.clamp(zoom,.45,65)};this.needsRender=true;if(reducedMotion)this.animation.start-=600;}
   zoom(factor){this.camera.zoom=THREE.MathUtils.clamp(this.camera.zoom*factor,.45,65);this.camera.updateProjectionMatrix();this.controls.update();this.needsRender=true;this.animation=null}
   north(){const d=this.camera.position.distanceTo(this.controls.target);this.camera.position.copy(this.controls.target).add(this.view==='2d'?new THREE.Vector3(0,d,.01):new THREE.Vector3(0,d*.8,d*.65));this.controls.update();this.needsRender=true}
-  resize(){const w=this.container.clientWidth,h=this.container.clientHeight;if(!w||!h)return;const aspect=w/h;this.frustum=2450;this.camera.left=-this.frustum*aspect/2;this.camera.right=this.frustum*aspect/2;this.camera.top=this.frustum/2;this.camera.bottom=-this.frustum/2;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h);this.needsRender=true;const mobile=window.innerWidth<=760;if(this.lastMobile!==undefined&&this.lastMobile!==mobile){const b=this.data.buildings.find(b=>b.id===this.selected);if(b){if(this.isolated)this.facade(b,this.facadeSide);else this.focus(b,true);}else this.reset(this.scope);}this.lastMobile=mobile;}
+  resize(){const w=this.container.clientWidth,h=this.container.clientHeight;if(!w||!h)return;if(this.walker){this.walker.camera.aspect=w/h;this.walker.camera.updateProjectionMatrix();}const aspect=w/h;this.frustum=2450;this.camera.left=-this.frustum*aspect/2;this.camera.right=this.frustum*aspect/2;this.camera.top=this.frustum/2;this.camera.bottom=-this.frustum/2;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h);this.needsRender=true;const mobile=window.innerWidth<=760;if(this.lastMobile!==undefined&&this.lastMobile!==mobile){const b=this.data.buildings.find(b=>b.id===this.selected);if(b){if(this.isolated)this.facade(b,this.facadeSide);else this.focus(b,true);}else this.reset(this.scope);}this.lastMobile=mobile;}
+  startWalk(b,onTick){
+    if(b?.parent)b=this.data.buildings.find(p=>p.id===b.parent);if(b&&!this.ground.inFine(...b.center,30))b=null;
+    this.isolate(null);if(this.view==='2d')this.setView('3d');this.detailed=true;this.updateMode();this.select(null);this.animation=null;this.walking=true;this.controls.enabled=false;this.onTick=onTick;
+    const door=b&&this.doors.get(b),g=this.props.gateAt;
+    if(door)this.walker.enter(door.x+door.nx*9,door.z+door.nz*9,Math.atan2(door.nx,door.nz));
+    else{const x=g.x-g.uz*34,z=g.z+g.ux*34,campus=[-330,-560],flip=Math.hypot(x-campus[0],z-campus[1])<Math.hypot(g.x*2-x-campus[0],g.z*2-z-campus[1]),px=flip?g.x*2-x:x,pz=flip?g.z*2-z:z;this.walker.enter(px,pz,Math.atan2(px-g.x,pz-g.z));}
+    this.sky.visible=true;this.mapTrees.visible=false;this.scene.environmentIntensity=.3;this.scene.fog=new THREE.Fog('#d3dfe4',220,2600);this.scene.background=new THREE.Color('#d3dfe4');this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    const c=this.sun.shadow.camera;Object.assign(c,{left:-95,right:95,top:95,bottom:-95,near:20,far:700});c.updateProjectionMatrix();this.sun.shadow.normalBias=.09;for(const {el} of this.labelElements)el.hidden=true;this.scatterAt=null;this.renderer.shadowMap.autoUpdate=true;
+  }
+  stopWalk(){
+    this.walking=false;this.walker.leave();this.controls.enabled=true;this.sky.visible=false;this.mapTrees.visible=true;this.scene.environmentIntensity=0;this.scene.fog=null;this.scene.background=new THREE.Color('#d6e3ea');this.props.scatter.update(null);this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    const c=this.sun.shadow.camera;Object.assign(c,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});c.updateProjectionMatrix();this.sun.shadow.normalBias=this.overviewSun.bias;this.sun.position.copy(this.overviewSun.position);this.sun.target.position.set(0,this.groundLevel,0);this.sun.target.updateMatrixWorld();
+    this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;
+    const p=this.walker.pos.clone();this.controls.target.copy(p);this.camera.position.copy(p).add(new THREE.Vector3(-.65,.95,1).normalize().multiplyScalar(3000));this.camera.zoom=9;this.camera.updateProjectionMatrix();this.needsRender=true;
+  }
+  walkFrame(){
+    const w=this.walker;w.update(performance.now());const p=w.pos,step=2;this.sun.target.position.set(Math.round(p.x/step)*step,Math.round(p.y/step)*step,Math.round(p.z/step)*step);this.sun.target.updateMatrixWorld();this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(-170,250,190));
+    this.sky.position.copy(w.camera.position);if(!this.scatterAt||this.scatterAt.distanceTo(p)>15){this.scatterAt=p.clone();this.props.scatter.update(p);}
+    this.renderer.render(this.scene,w.camera);this.onTick?.(w);
+  }
   frame(){
     // No document.hidden guard: requestAnimationFrame is already throttled in a
     // background tab, and some embedded hosts report a visible page as hidden,
     // which used to leave the canvas permanently blank.
+    if(this.walking){this.walkFrame();return;}
     if(!this.needsRender&&!this.animation)return;
     if(this.animation){const a=this.animation;const t=Math.min((performance.now()-a.start)/650,1),e=1-Math.pow(1-t,3);this.controls.target.lerpVectors(a.fromTarget,a.toTarget,e);this.camera.position.copy(this.controls.target).add(a.offset);this.camera.zoom=THREE.MathUtils.lerp(a.fromZoom,a.toZoom,e);this.camera.updateProjectionMatrix();if(t===1)this.animation=null;this.needsRender=true;}
     this.controls.update();if(!this.needsRender)return;this.renderer.render(this.scene,this.camera);
@@ -296,4 +353,22 @@ export class CampusRenderer {
     const widthMetres=(this.camera.right-this.camera.left)/this.camera.zoom;const unit=widthMetres>1200?200:widthMetres>600?100:widthMetres>200?50:20;document.getElementById('scale-label').textContent=`${unit} m`;document.getElementById('scale-bar').style.width=`${unit/widthMetres*w}px`;
     const azimuth=this.controls.getAzimuthalAngle();document.querySelector('#north svg').style.transform=`rotate(${-azimuth}rad)`;this.needsRender=false;
   }
+}
+
+function skyDome(radius){
+  const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{},vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec3 d;float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+    void main(){vec3 v=normalize(d);float t=max(v.y,0.);vec3 c=mix(vec3(.68,.78,.83),vec3(.20,.42,.70),pow(t,.55));vec2 q=v.xz/(t+.18)*1.4;float f=n(q)*.5+n(q*2.1)*.27+n(q*4.3)*.14+n(q*8.7)*.07;c=mix(c,vec3(.95),smoothstep(.5,.78,f)*smoothstep(.02,.25,t)*.8);
+    if(v.y<0.)c=mix(vec3(.68,.78,.83),vec3(.36,.38,.33),min(1.,-v.y*5.));gl_FragColor=vec4(c,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    }`});
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,32,20),m);mesh.frustumCulled=false;mesh.renderOrder=-10;return mesh;
+}
+// Named entrance parts of a building model tell where its doors are.
+const ENTRANCE=/(entr|main|front|glass-)[a-z-]*(door|canopy|landing|step|glazing|glass)|^door|^canopy/,NOT_ENTRANCE=/stair|service|roof|terrace|balcony|garage|shutter|sign|post|column|mullion|frame/;
+function entrances(root,b){
+  const y=root.position.y,out=[];root.updateMatrixWorld(true);const box=new THREE.Box3(),c=new THREE.Vector3();
+  root.traverse(m=>{if(!m.isMesh||!ENTRANCE.test(m.name)||NOT_ENTRANCE.test(m.name))return;box.setFromObject(m).getCenter(c);if(box.min.y-y<4.5&&!out.some(q=>Math.hypot(q[0]-c.x,q[1]-c.z)<4))out.push([c.x,c.z]);});
+  return out;
 }

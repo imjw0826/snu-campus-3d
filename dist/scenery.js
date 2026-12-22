@@ -156,10 +156,9 @@ export function genericBuilding(b,sink){
 }
 
 // ---------- trees ----------
-export function trees(data,terrain,roadside){
+export function planting(data,roadside){
   const v=data.vegetation;const cells=v?Uint8Array.from(atob(v.data),c=>c.charCodeAt(0)):new Uint8Array(0);
-  const broad=[],conifer=[],shrub=[],trunks=[];
-  const rnd=s=>(hash(s)%10000)/10000;
+  const broad=[],conifer=[],shrub=[];
   for(let j=0;j<(v?.rows||0);j++)for(let i=0;i<v.cols;i++){
     const k=j*v.cols+i,cls=cells[k];if(!cls||cls===4)continue;
     const x0=v.x0+i*v.step,z0=v.z0+j*v.step;
@@ -170,6 +169,11 @@ export function trees(data,terrain,roadside){
     else if(cls===3){shrub.push([x0+(rnd(k*7)-.5)*v.step,z0+(rnd(k*11)-.5)*v.step,.6+rnd(k)*.5,k]);}
   }
   roadside.forEach(([x,z],i)=>broad.push([x,z,.75+rnd(i*19)*.3,i*7919,true]));
+  return {broad,conifer,shrub};
+}
+const rnd=s=>(hash(s)%10000)/10000;
+export function trees({broad,conifer,shrub},terrain){
+  const trunks=[];
   const group=new THREE.Group(),m=new THREE.Matrix4(),q=new THREE.Quaternion(),c=new THREE.Color();
   const leaf=['#4f7a3c','#5c8645','#46703a','#668f4b','#577f3f','#6b8f45','#4a6f37'];
   const pine=['#3c6a3d','#447245','#386339','#4a7843'];
