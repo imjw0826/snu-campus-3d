@@ -1,11 +1,12 @@
-import { campus as data, profiles, photos } from './data/map-data.js?v=20261117-d';
-import { CampusRenderer } from './renderer.js?v=20261117-d';
+import { campus as data, profiles, photos } from './data/map-data.js?v=20261222-a';
+import { CampusRenderer } from './renderer.js?v=20261222-a';
+import { WalkHud } from './walk-hud.js?v=20261222-a';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let viewer, selected, scope = 'all', photoIndex = 0;
+let viewer, hud, selected, scope = 'all', photoIndex = 0;
 let renderedId = null, closing = null, enterTimer = 0;
 
 /* ---------- motion helpers ---------- */
@@ -13,7 +14,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const mobile = matchMedia('(max-width: 760px)');
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-const ICON = { close: 'M6 6l12 12M18 6 6 18', prev: 'M14.5 6l-6 6 6 6', next: 'M9.5 6l6 6-6 6', out: 'M8 16 16 8M9 8h7v7', focus: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5' };
+const ICON = { close: 'M6 6l12 12M18 6 6 18', prev: 'M14.5 6l-6 6 6 6', next: 'M9.5 6l6 6-6 6', out: 'M8 16 16 8M9 8h7v7', walk: 'M13 4.5a1.6 1.6 0 1 0 0-.01M10 21l2-6-2.5-2.5L11 8l3 2 3 1M12 15l3 2 1 4M8 12l1-3 2-1', focus: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5' };
 
 function animate(el, keyframes, options) {
   if (!el || reduceMotion.matches || !el.animate) return null;
@@ -96,11 +97,11 @@ function renderInspector() {
   const panel = $('#inspector');
   const b = data.buildings.find(b => b.id === selected);
   if (!b) { closeInspector(); return; }
-  const record = photos.buildings.find(p => String(p.number) === b.number && b.review);
+  const record = photos.buildings.find(p => b.review && String(p.number) === (b.number || b.name));
   const images = record?.images || [];
   photoIndex = Math.min(photoIndex, Math.max(0, images.length - 1));
-  const photo = images[photoIndex], profile = profiles[b.number];
-  const detailed = b.review && $('#detail-toggle').checked;
+  const photo = images[photoIndex], profile = profiles[b.number || b.name];
+  const detailed = $('#detail-toggle').checked;
   const height = detailed ? b.detailHeight : b.height;
   const flat = viewer.view === '2d';
   const focusedId = panel.contains(document.activeElement) ? document.activeElement.id : '';
@@ -112,10 +113,10 @@ function renderInspector() {
   panel.hidden = false;
   panel.innerHTML = `<div class="inspector-heading"><span class="inspector-number">${escapeHtml(displayNumber(b))}</span><h2>${escapeHtml(b.name)}</h2><button class="icon-button" id="close-inspector" aria-label="건물 정보 닫기">${icon(ICON.close)}</button></div>
 <div class="inspector-scroll"><div class="inspector-body">
-<div class="inspector-summary${photo ? ' has-photo' : ''}">${photo ? `<div class="photo"><div class="photo-frame"><img src="${escapeHtml(photo.path)}" alt="${escapeHtml(b.number + '동 ' + b.name)} 실제 외관 참고 사진" decoding="async"><span class="photo-count">${photoIndex + 1} / ${images.length}</span></div><div class="photo-nav"><a href="${escapeHtml(photo.sourcePage || record.sourcePage)}" target="_blank" rel="noreferrer"><span>${escapeHtml(photo.sourceName || '서울대학교 공식 자료')}</span>${icon(ICON.out)}</a>${images.length > 1 ? `<div class="photo-buttons"><button id="prev-photo" aria-label="이전 사진">${icon(ICON.prev)}</button><button id="next-photo" aria-label="다음 사진">${icon(ICON.next)}</button></div>` : ''}</div></div>` : ''}<dl class="data-grid"><div><dt>지도 윤곽 면적</dt><dd>${b.area === null ? '윤곽 미확인' : '약 ' + b.area.toLocaleString('ko-KR') + ' m²'}</dd></div><div><dt>모형 높이</dt><dd>${height.toFixed(1)} m <span class="status${b.heightBasis === 'OSM 높이' && !b.review ? ' is-map' : ''}">${b.heightBasis === 'OSM 높이' && !b.review ? '지도 값' : '추정'}</span></dd></div><div><dt>모형</dt><dd>${detailed ? '사진 참고 초안' : '사각형 기본 모형'}</dd></div></dl></div>
-<p class="model-note">${escapeHtml(b.geometryStatus === 'schematic' ? '공식 지도에서 위치만 확인했습니다. 윤곽 자료가 없어 16 × 12m 임시 상자로 표시하며, 실제 면적·형태를 뜻하지 않습니다.' : b.review ? profile?.note || '외관을 추정한 모형입니다.' : '건물 윤곽을 감싸는 사각형 모형입니다. ' + b.heightBasis + '를 적용했습니다.')}${b.number === '7' && b.review ? '<strong class="notice">증축 공사 중 · 기존 외관 기준</strong>' : ''}</p>
+<div class="inspector-summary${photo ? ' has-photo' : ''}">${photo ? `<div class="photo"><div class="photo-frame"><img src="${escapeHtml(photo.path)}" alt="${escapeHtml(b.number + '동 ' + b.name)} 실제 외관 참고 사진" decoding="async"><span class="photo-count">${photoIndex + 1} / ${images.length}</span></div><div class="photo-nav">${photo.sourcePage ? `<a href="${escapeHtml(photo.sourcePage)}" target="_blank" rel="noreferrer"><span>${escapeHtml(photo.sourceName || '서울대학교 공식 자료')}</span>${icon(ICON.out)}</a>` : `<span class="photo-source">${escapeHtml(photo.sourceName || '보관 사진')}</span>`}${images.length > 1 ? `<div class="photo-buttons"><button id="prev-photo" aria-label="이전 사진">${icon(ICON.prev)}</button><button id="next-photo" aria-label="다음 사진">${icon(ICON.next)}</button></div>` : ''}</div></div>` : ''}<dl class="data-grid"><div><dt>지도 윤곽 면적</dt><dd>${b.area === null ? '윤곽 미확인' : '약 ' + b.area.toLocaleString('ko-KR') + ' m²'}</dd></div><div><dt>모형 높이</dt><dd>${height.toFixed(1)} m <span class="status${b.heightBasis === 'OSM 높이' && !b.review ? ' is-map' : ''}">${b.heightBasis === 'OSM 높이' && !b.review ? '지도 값' : '추정'}</span></dd></div><div><dt>모형</dt><dd>${!detailed ? '사각형 기본 모형' : b.review ? '사진 참고' : '추정 외관'}</dd></div></dl></div>
+<p class="model-note">${escapeHtml(b.geometryStatus === 'schematic' ? '공식 지도에서 위치만 확인했습니다. 윤곽 자료가 없어 16 × 12m 임시 평면에 세웠으며, 실제 면적·형태를 뜻하지 않습니다.' : b.review ? profile?.note || '외관을 추정한 모형입니다.' : profile?.note || '보관 사진이 없는 건물입니다. 지도 윤곽 위에 추정한 외관입니다.')}${b.number === '7' && b.review ? '<strong class="notice">증축 공사 중 · 기존 외관 기준</strong>' : ''}</p>
 ${profile?.structureFeatures ? `<ul class="structure-features">${profile.structureFeatures.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul><div class="facade-actions"><button class="button outline" id="front-building" ${flat ? 'disabled' : ''}>정면 구조 보기</button><button class="button outline" id="side-building" ${flat ? 'disabled' : ''}>측면 구조 보기</button></div>` : ''}
-<div class="model-actions"><button class="button primary" id="focus-building">${icon(ICON.focus)}가까이 보기</button><a class="button outline" href="${escapeHtml(record?.sourcePage || b.officialSource || b.source)}" target="_blank" rel="noreferrer">건물 자료${icon(ICON.out)}</a></div>
+<div class="model-actions"><button class="button primary" id="walk-here">${icon(ICON.walk)}여기서 걷기</button><button class="button outline" id="focus-building">${icon(ICON.focus)}가까이 보기</button><a class="button outline" href="${escapeHtml(record?.sourcePage || b.officialSource || b.source)}" target="_blank" rel="noreferrer">건물 자료${icon(ICON.out)}</a></div>
 </div></div>`;
 
   /* photo: skeleton sheen until the image has decoded, then cross-fade in */
@@ -142,6 +143,7 @@ ${profile?.structureFeatures ? `<ul class="structure-features">${profile.structu
 
   $('#close-inspector').onclick = deselect;
   $('#focus-building').onclick = () => viewer.focus(b, true);
+  $('#walk-here').onclick = () => startWalk(b);
   const showFacade = side => { $('#detail-toggle').checked = true; viewer.setDetail(true); viewer.facade(b, side); renderInspector(); };
   if ($('#front-building')) $('#front-building').onclick = () => showFacade(false);
   if ($('#side-building')) $('#side-building').onclick = () => showFacade(true);
@@ -166,8 +168,21 @@ function setScope(value) {
 function setView(view) {
   setSegment('view', view);
   viewer.setView(view); viewer.select(selected);
+  $('.map-legend').hidden = view !== '2d';
   $('#detail-toggle').disabled = view === '2d';
   renderInspector();
+}
+
+/* ---------- on-foot mode ---------- */
+function startWalk(b) {
+  selected = null; closeInspector(); markActive(); closeSidebar(false);
+  setSegment('view', '3d'); $('#detail-toggle').checked = true; $('#detail-toggle').disabled = false;
+  document.body.classList.add('is-walking');
+  viewer.startWalk(b, walker => hud.update(walker)); hud.show();
+}
+function stopWalk() {
+  if (!viewer.walking) return;
+  document.body.classList.remove('is-walking'); hud.hide(); viewer.stopWalk();
 }
 
 /* ---------- mobile sidebar (sheet) ---------- */
@@ -201,7 +216,10 @@ function showError() {
 async function init() {
   for (const rec of photos.buildings) { const b = data.buildings.find(b => b.review && b.number === String(rec.number)); if (b && rec.officialName) b.name = rec.officialName; }
   viewer = new CampusRenderer($('#map'), $('#labels'), data, profiles, selectBuilding);
-  listBuildings(true); hideLoading();
+  listBuildings(true);
+  await viewer.build(text => { $('#loading-step').textContent = text; });
+  hud = new WalkHud(document.querySelector('#walk-hud'), viewer, data, stopWalk); hideLoading();
+  $('#walk').disabled = false; $('#walk').onclick = () => startWalk(null);
   $('#building-list').addEventListener('click', e => { const row = e.target.closest('[data-id]'); if (row) selectBuilding(row.dataset.id); });
   $('#search').addEventListener('input', () => listBuildings());
   $('#clear-search').onclick = () => { $('#search').value = ''; listBuildings(); $('#search').focus(); };
@@ -213,6 +231,7 @@ async function init() {
   $('#north').onclick = () => viewer.north();
   $('#reset-view').onclick = () => setScope('all');
   document.addEventListener('keydown', e => {
+    if (viewer.walking) { if (e.key === 'Escape') stopWalk(); return; }
     if (e.key === 'Escape') { closeSidebar(); deselect(); }
     else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) {
       e.preventDefault(); if (mobile.matches) openSidebar(); $('#search').focus(); $('#search').select();
@@ -221,6 +240,7 @@ async function init() {
 }
 
 initSegments();
+$('.map-legend').hidden = true;
 $('#open-list').onclick = openSidebar;
 $('#close-list').onclick = () => closeSidebar();
 $('#scrim').onclick = () => closeSidebar();

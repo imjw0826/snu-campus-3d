@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { patterned } from './mesh-kit.js?v=20261222-a';
 
 // Geometry in each building's local survey frame: X along the long facade,
 // +Z toward the campus courtyard. Dimensions beyond the mapped footprint are
 // photo-derived estimates, not survey measurements. Keep the actual voids open.
 const concrete = new THREE.MeshStandardMaterial({color:'#c9c7bb',roughness:.88});
-const brick = new THREE.MeshStandardMaterial({color:'#886b53',roughness:.95});
+const brick = patterned(new THREE.MeshStandardMaterial({color:'#886b53',roughness:.95}), 'brick');
 const glass = new THREE.MeshStandardMaterial({color:'#648891',roughness:.3,metalness:.28});
 const darkGlass = new THREE.MeshStandardMaterial({color:'#314d54',roughness:.32,metalness:.25});
 const metal = new THREE.MeshStandardMaterial({color:'#a8b7b8',roughness:.48,metalness:.35});
@@ -190,13 +191,13 @@ function humanities14(b){
 // and pilasters stand PROUD of the brick, so every opening sits in a real
 // recess. Dimensions are read off the official photographs, not surveyed.
 // ---------------------------------------------------------------------------
-const darkBrick  = new THREE.MeshStandardMaterial({color:'#6d5546',roughness:.96});
-const warmBrick  = new THREE.MeshStandardMaterial({color:'#96604a',roughness:.95});
-const tanBrick   = new THREE.MeshStandardMaterial({color:'#a8724c',roughness:.94});
+const darkBrick  = patterned(new THREE.MeshStandardMaterial({color:'#6d5546',roughness:.96}), 'brick');
+const warmBrick  = patterned(new THREE.MeshStandardMaterial({color:'#96604a',roughness:.95}), 'brick');
+const tanBrick   = patterned(new THREE.MeshStandardMaterial({color:'#a8724c',roughness:.94}), 'brick');
 const paleFrame  = new THREE.MeshStandardMaterial({color:'#e4e2d7',roughness:.87});
 const agedFrame  = new THREE.MeshStandardMaterial({color:'#d8d4c4',roughness:.9});
-const stoneBase  = new THREE.MeshStandardMaterial({color:'#b3ac9d',roughness:.97});
-const panelClad  = new THREE.MeshStandardMaterial({color:'#d3d2cb',roughness:.62,metalness:.14});
+const stoneBase  = patterned(new THREE.MeshStandardMaterial({color:'#b3ac9d',roughness:.97}), 'stone');
+const panelClad  = patterned(new THREE.MeshStandardMaterial({color:'#d3d2cb',roughness:.62,metalness:.14}), 'panel');
 const blackMetal = new THREE.MeshStandardMaterial({color:'#2f3134',roughness:.44,metalness:.42});
 const steelColumn= new THREE.MeshStandardMaterial({color:'#b6bbbd',roughness:.34,metalness:.66});
 const greenGlass = new THREE.MeshStandardMaterial({color:'#6f9e95',roughness:.22,metalness:.3});
