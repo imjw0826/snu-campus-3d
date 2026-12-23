@@ -58,15 +58,43 @@ function setSegment(attribute, value) {
 /* ---------- building list ---------- */
 function displayNumber(b) { return b.number ? b.number.padStart(2, '0') : '—'; }
 const photoBased = b => b.modelled && !estimatedModels.has(modelKey(b));
+/* 강의실 번호(301-118, 301동 118호, 43-1-101)를 건물 번호와 호수로 나눈다. 건물 번호가 실제로 있을 때만 강의실로 본다. */
+function parseRoom(q) {
+  const parts = q.replace(/호$/, '').replace(/\s*동\s*/g, '-').replace(/[\s.]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').split('-');
+  if (parts.length < 2 || !parts.every(p => /^b?\d+[a-z]?$/.test(p))) return null;
+  const numbers = new Set(data.buildings.map(b => b.number).filter(Boolean));
+  for (let k = parts.length - 1; k >= 1; k--) {
+    const building = parts.slice(0, k).join('-'), room = parts.slice(k).join('-');
+    if (numbers.has(building) && /^b?\d{2,4}[a-z]?$/.test(room)) return { building, room: room.toUpperCase() };
+  }
+  return null;
+}
+/* 호수의 앞자리로 층을 짐작한다: 118 → 1층, 1203 → 12층, B101 → 지하 1층 */
+function roomFloor(room) {
+  const m = /^(B)?(\d{3,4})/.exec(room);
+  if (!m) return '';
+  const floor = Number(m[2].slice(0, m[2].length - 2));
+  if (!floor) return '';
+  return m[1] ? `지하 ${floor}층` : `${floor}층`;
+}
+let roomQuery = null;
 function filteredBuildings() {
   const q = $('#search').value.trim().toLowerCase().replace(/동$/, '');
-  return data.buildings.filter(b => !b.context && (b.number || b.name !== '이름 미등록 건물') && (scope === 'all' || b.review || photoBased(b)) && (!q || (/^\d+(?:-\d+)?$/.test(q) ? b.number === q : `${b.number} ${b.name}`.toLowerCase().includes(q))));
+  const exactNumber = /^\d+(?:-\d+)?$/.test(q) && data.buildings.some(b => b.number === q);
+  roomQuery = q && !exactNumber ? parseRoom(q) : null;
+  const matches = b => !q || (roomQuery ? b.number === roomQuery.building : /^\d+(?:-\d+)?$/.test(q) ? b.number === q : `${b.number} ${b.name}`.toLowerCase().includes(q));
+  return data.buildings.filter(b => !b.context && (b.number || b.name !== '이름 미등록 건물') && (scope === 'all' || b.review || photoBased(b)) && matches(b));
+}
+function roomLabel() {
+  if (!roomQuery) return '';
+  const floor = roomFloor(roomQuery.room);
+  return `${roomQuery.room}호${floor ? ' · ' + floor : ''}`;
 }
 function listBuildings(entering = false) {
   const filtered = filteredBuildings(), list = $('#building-list'), count = `${filtered.length}개`;
   if ($('#result-count').textContent !== count) { $('#result-count').textContent = count; replay($('#result-count'), 'is-changed'); }
   $('#clear-search').hidden = !$('#search').value;
-  list.innerHTML = filtered.length ? filtered.map((b, i) => `<button class="building-row${b.id === selected ? ' active' : ''}" style="--i:${Math.min(i, 14)}" data-id="${escapeHtml(b.id)}" aria-label="${escapeHtml(b.number ? b.number + '동 ' : '')}${escapeHtml(b.name)}" ${b.id === selected ? 'aria-current="true"' : ''}><span class="num">${escapeHtml(displayNumber(b))}</span><span class="row-name">${escapeHtml(b.name)}</span>${b.review ? '<span class="dot" title="외관 추정 대상"></span>' : b.geometryStatus === 'schematic' ? '<span class="dot schematic" title="위치만 확인 · 윤곽 미확인"></span>' : ''}</button>`).join('') : '<p class="empty"><strong>검색한 건물이 없습니다.</strong><span>건물 번호나 이름을 다시 확인해 주세요.</span></p>';
+  list.innerHTML = filtered.length ? filtered.map((b, i) => `<button class="building-row${b.id === selected ? ' active' : ''}" style="--i:${Math.min(i, 14)}" data-id="${escapeHtml(b.id)}" aria-label="${escapeHtml(b.number ? b.number + '동 ' : '')}${escapeHtml(b.name)}${roomQuery ? ' ' + escapeHtml(roomQuery.room) + '호' : ''}" ${b.id === selected ? 'aria-current="true"' : ''}><span class="num">${escapeHtml(displayNumber(b))}</span><span class="row-name">${escapeHtml(b.name)}</span>${roomQuery ? `<span class="row-room" title="층은 호수 앞자리로 짐작한 값입니다">${escapeHtml(roomLabel())}</span>` : ''}${b.review ? '<span class="dot" title="외관 추정 대상"></span>' : b.geometryStatus === 'schematic' ? '<span class="dot schematic" title="위치만 확인 · 윤곽 미확인"></span>' : ''}</button>`).join('') : '<p class="empty"><strong>검색한 건물이 없습니다.</strong><span>건물 번호나 이름을 다시 확인해 주세요. 강의실은 301-118처럼 건물 번호와 호수로 찾을 수 있어요.</span></p>';
   clearTimeout(enterTimer);
   list.classList.toggle('is-entering', entering);
   if (entering) { list.scrollTop = 0; enterTimer = setTimeout(() => list.classList.remove('is-entering'), 1200); }
@@ -234,6 +262,12 @@ async function init() {
   $('#walk').disabled = false; $('#walk').onclick = () => startWalk(null);
   $('#building-list').addEventListener('click', e => { const row = e.target.closest('[data-id]'); if (row) selectBuilding(row.dataset.id); });
   $('#search').addEventListener('input', () => listBuildings());
+  // 결과가 하나뿐이면 Enter로 바로 그 건물을 연다(강의실 번호 검색에 편하다).
+  $('#search').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const found = filteredBuildings();
+    if (found.length === 1) { e.preventDefault(); selectBuilding(found[0].id); }
+  });
   $('#clear-search').onclick = () => { $('#search').value = ''; listBuildings(); $('#search').focus(); };
   $$('[data-scope]').forEach(el => el.onclick = () => setScope(el.dataset.scope));
   $$('[data-view]').forEach(el => el.onclick = () => setView(el.dataset.view));

@@ -100,6 +100,9 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .building-row .row-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .building-row .dot{width:6px;height:6px;margin-left:auto;border-radius:50%;background:var(--green-strong);flex-shrink:0}
 .building-row .dot.schematic{background:#c9a66f}
+.building-row .row-room{margin-left:auto;padding-left:8px;font-size:12px;font-weight:500;color:var(--muted-foreground);font-variant-numeric:tabular-nums;white-space:nowrap}
+.building-row .row-room+.dot{margin-left:8px}
+.building-row.active .row-room{color:inherit;opacity:.75}
 @media(hover:hover){.building-row:hover{background:var(--accent)}}
 .building-row:active{transform:scale(.985)}
 .building-row.active{background:var(--primary);color:var(--primary-foreground);font-weight:600}
