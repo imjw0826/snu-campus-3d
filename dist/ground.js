@@ -1,5 +1,6 @@
+import { lite, release, releaseImage } from './device.js?v=20261223-a';
 import * as THREE from 'three';
-import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261222-c';
+import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261223-a';
 
 // Fine 5 m grid over the campus, laid on the 10 m elevation model of terrain.js. Buildings,
 // playing fields and ponds are level pads; the ground between them is relaxed
@@ -92,15 +93,21 @@ export class Ground {
     x.save();x.setTransform(1,0,0,1,0,0);x.drawImage(pc,0,0);x.restore();
     for(const l of data.land)if(l.type==='grass'||l.type==='garden'){path(x,l.points,true);x.fillStyle='#7b9148';x.fill();}
     x.strokeStyle=x.fillStyle='#a19d92';for(const q of data.roads){if(q.bridge||q.type==='path')continue;path(x,q.points,q.area);if(q.area)x.fill();else{x.lineWidth=roadWidth(q)+.3;x.stroke();}}
-    this.paint={data:x.getImageData(0,0,cw,ch).data,cw,ch,k};const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.flipY=false;return t;
+    const seen=x.getImageData(0,0,cw,ch).data,green=new Uint8Array(cw*ch);for(let i=0;i<green.length;i++){const g=seen[i*4+1];green[i]=g>seen[i*4]+6&&g>seen[i*4+2]+20?1:0;}this.paint={green,cw,ch,k};for(const c of [pc,rc])c.width=c.height=0;const t=releaseImage(new THREE.CanvasTexture(cv));t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.flipY=false;return t;
   }
-  green(x,z){for(const c of this.courts)if(x>c.a&&x<c.b&&z>c.c&&z<c.d&&inside(x,z,c.p))return false;const p=this.paint,i=((Math.min(p.ch-1,Math.max(0,Math.floor((z-Z0)*p.k)))*p.cw)+Math.min(p.cw-1,Math.max(0,Math.floor((x-X0)*p.k))))*4;return p.data[i+1]>p.data[i]+6&&p.data[i+1]>p.data[i+2]+20;}
+  green(x,z){for(const c of this.courts)if(x>c.a&&x<c.b&&z>c.c&&z<c.d&&inside(x,z,c.p))return false;const p=this.paint,i=Math.min(p.ch-1,Math.max(0,Math.floor((z-Z0)*p.k)))*p.cw+Math.min(p.cw-1,Math.max(0,Math.floor((x-X0)*p.k)));return p.green[i]===1;}
   mesh(canvas,data){
     const n=NX*NZ,p=new Float32Array(n*3),uv=new Float32Array(n*2),idx=[];
     for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const k=j*NX+i;p.set([X0+i*STEP,this.h[k],Z0+j*STEP],k*3);uv.set([i/(NX-1),j/(NZ-1)],k*2);if(i<NX-1&&j<NZ-1)idx.push(k,k+NX,k+1,k+1,k+NX,k+NX+1);}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-    const m=new THREE.Mesh(g,patterned(new THREE.MeshStandardMaterial({map:this.cover(canvas,data),roughness:.95}),'land'));m.receiveShadow=true;return m;
+    const material=patterned(new THREE.MeshStandardMaterial({map:this.cover(canvas,data),roughness:.95}),'land'),land=new THREE.Group(),place=q=>{const m=new THREE.Mesh(q,material);m.receiveShadow=true;land.add(m);};
+    if(!lite){place(g);return land;}
+    // In pieces, so that ground out of view costs a phone nothing.
+    const N=40,v=new THREE.Vector3();for(let b=0;b<NZ-1;b+=N)for(let a=0;a<NX-1;a+=N){const part=[],box=new THREE.Box3();for(let j=b;j<Math.min(b+N,NZ-1);j++)for(let i=a;i<Math.min(a+N,NX-1);i++){const at=(j*(NX-1)+i)*6;for(let e=0;e<6;e++){const k=idx[at+e];part.push(k);box.expandByPoint(v.fromArray(p,k*3));}}
+      const q=new THREE.BufferGeometry();for(const n of ['position','normal','uv'])q.setAttribute(n,g.attributes[n]);q.setIndex(part);q.boundingSphere=box.getBoundingSphere(new THREE.Sphere());place(release(q));}
+    return land;
   }
 }
 export {Kit};
+export const GRID={x0:X0,z0:Z0,step:STEP,cols:NX,rows:NZ};
 export const FINE={x0:X0,z0:Z0,x1:X0+(NX-1)*STEP,z1:Z0+(NZ-1)*STEP};

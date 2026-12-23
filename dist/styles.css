@@ -390,3 +390,25 @@ body{padding:0}
 .walk-stick i{position:absolute;top:31px;left:31px;width:48px;height:48px;border-radius:50%;background:rgb(255 255 255/.92);box-shadow:var(--shadow-sm)}
 .walk-jump{position:absolute;right:24px;bottom:170px;width:64px;height:64px;border-radius:50%;background:rgb(255 255 255/.86);font-size:13px;font-weight:600;box-shadow:var(--shadow-sm);pointer-events:auto;touch-action:none}
 @media(max-width:760px){.walk-place{top:10px;left:10px;max-width:calc(100% - 180px)}.walk-exit{top:10px;right:10px}.walk-map{right:14px;bottom:22px;width:120px;height:120px}.walk-map b{display:none}}
+
+/* ---------- phones and tablets ---------- */
+@media(pointer:coarse){
+  html,body{overscroll-behavior:none}
+  button{touch-action:manipulation}
+  /* a drag or pinch may start on a number tag; taps on tags are handled by the map */
+  .map-label{pointer-events:none}
+  .map-stage,.walk-hud{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+}
+@media(max-width:760px){
+  .inspector-body{display:flex;flex-direction:column}
+  .inspector-body>.model-actions{order:1;margin:12px 0 4px}
+  .inspector-body>:not(.inspector-summary):not(.model-actions){order:2}
+}
+/* a phone held sideways: the panel stands beside the map instead of over it */
+@media(pointer:coarse) and (max-height:480px){
+  .inspector{top:64px;right:auto;bottom:8px;left:8px;width:min(340px,46%);max-height:none}
+  .map-stage:has(.inspector:not([hidden])) .map-controls{top:64px;bottom:auto}
+  .map-controls{gap:4px}
+  .walk-map{right:14px;bottom:14px;width:104px;height:104px}
+  .walk-jump{right:134px;bottom:28px}
+}

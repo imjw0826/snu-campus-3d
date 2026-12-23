@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261222-c';
-import {PLANTS,TUFT,leafMaterial} from './foliage.js?v=20261222-c';
-import {isWalk} from './ground.js?v=20261222-c';
+import {regions} from './native.js?v=20261223-a';
+import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261223-a';
+import {PLANTS,TUFT,leafMaterial} from './foliage.js?v=20261223-a';
+import {isWalk} from './ground.js?v=20261223-a';
+import { lite, release, releaseImage } from './device.js?v=20261223-a';
 
 const TREES=PLANTS;
 const shape=fn=>{const k=new Kit();fn(k);return k.geometry();};
@@ -32,9 +34,11 @@ const PROPS={
       for(const z of [-1.42,1.4]){const disc=(r,o,c)=>k.face(Array.from({length:16},(_,i)=>[s*o,.33+Math.sin(i*.3927)*r,z+Math.cos(i*.3927)*r]),c,0,[s,0,0]);disc(.39,.916,'#181a1c');disc(.33,.926,tyre);disc(.22,.932,'#b4babc');disc(.07,.938,'#5d6365');for(let i=0;i<16;i++){const p=(t,x)=>[s*x,.33+Math.sin(t)*.33,z+Math.cos(t)*.33];k.face([p(i*.3927,.7),p(i*.3927+.3927,.7),p(i*.3927+.3927,.926),p(i*.3927,.926)],tyre,0,[0,Math.sin(i*.3927+.2),Math.cos(i*.3927+.2)]);}}}
     k.box(0,.36,-2.29,1,.14,.05,'#2b2f32');k.box(0,.48,-2.31,.5,.11,.02,'#f2f3f0');k.box(0,.56,2.27,.5,.11,.04,'#f2f3f0');}),
 };
+// How far the detailed plants, the low planting and the furniture are drawn.
+const [NEAR,SMALL,THINGS]=lite?[90,200,200]:[230,340,520];
 // Instances grouped in square cells: off-screen cells are culled, distant ones use the light mesh.
 class Scatter {
-  constructor(cell=140){this.whole=new THREE.Group();this.cell=cell;this.map=new Map();this.group=new THREE.Group();this.cells=[];}
+  constructor(cell=lite?110:140){this.whole=new THREE.Group();this.cell=cell;this.map=new Map();this.group=new THREE.Group();this.cells=[];}
   add(kind,x,y,z,angle=0,scale=1,tint=null,sy=scale){const k=kind+'|'+Math.floor(x/this.cell)+'|'+Math.floor(z/this.cell);(this.map.get(k)||this.map.set(k,[]).get(k)).push([x,y,z,angle,scale,tint,sy]);}
   build(){const m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),c=new THREE.Color();
     const every=new Map();for(const [key,items] of this.map){const k=key.split('|')[0];every.set(k,[...(every.get(k)||[]),...items]);}
@@ -43,11 +47,11 @@ class Scatter {
     // The overview draws each kind once, always with the light mesh.
     for(const [kind,items] of every){if(TREES[kind]||['bollard','bin'].includes(kind))continue;const mesh=new THREE.InstancedMesh(TREES[kind]?.far||PROPS[kind],kitMaterial,items.length);items.forEach(([x,y,z,a,s,tint,sy],n)=>{mesh.setMatrixAt(n,m.compose(new THREE.Vector3(x,y,z),q.setFromAxisAngle(up,a),new THREE.Vector3(s,sy,s)));if(tint)mesh.setColorAt(n,c.set(tint));});mesh.castShadow=kind!=='shrub';this.whole.add(mesh);}
     this.map.clear();this.update(null);}
-  update(p){this.whole.visible=!p;this.group.visible=!!p;if(p)for(const c of this.cells){const d=p?Math.hypot(p.x-c.x,p.z-c.z):1e9,n=d<230;if(c.far){c.near.visible=n;c.far.visible=!n&&(!c.small||d<340||!p);}else c.near.visible=!p||d<520;}}
+  update(p){this.whole.visible=!p;this.group.visible=!!p;if(p)for(const c of this.cells){const d=p?Math.hypot(p.x-c.x,p.z-c.z):1e9,n=d<NEAR;if(c.far){c.near.visible=n;c.far.visible=!n&&(!c.small||d<SMALL);}else c.near.visible=d<THINGS;}}
 }
 export class Furniture {
   constructor(data,terrain,streets,doors,plan){
-    this.plan=plan;
+    this.plan=plan;this.campus=regions(data.boundary);
     this.data=data;this.t=terrain;this.s=streets;this.scatter=new Scatter();this.solids=[];this.extra=new THREE.Group();
     this.placed=new Map();this.doors=doors;
     this.streetLife();this.busStops();this.gate();this.vegetation();this.signs();this.cars();
@@ -66,7 +70,7 @@ export class Furniture {
   }
   put(x,z,r,solid=r){const k=Math.floor(x/8)*4096+Math.floor(z/8);(this.placed.get(k)||this.placed.set(k,[]).get(k)).push([x,z,r]);if(solid)this.solids.push([x,z,solid]);}
   along(r,step,visit){let carry=step*.5;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);while(carry<l){visit(a[0]+(b[0]-a[0])*carry/l,a[1]+(b[1]-a[1])*carry/l,(b[0]-a[0])/l,(b[1]-a[1])/l);carry+=step;}carry-=l;}}
-  inCampus(x,z){return this.data.boundary.some(b=>inside(x,z,b));}
+  inCampus(x,z){return this.campus.at(x,z)>=0;}
   streetLife(){
     for(const d of this.doors.values())if(d)this.put(d.x+d.nx*3,d.z+d.nz*3,2.6,0);
     const S=this.scatter,h=(x,z)=>this.t.height(x,z);let n=0;
@@ -136,13 +140,13 @@ export class Furniture {
     m.count=n;m.instanceMatrix.needsUpdate=true;
   }
   signs(){
-    const list=[...this.doors].filter(([b,d])=>d&&(b.number||b.name)),cw=256,ch=72,cols=8,rows=Math.ceil(list.length/cols),cv=document.createElement('canvas');cv.width=cw*cols;cv.height=ch*rows+Math.ceil(list.length/16)*64;const x=cv.getContext('2d');
+    const list=[...this.doors].filter(([b,d])=>d&&(b.number||b.name)),cw=256,ch=72,cols=8,rows=Math.ceil(list.length/cols),cv=document.createElement('canvas'),W=cw*cols,H=ch*rows+Math.ceil(list.length/16)*64,q=lite?.5:1;cv.width=W*q;cv.height=H*q;const x=cv.getContext('2d');x.scale(q,q);
     const pos=[],uv=[],idx=[],nor=[],k=new Kit(),off=ch*rows;const quad=(c,ux,uz,nx,nz,w,h,u0,v0,u1,v1)=>{const s=pos.length/3;for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){pos.push(c[0]+ux*a*w/2,c[1]+b*h/2,c[2]+uz*a*w/2);nor.push(nx,0,nz);uv.push(a<0?u0:u1,b<0?1-v1:1-v0);}idx.push(s,s+1,s+2,s,s+2,s+3);};
     list.forEach(([b,d],i)=>{const cx=(i%cols)*cw,cy=Math.floor(i/cols)*ch;x.fillStyle='#2a5d9c';x.fillRect(cx,cy,cw,ch);x.fillStyle='#4f9a5b';x.fillRect(cx,cy,b.number?70:0,ch);x.fillStyle='#fff';x.textBaseline='middle';x.font='700 '+(b.number?.length>4?22:30)+'px system-ui, sans-serif';x.textAlign='center';if(b.number)x.fillText(b.number,cx+35,cy+ch/2+1,64);x.textAlign='left';x.font='600 21px system-ui, sans-serif';const name=b.name.replace(/^관악 \S+동/,'').replace(/[\[\]]/g,'')||b.name;x.fillText(name,cx+(b.number?80:12),cy+ch/2+1,cw-(b.number?90:24));
       let spot=null;for(const o of [5.4,-5.4,7.5,-7.5,3.8,-3.8]){const px=d.x+d.nx*3.4-d.nz*o,pz=d.z+d.nz*3.4+d.nx*o;if(this.free(px,pz,.3,.1)&&!this.s.walks.hit(px,pz,0)){spot=[px,pz];break;}}
-      if(spot){const g=this.t.height(...spot),ux=d.nz,uz=-d.nx;this.put(spot[0],spot[1],1,.3);for(const o of [-.85,.85])k.box(spot[0]+ux*o,g-.2,spot[1]+uz*o,.07,1.7,.07,dark);k.obox(spot[0],g+.72,spot[1],ux,uz,1.95,.62,.07,'#24496f');for(const f of [1,-1])quad([spot[0]+d.nx*.045*f,g+1.03,spot[1]+d.nz*.045*f],ux*f,uz*f,d.nx*f,d.nz*f,1.9,.55,cx/cv.width,cy/cv.height,(cx+cw)/cv.width,(cy+ch)/cv.height);}
+      if(spot){const g=this.t.height(...spot),ux=d.nz,uz=-d.nx;this.put(spot[0],spot[1],1,.3);for(const o of [-.85,.85])k.box(spot[0]+ux*o,g-.2,spot[1]+uz*o,.07,1.7,.07,dark);k.obox(spot[0],g+.72,spot[1],ux,uz,1.95,.62,.07,'#24496f');for(const f of [1,-1])quad([spot[0]+d.nx*.045*f,g+1.03,spot[1]+d.nz*.045*f],ux*f,uz*f,d.nx*f,d.nz*f,1.9,.55,cx/W,cy/H,(cx+cw)/W,(cy+ch)/H);}
     });
-    const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
+    const t=releaseImage(new THREE.CanvasTexture(cv));t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
     this.extra.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:t,alphaTest:.35,roughness:.7})),k.mesh());
   }
   cars(){

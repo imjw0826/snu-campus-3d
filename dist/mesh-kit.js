@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lite, release } from './device.js?v=20261223-a';
 
 // Surface patterns are drawn in the shader from world position, so brick courses,
 // panel joints and paving stay at true scale on every building without textures.
@@ -79,11 +80,17 @@ function rgb(value){
   if(!colorCache.has(value)){const c=new THREE.Color(value);colorCache.set(value,[c.r,c.g,c.b]);}
   return colorCache.get(value);
 }
+// Numbers are packed as they arrive; plain arrays would hold several times the memory.
+class Run {
+  constructor(Type){this.a=new Type(96);this.length=0;}
+  push(...v){const n=this.length+v.length;if(n>this.a.length){const a=new this.a.constructor(Math.max(n,this.a.length*2));a.set(this.a);this.a=a;}for(let k=0;k<v.length;k++)this.a[this.length+k]=v[k];return this.length=n;}
+  pack(Type=this.a.constructor){return Type===this.a.constructor?this.a.slice(0,this.length):Type.from(this.a.subarray(0,this.length));}
+}
 // Growing triangle soup: many boxes and quads, one draw call.
 export class Kit {
-  constructor(){this.p=[];this.n=[];this.c=[];this.t=[];this.i=[];}
+  constructor(){this.p=new Run(Float32Array);this.n=new Run(Int8Array);this.c=new Run(lite?Uint8ClampedArray:Float32Array);this.t=new Run(Float32Array);this.i=new Run(Uint32Array);}
   get empty(){return !this.i.length;}
-  vertex(x,y,z,nx,ny,nz,c,t){this.p.push(x,y,z);this.n.push(nx,ny,nz);this.c.push(c[0],c[1],c[2]);this.t.push(t);return this.p.length/3-1;}
+  vertex(x,y,z,nx,ny,nz,c,t){this.p.push(x,y,z);this.n.push(Math.round(nx*127),Math.round(ny*127),Math.round(nz*127),0);if(lite)this.c.push(c[0]*255,c[1]*255,c[2]*255,255);else this.c.push(c[0],c[1],c[2]);this.t.push(t);return this.p.length/3-1;}
   // Convex planar polygon; winding follows the requested normal.
   face(points,color,pat=0,normal){
     // Newell sum: still correct when the first corners of a clipped polygon are collinear.
@@ -139,13 +146,13 @@ export class Kit {
   }
   geometry(){
     const g=new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));
-    const n=new Int8Array(this.n.length);for(let k=0;k<n.length;k++)n[k]=Math.round(this.n[k]*127);g.setAttribute('normal',new THREE.BufferAttribute(n,3,true));
-    g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));
-    g.setAttribute('pat',new THREE.BufferAttribute(new Float32Array(this.t),1));g.setIndex(this.i);
+    g.setAttribute('position',new THREE.BufferAttribute(this.p.pack(),3));g.setAttribute('normal',new THREE.BufferAttribute(this.n.pack(),4,true));
+    g.setAttribute('color',new THREE.BufferAttribute(this.c.pack(),lite?4:3,lite));g.setAttribute('pat',new THREE.BufferAttribute(this.t.pack(),1));
+    g.setIndex(new THREE.BufferAttribute(this.i.pack(this.p.length/3>65535?Uint32Array:Uint16Array),1));
     this.p=this.n=this.c=this.t=this.i=null;return g;
   }
-  mesh(cast=true,receive=true){const m=new THREE.Mesh(this.geometry(),kitMaterial);m.castShadow=cast;m.receiveShadow=receive;return m;}
+  // `kept` shapes stay readable for picking and collisions.
+  mesh(cast=true,receive=true,kept=false){const g=this.geometry(),m=new THREE.Mesh(kept?g:release(g),kitMaterial);m.castShadow=cast;m.receiveShadow=receive;return m;}
 }
 export const signedArea=p=>p.reduce((a,x,i)=>{const y=p[(i+1)%p.length];return a+x[0]*y[1]-y[0]*x[1];},0)/2;
 export const ringSign=p=>signedArea(p)>0?1:-1;

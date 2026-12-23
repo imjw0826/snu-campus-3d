@@ -1,18 +1,20 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261222-c';
-import { mergeBuilding } from './optimize.js?v=20261222-c';
-import { roadsideTrees } from './landscape.js?v=20261222-c';
-import { inside, ringDistance } from './mesh-kit.js?v=20261222-c';
-import { Ground, FINE, isWalk } from './ground.js?v=20261222-c';
-import { Streets } from './streets.js?v=20261222-c';
-import { Furniture } from './furniture.js?v=20261222-c';
-import { Walker } from './walk.js?v=20261222-c';
-import { buildTown } from './town.js?v=20261222-c';
-import { linkStreets } from './links.js?v=20261222-c';
-import { findPassages, carve } from './passages.js?v=20261222-c';
-import { Terrain } from './terrain.js?v=20261222-c';
-import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261222-c';
+import { createBuildingStructure } from './building-structures.js?v=20261223-a';
+import { mergeBuilding } from './optimize.js?v=20261223-a';
+import { roadsideTrees } from './landscape.js?v=20261223-a';
+import { inside, ringDistance } from './mesh-kit.js?v=20261223-a';
+import { Ground, FINE, GRID, isWalk } from './ground.js?v=20261223-a';
+import { Streets } from './streets.js?v=20261223-a';
+import { Furniture } from './furniture.js?v=20261223-a';
+import { Walker } from './walk.js?v=20261223-a';
+import { Relief, Solids, solidJob, solveAll } from './native.js?v=20261223-a';
+import { buildTown } from './town.js?v=20261223-a';
+import { linkStreets } from './links.js?v=20261223-a';
+import { findPassages, carve } from './passages.js?v=20261223-a';
+import { lite, release } from './device.js?v=20261223-a';
+import { Terrain } from './terrain.js?v=20261223-a';
+import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261223-a';
 // Neutral tone curve without its dark offset, which turned brown brick bright red:
 // colours below the shoulder reach the screen as they were read from the photos.
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 color ) {
@@ -54,12 +56,14 @@ export class CampusRenderer {
   constructor(container,labels,data,profiles,onSelect){
     this.container=container;this.data=data;this.profiles=profiles;this.onSelect=onSelect;this.view='3d';this.scope='all';this.detailed=true;this.selected=null;this.models=new Map();this.labelElements=[];this.picks=[];this.needsRender=true;
     this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#d6e3ea');
+    // Always there, only pushed out of sight on the map: switching fog on would compile every shader again.
+    this.scene.fog=new THREE.Fog('#c9d9e6',1e6,2e6);
     this.camera=new THREE.OrthographicCamera(-1000,1000,1000,-1000,1,14000);this.camera.position.set(-450,2600,2000);
-    this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));this.renderer.setClearColor('#edf0ed');this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.CustomToneMapping;this.renderer.toneMappingExposure=.85;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;
+    this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));this.renderer.setClearColor('#edf0ed');this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.CustomToneMapping;this.renderer.toneMappingExposure=.85;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=lite?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;
     this.renderer.domElement.setAttribute('aria-label','서울대학교 캠퍼스 3D 지도');this.renderer.domElement.setAttribute('role','img');container.append(this.renderer.domElement);
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.1;this.controls.minZoom=.45;this.controls.maxZoom=65;this.controls.maxPolarAngle=Math.PI*.46;this.controls.minPolarAngle=.015;this.controls.screenSpacePanning=true;this.applyGestures();this.controls.addEventListener('change',()=>{this.needsRender=true});
     this.hemi=new THREE.HemisphereLight('#eef4f8','#8a9478',2.1);this.scene.add(this.hemi);
-    const sun=new THREE.DirectionalLight('#fff3df',2.35);sun.position.set(-1000,2000,-600);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});sun.shadow.normalBias=1.1;sun.shadow.bias=-.0002;sun.shadow.radius=3;this.scene.add(sun);this.scene.add(sun.target);
+    const sun=new THREE.DirectionalLight('#fff3df',2.35);sun.position.set(-1000,2000,-600);sun.castShadow=true;sun.shadow.mapSize.setScalar(lite?2048:4096);Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});sun.shadow.normalBias=1.1;sun.shadow.bias=-.0002;sun.shadow.radius=3;this.scene.add(sun);this.scene.add(sun.target);
     // Buildings stand on the median ground along their outline; the terrain
     // inside each outline is then cut down to that floor level.
     this.terrain=new Terrain(data.terrain);
@@ -80,9 +84,14 @@ export class CampusRenderer {
     for(const b of [...data.buildings.filter(b=>b.review),...data.buildings.filter(b=>!b.review&&b.number)]){
       const el=document.createElement('button');el.className='map-label';el.textContent=b.number;el.setAttribute('tabindex','-1');el.title=`${b.number}동 ${b.name}`;el.addEventListener('click',e=>{e.stopPropagation();onSelect(b.id)});labels.append(el);this.labelElements.push({el,b});
     }
-    this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();let pointerDown;
-    this.renderer.domElement.addEventListener('pointerdown',e=>{pointerDown=[e.clientX,e.clientY]});
-    this.renderer.domElement.addEventListener('pointerup',e=>{if(e.button!==0||!pointerDown||Math.hypot(e.clientX-pointerDown[0],e.clientY-pointerDown[1])>5)return;const rect=this.renderer.domElement.getBoundingClientRect();this.pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);this.raycaster.setFromCamera(this.pointer,this.camera);const hit=this.raycaster.intersectObjects(this.picks,false).find(h=>this.isVisible(h.object));if(hit)this.onSelect(hit.object.userData.id)});
+    this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();let pointerDown;const fingers=new Set();
+    // Two fingers turn or zoom the map; lifting them is not a tap on a building.
+    this.renderer.domElement.addEventListener('pointerdown',e=>{fingers.add(e.pointerId);pointerDown=fingers.size>1?null:[e.clientX,e.clientY];});
+    for(const t of ['pointerup','pointercancel'])addEventListener(t,e=>fingers.delete(e.pointerId));
+    this.renderer.domElement.addEventListener('pointerup',e=>{if(e.button!==0||!pointerDown||Math.hypot(e.clientX-pointerDown[0],e.clientY-pointerDown[1])>(e.pointerType==='touch'?12:5)||this.walking)return;const rect=this.renderer.domElement.getBoundingClientRect();
+      // On touch screens the number tags let gestures through to the map, so a tap on one is found here.
+      if(e.pointerType!=='mouse'){let best=null,near=24;for(const l of this.labelElements){if(l.el.hidden||!l.at)continue;const d=Math.hypot(l.at[0]-e.clientX+rect.left,l.at[1]-18-e.clientY+rect.top);if(d<near){near=d;best=l;}}if(best){this.onSelect(best.b.id);return;}}
+      this.pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);this.raycaster.setFromCamera(this.pointer,this.camera);const hit=this.raycaster.intersectObjects(this.picks,false).find(h=>this.isVisible(h.object));if(hit)this.onSelect(hit.object.userData.id)});
     this.frustum=2450;
     document.addEventListener('visibilitychange',()=>{this.needsRender=true});
   }
@@ -90,14 +99,20 @@ export class CampusRenderer {
   async build(progress=()=>{}){
     const step=text=>{progress(text);return new Promise(done=>setTimeout(done,16));},all=this.data;
     const site=this.site={...all,buildings:all.buildings.filter(b=>!b.parent),roads:all.streets};
-    await step('지형을 만드는 중');this.createGround();
     await step('건물을 세우는 중');this.createBuildings();
-    await step('길과 보도를 까는 중');this.streets=new Streets(site,this.ground,this.router);this.streets.build();
-    for(const b of site.buildings)if(this.ground.inFine(...b.center,60)){b.reach=Math.max(...b.ring.map(p=>Math.hypot(p[0]-b.center[0],p[1]-b.center[1])));const w={world:{terrain:this.ground},mask:Walker.prototype.mask};Walker.prototype.porch.call(w,b);this.router.stamp3d(b.mask);}
-    this.doors=new Map(site.buildings.map(b=>[b,this.streets.doorway(b)]));this.scene.add(this.streets.meshes());
-    const town=buildTown(all,this.ground.dem===this.terrain?{contains:(x,z)=>this.terrain.contains(x,z),heightAt:(x,z)=>this.ground.height(x,z)}:this.terrain);this.town=new THREE.Group();this.town.add(...town.meshes);this.scene.add(this.town);
+    // Walls are solved in workers, and shaders compile in the driver, while the ground and streets are laid.
+    this.streets=new Streets(site,this.ground,this.router);
+    for(const b of site.buildings)b.reach=Math.max(...b.ring.map(p=>Math.hypot(p[0]-b.center[0],p[1]-b.center[1])));
+    const T=this.terrain,relief=[this.ground.h,Object.values(GRID),T.h,[T.x0,T.z0,T.step,T.cols,T.rows]],near=site.buildings.filter(b=>this.ground.inFine(...b.center,60));
+    const solving=solveAll(near.map(b=>solidJob(b,b.entries||[])),relief);
+    this.renderer.compile(this.scene,this.camera);
+    await step('지형을 만드는 중');this.createGround();
+    await step('길과 보도를 까는 중');this.streets.build();
+    const town=buildTown(all,this.ground.dem===T?{contains:(x,z)=>T.contains(x,z),heightAt:(x,z)=>this.ground.height(x,z)}:T);this.town=new THREE.Group();this.town.add(...town.meshes);
+    (await solving).forEach(({mask,floor},i)=>{const b=near[i];b.mask=mask;if(floor.length)b.floor=floor;this.router.stamp3d(mask);});
+    this.doors=new Map(site.buildings.map(b=>[b,this.streets.doorway(b)]));this.streetMeshes=this.streets.meshes();this.scene.add(this.streetMeshes,this.town);
     await step('나무와 벤치를 놓는 중');this.createTrees();
-    this.walker=new Walker(this,{terrain:this.ground,streets:this.streets,buildings:site.buildings,blocks:town.blocks,solids:this.props.solids,water:all.land.filter(l=>l.type==='water')});
+    this.walker=new Walker(this,{terrain:this.ground,solver:new Solids(new Relief(...relief)),streets:this.streets,buildings:site.buildings,blocks:town.blocks,solids:this.props.solids,water:all.land.filter(l=>l.type==='water')});
     this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(this.container);this.resize();this.reset();this.renderer.setAnimationLoop(()=>this.frame());
   }
   isVisible(object){for(let item=object;item;item=item.parent)if(!item.visible)return false;return true;}
@@ -185,7 +200,7 @@ export class CampusRenderer {
     this.props=new Furniture(this.site,this.ground,this.streets,this.doors,{broad:plan.broad.filter(near),conifer:plan.conifer.filter(near),shrub:plan.shrub.filter(near)});
     // Same trees twice: light ones for the map, detailed ones around a walker.
     const mapTrees=trees(this.props.planted,this.ground).group;this.mapTrees=mapTrees;
-    this.trees=new THREE.Group();this.trees.add(trees(far,this.terrain).group,mapTrees,this.props.extra);this.scene.add(this.trees);
+    this.farTrees=trees(far,this.terrain).group;this.trees=new THREE.Group();this.trees.add(this.farTrees,mapTrees,this.props.extra);this.scene.add(this.trees);
   }
   createBuildings(){
     const passages=findPassages(this.site);
@@ -338,25 +353,34 @@ export class CampusRenderer {
     const door=b&&this.doors.get(b),g=this.props.gateAt;
     if(door)this.walker.enter(door.x+door.nx*9,door.z+door.nz*9,Math.atan2(door.nx,door.nz));
     else{const x=g.x-g.uz*34,z=g.z+g.ux*34,campus=[-330,-560],flip=Math.hypot(x-campus[0],z-campus[1])<Math.hypot(g.x*2-x-campus[0],g.z*2-z-campus[1]),px=flip?g.x*2-x:x,pz=flip?g.z*2-z:z;this.walker.enter(px,pz,Math.atan2(px-g.x,pz-g.z));}
-    this.sky.visible=true;this.mapTrees.visible=false;this.scene.environmentIntensity=.45;this.hemi.intensity=1.15;this.sun.intensity=3.9;this.renderer.toneMappingExposure=.92;this.scene.fog=new THREE.Fog('#c9d9e6',260,3000);this.scene.background=new THREE.Color('#d3dfe4');this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
-    const c=this.sun.shadow.camera;Object.assign(c,{left:-95,right:95,top:95,bottom:-95,near:20,far:700});c.updateProjectionMatrix();this.sun.shadow.normalBias=.09;for(const {el} of this.labelElements)el.hidden=true;this.scatterAt=null;this.renderer.shadowMap.autoUpdate=true;
+    this.sky.visible=true;this.mapTrees.visible=false;this.scene.environmentIntensity=.45;this.hemi.intensity=1.15;this.sun.intensity=3.9;this.renderer.toneMappingExposure=.92;Object.assign(this.scene.fog,{near:260,far:3000});this.scene.background=new THREE.Color('#d3dfe4');this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    const c=this.sun.shadow.camera;Object.assign(c,{left:-95,right:95,top:95,bottom:-95,near:20,far:700});c.updateProjectionMatrix();this.sun.shadow.normalBias=.09;for(const {el} of this.labelElements)el.hidden=true;this.scatterAt=null;this.renderer.shadowMap.autoUpdate=!lite;if(lite)this.lighten(true);
   }
   stopWalk(){
-    this.walking=false;this.walker.leave();this.controls.enabled=true;this.sky.visible=false;this.mapTrees.visible=true;this.scene.environmentIntensity=0;this.hemi.intensity=2.1;this.sun.intensity=2.35;this.renderer.toneMappingExposure=.85;this.scene.fog=null;this.scene.background=new THREE.Color('#d6e3ea');this.thin(null);this.props.scatter.update(null);this.props.lawn(null);this.lawnAt=null;this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    this.walking=false;if(lite)this.lighten(false);this.walker.leave();this.controls.enabled=true;this.sky.visible=false;this.mapTrees.visible=true;this.scene.environmentIntensity=0;this.hemi.intensity=2.1;this.sun.intensity=2.35;this.renderer.toneMappingExposure=.85;Object.assign(this.scene.fog,{near:1e6,far:2e6});this.scene.background=new THREE.Color('#d6e3ea');this.thin(null);this.metre=null;this.props.scatter.update(null);this.props.lawn(null);this.lawnAt=null;this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
     const c=this.sun.shadow.camera;Object.assign(c,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});c.updateProjectionMatrix();this.sun.shadow.normalBias=this.overviewSun.bias;this.sun.position.copy(this.overviewSun.position);this.sun.target.position.set(0,this.groundLevel,0);this.sun.target.updateMatrixWorld();
     this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;
     const p=this.walker.pos.clone();this.controls.target.copy(p);this.camera.position.copy(p).add(new THREE.Vector3(-.65,.95,1).normalize().multiplyScalar(3000));this.camera.zoom=9;this.camera.updateProjectionMatrix();this.needsRender=true;
   }
+  // On a phone only what stands close casts a shadow, and what is lost in the haze is left out.
+  lighten(on){
+    this.pace=null;if(on)this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.25));this.scene.traverse(o=>{if(!o.isMesh)return;const u=o.userData;if(u.casts===undefined)u.casts=o.castShadow;});
+    for(const g of [this.farTrees,this.streetMeshes,this.town,this.furniture])g.traverse(o=>{if(o.isMesh){o.castShadow=!on&&o.userData.casts;o.visible=true;}});
+  }
+  nearby(p){for(const [g,far] of [[this.streetMeshes,420],[this.town,900]])for(const m of g.children){const s=m.geometry.boundingSphere;m.visible=Math.hypot(s.center.x-p.x,s.center.z-p.z)<far+s.radius;}}
+  // Frames that take too long are drawn with fewer pixels.
+  steady(now){const q=this.pace??={at:now,n:0};if(++q.n<45)return;const ms=(now-q.at)/q.n,r=this.renderer.getPixelRatio();this.pace={at:now,n:0};if(ms>34&&ms<400&&r>.8)this.renderer.setPixelRatio(Math.max(.8,r-.15));}
   // Mullions and rails thinner than half a pixel at their distance are skipped.
-  thin(p){
+  thin(p,map=-1){
     for(const b of this.site.buildings){const d=p?Math.max(1,Math.hypot(b.center[0]-p.x,b.center[1]-p.z)-(b.reach||30)):0;
-      for(const m of b.meshes){if(!m.isInstancedMesh)continue;if(m.userData.fine===undefined){const M=new THREE.Matrix4(),s=new THREE.Vector3(),g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();const e=g.boundingBox.getSize(new THREE.Vector3());let w=0;for(let i=0;i<m.count;i++){m.getMatrixAt(i,M);s.setFromMatrixScale(M).multiply(e);w=Math.max(w,s.x+s.y+s.z-Math.max(s.x,s.y,s.z)-Math.min(s.x,s.y,s.z));}m.userData.fine=w;}
-        m.visible=m.userData.fine>d*.0015;}}
+      for(const m of b.meshes){if(!m.isInstancedMesh){if(lite&&m.geometry.boundingSphere)m.visible=m.geometry.boundingSphere.radius>(p?d*.008:map*4);continue;}if(m.userData.fine===undefined){const M=new THREE.Matrix4(),s=new THREE.Vector3(),g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();const e=g.boundingBox.getSize(new THREE.Vector3());let w=0;for(let i=0;i<m.count;i++){m.getMatrixAt(i,M);s.setFromMatrixScale(M).multiply(e);w=Math.max(w,s.x+s.y+s.z-Math.max(s.x,s.y,s.z)-Math.min(s.x,s.y,s.z));}m.userData.fine=w;}
+        m.visible=m.userData.fine>(p?d*(lite?.004:.0015):map);}}
   }
   walkFrame(){
     const w=this.walker;w.update(performance.now());const p=w.pos,step=2;this.sun.target.position.set(Math.round(p.x/step)*step,Math.round(p.y/step)*step,Math.round(p.z/step)*step);this.sun.target.updateMatrixWorld();this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(-170,250,190));
-    this.sky.position.copy(w.camera.position);if(!this.scatterAt||this.scatterAt.distanceTo(p)>15){this.scatterAt=p.clone();this.props.scatter.update(p);this.thin(p);}
+    this.sky.position.copy(w.camera.position);if(!this.scatterAt||this.scatterAt.distanceTo(p)>15){this.scatterAt=p.clone();this.props.scatter.update(p);this.thin(p);if(lite)this.nearby(p);}
     if(!this.lawnAt||this.lawnAt.distanceTo(p)>3){this.lawnAt=p.clone();this.props.lawn(p);}
+    if(lite){this.steady(performance.now());if((this.tick=(this.tick||0)+1)%3===0)this.renderer.shadowMap.needsUpdate=true;}
     this.renderer.render(this.scene,w.camera);this.onTick?.(w);
   }
   frame(){
@@ -366,9 +390,11 @@ export class CampusRenderer {
     if(this.walking){this.walkFrame();return;}
     if(!this.needsRender&&!this.animation)return;
     if(this.animation){const a=this.animation;const t=Math.min((performance.now()-a.start)/650,1),e=1-Math.pow(1-t,3);this.controls.target.lerpVectors(a.fromTarget,a.toTarget,e);this.camera.position.copy(this.controls.target).add(a.offset);this.camera.zoom=THREE.MathUtils.lerp(a.fromZoom,a.toZoom,e);this.camera.updateProjectionMatrix();if(t===1)this.animation=null;this.needsRender=true;}
-    this.controls.update();if(!this.needsRender)return;this.renderer.render(this.scene,this.camera);
+    this.controls.update();if(!this.needsRender)return;
+    if(lite){const metre=(this.camera.top-this.camera.bottom)/this.camera.zoom/this.container.clientHeight/this.renderer.getPixelRatio();if(!(Math.abs(Math.log(metre/this.metre))<.2)){this.metre=metre;this.thin(null,metre);}}
+    this.renderer.render(this.scene,this.camera);
     const w=this.container.clientWidth,h=this.container.clientHeight;const taken=[];
-    for(const {el,b} of this.labelElements){if(this.isolated&&this.isolated!==b.id){el.hidden=true;continue;}const p=new THREE.Vector3(b.center[0],b.base+(this.view==='2d'?2:(b.detailHeight||b.height)+9),b.center[1]).project(this.camera);const x=(p.x+1)*w/2,y=(-p.y+1)*h/2;const show=p.z<1&&p.z>-1&&x>12&&x<w-12&&y>12&&y<h-30&&(this.selected===b.id||!taken.some(q=>(q[0]-x)**2+(q[1]-y)**2<27**2));el.hidden=!show;if(!show)continue;el.style.transform=`translate(${x-14}px,${y-30}px)`;taken.push([x,y]);}
+    for(const label of this.labelElements){const {el,b}=label;if(this.isolated&&this.isolated!==b.id){el.hidden=true;continue;}const p=new THREE.Vector3(b.center[0],b.base+(this.view==='2d'?2:(b.detailHeight||b.height)+9),b.center[1]).project(this.camera);const x=(p.x+1)*w/2,y=(-p.y+1)*h/2;const show=p.z<1&&p.z>-1&&x>12&&x<w-12&&y>12&&y<h-30&&(this.selected===b.id||!taken.some(q=>(q[0]-x)**2+(q[1]-y)**2<27**2));el.hidden=!show;if(!show)continue;el.style.transform=`translate(${x-14}px,${y-30}px)`;taken.push([x,y]);label.at=[x,y];}
     const widthMetres=(this.camera.right-this.camera.left)/this.camera.zoom;const unit=widthMetres>1200?200:widthMetres>600?100:widthMetres>200?50:20;document.getElementById('scale-label').textContent=`${unit} m`;document.getElementById('scale-bar').style.width=`${unit/widthMetres*w}px`;
     const azimuth=this.controls.getAzimuthalAngle();document.querySelector('#north svg').style.transform=`rotate(${-azimuth}rad)`;this.needsRender=false;
   }

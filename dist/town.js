@@ -1,5 +1,6 @@
-import { Kit, PAT, inside, random } from './mesh-kit.js?v=20261222-c';
-import { roadWidth } from './ground.js?v=20261222-c';
+import { Kit, PAT, inside, random } from './mesh-kit.js?v=20261223-a';
+import { roadWidth } from './ground.js?v=20261223-a';
+import { lite as phone } from './device.js?v=20261223-a';
 
 // The city north of the campus has no public outlines, so its blocks are
 // estimated: ordinary Sillim-dong houses and shops lined up along mapped roads.
@@ -17,7 +18,7 @@ export function buildTown(data, terrain) {
     const nx = -uz, nz = ux, hs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => terrain.heightAt(x + ux * a * w / 2 + nx * b * d / 2, z + uz * a * w / 2 + nz * b * d / 2)), y = Math.min(...hs), up = Math.max(...hs) - y, floors = big ? 4 + Math.floor(rnd() * 6) : 2 + Math.floor(rnd() * 3), H = up + .5 + floors * 3, wall = WALL[Math.floor(rnd() * (big ? 8 : 6))], K = key(x, z) >> 3, skin = WALL.indexOf(wall) < 3 ? PAT.brick : PAT.auto; if (!kits.has(K)) kits.set(K, new Kit()); const k = kits.get(K);
     k.obox(x, y - .5, z, ux, uz, w, H + .5, d, wall, skin); k.obox(x, y + H, z, ux, uz, w + .25, .16, d + .25, '#c3bfb4', PAT.concrete); for (const [a, b, l, m] of [[0, d / 2, w, .15], [0, -d / 2, w, .15], [w / 2, 0, .15, d], [-w / 2, 0, .15, d]]) k.obox(x + ux * a + nx * b, y + H, z + uz * a + nz * b, ux, uz, l, .95, m, wall, skin);
     k.obox(x, y + H + .1, z, ux, uz, w - .4, .1, d - .4, ROOF[Math.floor(rnd() * 4)]); const rx = w * .22; k.obox(x + ux * rx, y + H, z + uz * rx, ux, uz, w * .36, 2.5, d * .42, wall, skin); if (rnd() < .5) k.cylinder(x - ux * rx, y + H + .5, z - uz * rx, .9, .9, 1.4, '#d8b23f', 0, 8);
-    if (lite) for (let f = 0; f < floors; f++) for (const s of [1, -1]) for (const a of [-.27, .27]) { const fy = y + up + 1.5 + f * 3, o = s * (d / 2 + .04), q = (e, h) => [x + ux * (a * w + e * w * .16) + nx * o, fy + h, z + uz * (a * w + e * w * .16) + nz * o]; k.face([q(-1, 0), q(1, 0), q(1, 1.35), q(-1, 1.35)], '#4e6a70', PAT.glass, [nx * s, 0, nz * s]); }
+    if (lite || phone) for (let f = 0; f < floors; f++) for (const s of [1, -1]) for (const a of [-.27, .27]) { const fy = y + up + 1.5 + f * 3, o = s * (d / 2 + .04), q = (e, h) => [x + ux * (a * w + e * w * .16) + nx * o, fy + h, z + uz * (a * w + e * w * .16) + nz * o]; k.face([q(-1, 0), q(1, 0), q(1, 1.35), q(-1, 1.35)], '#4e6a70', PAT.glass, [nx * s, 0, nz * s]); }
     else for (let f = 0; f < floors; f++) for (const s of [1, -1]) { const fy = y + up + .5 + f * 3, shop = !f && big, m = Math.max(2, Math.round(w / 3.4)); for (let i = 0; i < m; i++) { const a = (i + .5) / m * w - w / 2; k.obox(x + ux * a + nx * s * d / 2, fy + (shop ? .2 : 1), z + uz * a + nz * s * d / 2, ux, uz, shop ? w / m - .3 : 1.7, shop ? 2.3 : 1.35, .12, '#4e6a70', PAT.glass); if (!shop) k.obox(x + ux * a + nx * s * d / 2, fy + .9, z + uz * a + nz * s * d / 2, ux, uz, 1.95, .1, .22, '#d9d6cc'); } if (shop) k.obox(x + nx * s * d / 2, fy + 2.55, z + nz * s * d / 2, ux, uz, w - .4, .8, .3, ['#2d5b8e', '#b5402f', '#e6e2d6', '#2f7a53', '#d79a2b'][Math.floor(rnd() * 5)]); }
     blocks.push({ x, z, ux, uz, w: w / 2, d: d / 2 });
   };

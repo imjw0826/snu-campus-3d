@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Kit, PAT, inside } from './mesh-kit.js?v=20261222-c';
-import { isWalk } from './ground.js?v=20261222-c';
+import { Kit, PAT, inside } from './mesh-kit.js?v=20261223-a';
+import { isWalk } from './ground.js?v=20261223-a';
 
 // Ways the map leads through a building get a real opening: the model is cut
 // along the way and the cut is lined with walls and a ceiling.
@@ -74,5 +74,5 @@ export function carve(root, passages, ground, least = 25) {
     for (const k of [-w, w]) for (let e = 0; e < n; e++) for (const side of [1, -1]) { const p = s0 + (s1 - s0) * e / n, q = s0 + (s1 - s0) * (e + 1) / n; if (!open((p + q) / 2, k)) kit.face([at(p, k, c.lo), at(q, k, c.lo), at(q, k, top), at(p, k, top)], '#b8b4aa', PAT.concrete, [-c.uz * side, 0, c.ux * side]); }
     for (const side of [1, -1]) kit.face([at(s0, -w, top), at(s1, -w, top), at(s1, w, top), at(s0, w, top)], '#d8d6cf', 0, [0, side, 0]);
   }
-  const lining = kit.mesh(); lining.receiveShadow = true; return lining;
+  const lining = kit.mesh(true, true, true); lining.receiveShadow = true; return lining;
 }

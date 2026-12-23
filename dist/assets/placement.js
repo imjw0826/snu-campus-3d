@@ -1,4 +1,314 @@
 /**
+ * Outlines on a tile grid: which one, if any, contains a point.
+ */
+export class Regions {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        RegionsFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_regions_free(ptr, 0);
+    }
+    /**
+     * Number of the first outline around the point, or -1.
+     * @param {number} x
+     * @param {number} z
+     * @returns {number}
+     */
+    at(x, z) {
+        const ret = wasm.regions_at(this.__wbg_ptr, x, z);
+        return ret;
+    }
+    /**
+     * Records of point count followed by that many x,z pairs.
+     * @param {Float64Array | number[]} data
+     */
+    constructor(data) {
+        const ptr0 = passArrayF64ToWasm0(data, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.regions_new(ptr0, len0);
+        this.__wbg_ptr = ret;
+        RegionsFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+}
+if (Symbol.dispose) Regions.prototype[Symbol.dispose] = Regions.prototype.free;
+
+/**
+ * Ground heights: the fine grid around campus and the wider elevation model.
+ */
+export class Relief {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ReliefFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_relief_free(ptr, 0);
+    }
+    /**
+     * @param {Float32Array | number[]} fine
+     * @param {Float64Array | number[]} fine_place
+     * @param {Float32Array | number[]} wide
+     * @param {Float64Array | number[]} wide_place
+     */
+    constructor(fine, fine_place, wide, wide_place) {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+        try {
+            ptr0 = passArrayF32ToWasm0(fine, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(fine_place, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF32ToWasm0(wide, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArrayF64ToWasm0(wide_place, wasm.__wbindgen_malloc);
+            len3 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 8, 8); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.relief_new(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        this.__wbg_ptr = ret;
+        ReliefFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+}
+if (Symbol.dispose) Relief.prototype[Symbol.dispose] = Relief.prototype.free;
+
+/**
+ * Obstacles and ways on a 1 m grid, and the cheapest line between them.
+ */
+export class Routes {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        RoutesFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_routes_free(ptr, 0);
+    }
+    /**
+     * @param {number} id
+     * @returns {number}
+     */
+    blocked(id) {
+        const ret = wasm.routes_blocked(this.__wbg_ptr, id);
+        return ret;
+    }
+    /**
+     * Mark the cells in or within `grow` metres of an open ring.
+     * @param {Float64Array | number[]} ring
+     * @param {number} grow
+     * @param {number} value
+     */
+    fill(ring, grow, value) {
+        const val2 = +grow;
+        const val3 = +value;
+        const ptr0 = passArrayF64ToWasm0(ring, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.routes_fill(this.__wbg_ptr, ptr0, len0, val2, val3);
+    }
+    /**
+     * Cheapest line to the cell `target`, or, when that is negative, to any
+     * way whose label is set in `accept`. Empty when there is none.
+     * @param {number} x
+     * @param {number} z
+     * @param {number} target
+     * @param {Uint8Array | number[]} accept
+     * @param {number} limit
+     * @param {number} within
+     * @returns {Float64Array}
+     */
+    find(x, z, target, accept, limit, within) {
+        const val2 = +x;
+        const val3 = +z;
+        const val4 = +target;
+        const val5 = +limit;
+        const val6 = +within;
+        const ptr0 = passArray8ToWasm0(accept, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.routes_find(this.__wbg_ptr, val2, val3, val4, ptr0, len0, val5, val6);
+        var v7 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v7;
+    }
+    /**
+     * Cell of a point, or -1 outside the grid.
+     * @param {number} x
+     * @param {number} z
+     * @returns {number}
+     */
+    id(x, z) {
+        const ret = wasm.routes_id(this.__wbg_ptr, x, z);
+        return ret;
+    }
+    /**
+     * @param {number} x0
+     * @param {number} z0
+     * @param {number} w
+     * @param {number} h
+     */
+    constructor(x0, z0, w, h) {
+        const ret = wasm.routes_new(x0, z0, w, h);
+        this.__wbg_ptr = ret;
+        RoutesFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * Give the cells under a way to that way.
+     * @param {Float64Array | number[]} line
+     * @param {number} half
+     * @param {number} label
+     */
+    own(line, half, label) {
+        const val2 = +half;
+        const val3 = +label;
+        const ptr0 = passArrayF64ToWasm0(line, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.routes_own(this.__wbg_ptr, ptr0, len0, val2, val3);
+    }
+    /**
+     * @param {number} id
+     * @returns {number}
+     */
+    owner(id) {
+        const ret = wasm.routes_owner(this.__wbg_ptr, id);
+        return ret;
+    }
+    /**
+     * Steps, columns and canopies of a finished model are obstacles too.
+     * @param {Uint8Array | number[]} bits
+     * @param {number} n
+     * @param {number} x0
+     * @param {number} z0
+     * @param {number} cell
+     */
+    stamp(bits, n, x0, z0, cell) {
+        const val2 = +n;
+        const val3 = +x0;
+        const val4 = +z0;
+        const val5 = +cell;
+        const ptr0 = passArray8ToWasm0(bits, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.routes_stamp(this.__wbg_ptr, ptr0, len0, val2, val3, val4, val5);
+    }
+}
+if (Symbol.dispose) Routes.prototype[Symbol.dispose] = Routes.prototype.free;
+
+/**
+ * Walls and walkable steps of one building, read from its finished meshes.
+ * Fill it with `add`, then call `build`; the triangles are dropped afterwards.
+ */
+export class Solids {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        SolidsFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_solids_free(ptr, 0);
+    }
+    /**
+     * `index` and `instances` may be empty; `instances` holds 16 numbers each.
+     * @param {Float32Array | number[]} positions
+     * @param {Uint32Array | number[]} index
+     * @param {Float64Array | number[]} world
+     * @param {Float32Array | number[]} instances
+     */
+    add(positions, index, world, instances) {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+        try {
+            ptr0 = passArrayF32ToWasm0(positions, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(index, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF64ToWasm0(world, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArrayF32ToWasm0(instances, wasm.__wbindgen_malloc);
+            len3 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.solids_add(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+    }
+    /**
+     * @returns {Uint8Array}
+     */
+    bits() {
+        const ret = wasm.solids_bits(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * Returns the grid size. `doors` lists the x,z of the modelled entrances
+     * whose steps should become floor.
+     * @param {Float64Array | number[]} ring
+     * @param {number} cx
+     * @param {number} cz
+     * @param {number} radius
+     * @param {Float64Array | number[]} doors
+     * @returns {number}
+     */
+    build(ring, cx, cz, radius, doors) {
+        const val3 = +cx;
+        const val4 = +cz;
+        const val5 = +radius;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF64ToWasm0(ring, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(doors, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.solids_build(this.__wbg_ptr, ptr0, len0, val3, val4, val5, ptr1, len1);
+        return ret >>> 0;
+    }
+    /**
+     * Height of the walkable steps per cell, empty when there are none.
+     * @returns {Float32Array}
+     */
+    floor() {
+        const ret = wasm.solids_floor(this.__wbg_ptr);
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * @param {Relief} relief
+     */
+    constructor(relief) {
+        _assertClass(relief, Relief);
+        var ptr0 = relief.__destroy_into_raw();
+        const ret = wasm.solids_new(ptr0);
+        this.__wbg_ptr = ret;
+        SolidsFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+}
+if (Symbol.dispose) Solids.prototype[Symbol.dispose] = Solids.prototype.free;
+
+/**
  * @param {Float64Array | number[]} candidates
  * @param {Float64Array | number[]} campus
  * @param {Float64Array | number[]} buildings
@@ -33,6 +343,9 @@ export function place_trees(candidates, campus, buildings, roads, limit) {
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
+        __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
+            throw new Error(getStringFromWasm0(arg0, arg1));
+        },
         __wbindgen_init_externref_table: function() {
             const table = wasm.__wbindgen_externrefs;
             table.set(0, undefined);
@@ -48,9 +361,46 @@ function __wbg_get_imports() {
     };
 }
 
+const RegionsFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_regions_free(ptr, 1));
+const ReliefFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_relief_free(ptr, 1));
+const RoutesFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_routes_free(ptr, 1));
+const SolidsFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_solids_free(ptr, 1));
+
+function _assertClass(instance, klass) {
+    if (!(instance instanceof klass)) {
+        throw new Error(`expected instance of ${klass.name}`);
+    }
+}
+
+function getArrayF32FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getFloat32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
 function getArrayF64FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getFloat64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
+}
+
+function getArrayU8FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
+}
+
+let cachedFloat32ArrayMemory0 = null;
+function getFloat32ArrayMemory0() {
+    if (cachedFloat32ArrayMemory0 === null || cachedFloat32ArrayMemory0.byteLength === 0) {
+        cachedFloat32ArrayMemory0 = new Float32Array(wasm.memory.buffer);
+    }
+    return cachedFloat32ArrayMemory0;
 }
 
 let cachedFloat64ArrayMemory0 = null;
@@ -61,11 +411,67 @@ function getFloat64ArrayMemory0() {
     return cachedFloat64ArrayMemory0;
 }
 
+function getStringFromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));
+}
+
+let cachedUint32ArrayMemory0 = null;
+function getUint32ArrayMemory0() {
+    if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
+        cachedUint32ArrayMemory0 = new Uint32Array(wasm.memory.buffer);
+    }
+    return cachedUint32ArrayMemory0;
+}
+
+let cachedUint8ArrayMemory0 = null;
+function getUint8ArrayMemory0() {
+    if (cachedUint8ArrayMemory0 === null || cachedUint8ArrayMemory0.byteLength === 0) {
+        cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
+    }
+    return cachedUint8ArrayMemory0;
+}
+
+function passArray32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getUint32ArrayMemory0().set(arg, ptr / 4);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArrayF32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getFloat32ArrayMemory0().set(arg, ptr / 4);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
 function passArrayF64ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 8, 8) >>> 0;
     getFloat64ArrayMemory0().set(arg, ptr / 8);
     WASM_VECTOR_LEN = arg.length;
     return ptr;
+}
+
+let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
+cachedTextDecoder.decode();
+const MAX_SAFARI_DECODE_BYTES = 2146435072;
+let numBytesDecoded = 0;
+function decodeText(bytes) {
+    numBytesDecoded += bytes.length;
+    if (numBytesDecoded >= MAX_SAFARI_DECODE_BYTES) {
+        cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
+        cachedTextDecoder.decode();
+        numBytesDecoded = bytes.length;
+    }
+    return cachedTextDecoder.decode(bytes);
 }
 
 let WASM_VECTOR_LEN = 0;
@@ -75,7 +481,10 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
+    cachedFloat32ArrayMemory0 = null;
     cachedFloat64ArrayMemory0 = null;
+    cachedUint32ArrayMemory0 = null;
+    cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;
 }
