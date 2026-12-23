@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, PAT, random } from './mesh-kit.js?v=20261222-c';
+import { Kit, PAT, random } from './mesh-kit.js?v=20261223-a';
 
 // Leaves are cut-out cards: one small texture sheet holds a spray of each leaf
 // type, and crowns are built from many cards lit as one rounded mass.

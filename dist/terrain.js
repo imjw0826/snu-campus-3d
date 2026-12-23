@@ -1,3 +1,4 @@
+import { lite, releaseImage } from './device.js?v=20261223-a';
 import * as THREE from 'three';
 
 // Ground model from a public DEM (see campus.terrain.source). The grid is a
@@ -65,7 +66,7 @@ export class Terrain {
     }
   }
   landTexture(data,renderer){
-    const cw=2048,ch=Math.round(cw*this.depth/this.width);
+    const cw=lite?1024:2048,ch=Math.round(cw*this.depth/this.width);
     const canvas=document.createElement('canvas');canvas.width=cw;canvas.height=ch;
     const ctx=canvas.getContext('2d'),sx=cw/this.width,sz=ch/this.depth;
     const path=points=>{ctx.beginPath();points.forEach(([x,z],i)=>ctx[i?'lineTo':'moveTo']((x-this.x0)*sx,(z-this.z0)*sz));ctx.closePath();};
@@ -89,7 +90,7 @@ export class Terrain {
     // Fine mottling so lawns and forest floor don't read as flat paint.
     let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
     for(let n=0;n<cw*ch/40;n++){ctx.fillStyle=r()<.5?'rgba(0,0,0,.05)':'rgba(255,255,255,.05)';ctx.fillRect(r()*cw,r()*ch,1+r()*2,1+r()*2);}
-    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    const texture=releaseImage(new THREE.CanvasTexture(canvas));texture.colorSpace=THREE.SRGBColorSpace;
     texture.anisotropy=renderer.capabilities.getMaxAnisotropy();texture.generateMipmaps=true;
     return texture;
   }

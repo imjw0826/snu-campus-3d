@@ -8,7 +8,7 @@
 
 - **웹사이트:** HTML, CSS, JavaScript (빌드 과정 없는 정적 사이트)
 - **3D 렌더링:** Three.js, OrbitControls
-- **가로수 위치 계산:** Rust와 WebAssembly. 모듈을 불러올 수 없으면 JavaScript로 계산합니다.
+- **충돌 판정·길 찾기·가로수 배치:** Rust와 WebAssembly.
 - **지도 데이터:** OpenStreetMap 건물 윤곽·층수(Overture Maps 2026-11-18 배포본으로 보강), 서울대 공식 캠퍼스 지도
 - **지형:** AWS Terrain Tiles 공개 수치표고모델(원자료 약 30m 격자)을 10m 간격으로 보간
 - **배포:** GitHub Pages
@@ -34,7 +34,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 
 http://127.0.0.1:8080 에 접속합니다. `dist/` 폴더만으로 실행·배포할 수 있고, `research/`에는 모델링에 참고한 사진과 이미지가 있습니다.
 
-가로수 계산 코드를 변경한 경우에만 Rust와 wasm-pack으로 다시 빌드합니다.
+충돌 판정, 길 찾기, 가로수 배치는 `placement/`의 Rust 코드를 WebAssembly로 빌드해 씁니다. 이 코드를 변경한 경우에만 다시 빌드합니다.
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -45,6 +45,10 @@ cp "$web_out/placement.js" "$web_out/placement_bg.wasm" dist/assets/
 ```
 
 ## 4. 최근 업데이트
+
+2026-12-23
+- 휴대폰·태블릿에서는 그림자·텍스처·표시 거리를 줄인 가벼운 구성으로 실행합니다(`dist/device.js`). 번호표 위에서도 지도를 끌고 확대할 수 있습니다.
+- 로딩할 때의 무거운 계산을 Rust/WebAssembly와 백그라운드 워커로 옮겨 불러오는 시간을 절반 이하로 줄였습니다.
 
 2026-12-22
 - 캠퍼스를 걸어 다니는 걷기 모드를 넣었습니다. 차도·보도·연석·횡단보도·계단·육교와 건물을 지나는 통로가 이어집니다.

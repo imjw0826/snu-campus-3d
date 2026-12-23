@@ -1,3 +1,7 @@
+mod regions;
+mod routes;
+mod solids;
+
 use wasm_bindgen::prelude::*;
 
 struct Outline<'a> {
