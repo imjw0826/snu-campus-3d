@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { patterned } from './mesh-kit.js?v=20261225-b';
+import { patterned } from './mesh-kit.js?v=20261225-c';
 
 // Geometry in each building's local survey frame: X along the long facade,
 // +Z toward the campus courtyard. Dimensions beyond the mapped footprint are

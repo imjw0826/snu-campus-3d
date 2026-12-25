@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,random} from './mesh-kit.js?v=20261225-b';
-import {roadWidth} from './ground.js?v=20261225-b';
-import {releaseImage} from './device.js?v=20261225-b';
+import {Kit,PAT,inside,random} from './mesh-kit.js?v=20261225-c';
+import {lampLit} from './surface.js?v=20261225-c';
+import {roadWidth} from './ground.js?v=20261225-c';
+import {releaseImage} from './device.js?v=20261225-c';
 
 // 정문 광장, built from the photos in research/reference/gate. Sizes are read
 // off photos and aerial views, so they are estimates.
@@ -35,7 +36,7 @@ class Plates {
       for(const [d,e] of [[d0,-1],[d1,1]]){const [o0,o1]=q(O,d),[i0,i1]=q(I,d);this.quad(o0,o1,i1,i0,[0,0,e],true);}
       {const [x0,x1]=q(O,d0),[y0,y1]=q(O,d1);this.quad(x0,x1,y1,y0,n,false);}{const [x0,x1]=q(I,d0),[y0,y1]=q(I,d1);this.quad(x0,x1,y1,y0,n.map(v=>-v),false);}}
   }
-  mesh(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));g.setIndex(this.i);const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:plate(),roughness:.62,metalness:.08}));m.castShadow=m.receiveShadow=true;return m;}
+  mesh(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));g.setIndex(this.i);const m=new THREE.Mesh(g,lampLit(new THREE.MeshStandardMaterial({map:plate(),roughness:.62,metalness:.08})));m.castShadow=m.receiveShadow=true;return m;}
 }
 // Dark granite inlay: shield, open book with VERI TAS · LUX MEA, laurel.
 const emblem=()=>canvas(1024,1024,x=>{
@@ -48,6 +49,7 @@ const emblem=()=>canvas(1024,1024,x=>{
   for(const s of [-1,1]){x.save();x.transform(1,s*-.16,0,1,s*140,130);x.fillStyle=INK;x.fillRect(-132,-95,264,215);x.fillStyle='#ecebe6';x.font='800 92px system-ui, sans-serif';x.textAlign='center';x.textBaseline='middle';const w=s<0?['VERI','TAS']:['LUX','MEA'];x.fillText(w[0],0,-38,236);x.fillText(w[1],0,64,236);x.restore();}
 });
 export function buildGate(data,terrain,place){
+  const lamps=[];
   const p=data.gate.points,mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],b=mid(p[0],p[3]),a=mid(p[1],p[2]),w=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/w,uz=(b[1]-a[1])/w,c=mid(a,b),g=terrain.height(...c)+.07;
   const XZ=(u,d)=>[c[0]+ux*u-uz*d,c[1]+uz*u+ux*d],P=(u,y,d)=>{const q=XZ(u,d);return [q[0],g+y,q[1]];},h=(u,d)=>terrain.height(...XZ(u,d)),plaza=data.streets.find(r=>r.area&&inside(...c,r.points))?.points||[],on=(u,d)=>inside(...XZ(u,d),plaza);
   const group=new THREE.Group(),k=new Kit(),solids=[],solid=(u,d,r)=>solids.push([...XZ(u,d),r]);
@@ -78,7 +80,7 @@ export function buildGate(data,terrain,place){
   const stone='#c9c8c2',block=(u,d,r=0)=>{const q=XZ(u,d),y=terrain.height(...q);k.box(q[0],y,q[1],.42,.8,.42,stone,PAT.concrete,r);solid(u,d,.3);};
   for(const o of [-1,1])for(const [u,d] of [[5.6,3.2],[6.9,3.7],[8.2,3.7],[9.9,3.7],[10.9,3.4],[10.9,1.2],[11.2,-.6],[10.9,-3.2],[9.6,-3.6],[7.6,-3.6],[6,-3.2]])block(o*u,d,.12);
   for(const [u,d,r] of [[3,20.7,.1]]){const q=XZ(u,d),y=terrain.height(...q),A=Math.atan2(-uz,ux)+r;leaf(u,d-.1,Math.PI/2-r,2.3);k.box(q[0],y,q[1],.95,.62,.8,stone,PAT.concrete,A);k.box(q[0]-Math.sin(A)*.28,y+.62,q[1]-Math.cos(A)*.28,.95,1.05,.24,stone,PAT.concrete,A);solid(u,d,.6);}
-  const lamp=(x,z,dir)=>{const y=terrain.height(x,z),e=Math.cos(dir),f=Math.sin(dir);k.cylinder(x,y,z,.17,.17,.25,'#3c454c',0,8);k.beam([x,y,z],[x,y+7.2,z],.16,'#3c454c');k.beam([x-e*1.05,y+7.2,z-f*1.05],[x+e*1.05,y+7.2,z+f*1.05],.2,'#3c454c',0,.09);solids.push([x,z,.25]);};
+  const lamp=(x,z,dir)=>{const y=terrain.height(x,z),e=Math.cos(dir),f=Math.sin(dir);k.cylinder(x,y,z,.17,.17,.25,'#3c454c',0,8);k.beam([x,y,z],[x,y+7.2,z],.16,'#3c454c');k.beam([x-e*1.05,y+7.2,z-f*1.05],[x+e*1.05,y+7.2,z+f*1.05],.2,'#3c454c',0,.09);solids.push([x,z,.25]);for(const s of [-1,1])k.box(x+e*s*.8,y+7.13,z+f*s*.8,.34,.05,.16,'#fbf5e2',PAT.lamp,-dir);lamps.push([x,y+7,z,24]);};
   for(const [x,z] of [[-553.8,-938],[-551.6,-915.5],[-530.5,-873.5],[-524,-950],[-525.6,-933],[-522,-917.5],[-520.3,-898],[-518,-878]])lamp(x,z,Math.atan2(uz,ux));
   // The low wall along the east side; its top falls towards the south.
   {const A=[-522.1,-952],B=[-517.6,-896],L=Math.hypot(B[0]-A[0],B[1]-A[1]),e=[(B[0]-A[0])/L,(B[1]-A[1])/L],n=[-e[1],e[0]],N=28,q=(t,o,y)=>{const x=A[0]+e[0]*L*t+n[0]*o,z=A[1]+e[1]*L*t+n[1]*o;return [x,terrain.height(A[0]+e[0]*L*t+n[0]*.2,A[1]+e[1]*L*t+n[1]*.2)+y,z];},top=t=>2.05-1.15*t,col='#cdc9be';
@@ -92,5 +94,7 @@ export function buildGate(data,terrain,place){
   const road=data.streets.find(r=>r.lanes===4&&r.points.some(q=>Math.hypot(q[0]-c[0],q[1]-c[1])<25));
   if(road){const half=roadWidth(road)/2,q=road.points;for(const [o,color] of [[.72,'#c98a93'],[.36,'#4f9cc4']])for(let i=1;i<q.length;i++){const e=q[i-1],f=q[i],m=Math.hypot(f[0]-e[0],f[1]-e[1]),n=[(f[1]-e[1])/m,-(f[0]-e[0])/m],v=(t,s)=>[e[0]+(f[0]-e[0])*t+n[0]*(half*o+s),e[1]+(f[1]-e[1])*t+n[1]*(half*o+s)];terrain.drape(k,[v(0,-.2),v(1,-.2),v(1,.2),v(0,.2)],.052,color,0);}
     for(let i=1;i<q.length;i++){const e=q[i-1],f=q[i],m=Math.hypot(f[0]-e[0],f[1]-e[1]),n=[(f[1]-e[1])/m,-(f[0]-e[0])/m];for(let t=0;t<m;t+=2){const v=(t,o)=>[e[0]+(f[0]-e[0])*Math.min(1,t/m)+n[0]*(half+o),e[1]+(f[1]-e[1])*Math.min(1,t/m)+n[1]*(half+o)],z=v(t,0)[1];if(z>-957&&z<-862)terrain.drape(k,[v(t,.2),v(t+2,.2),v(t+2,4.5),v(t,4.5)],.06,'#dfddd6',PAT.panel);}}}
-  group.add(k.mesh());return {group,solids,plaza,at:{x:c[0],z:c[1],ux,uz}};
+  group.add(k.mesh());// Lights at its feet wash the gate after dark; their places are estimated.
+  for(const [u,d] of [[-7,-5],[7,-5],[0,7],[9,6]]){const x=c[0]+ux*u-uz*d,z=c[1]+uz*u+ux*d;lamps.push([x,terrain.height(x,z)+3.2,z,20]);}
+  return {group,solids,plaza,lamps,at:{x:c[0],z:c[1],ux,uz}};
 }
