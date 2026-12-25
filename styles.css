@@ -369,6 +369,7 @@ body{padding:0}
   .map-controls{bottom:28px}
   .inspector{bottom:24px}
   .map-stage:has(.inspector:not([hidden])) .map-controls{top:64px}
+  .quality-toggle{display:none}
 }
 
 /* ---------- on-foot mode ---------- */

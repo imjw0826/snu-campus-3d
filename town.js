@@ -1,6 +1,6 @@
-import { Kit, PAT, inside, random } from './mesh-kit.js?v=20261225-a';
-import { roadWidth } from './ground.js?v=20261225-a';
-import { lite as phone } from './device.js?v=20261225-a';
+import { Kit, PAT, inside, random } from './mesh-kit.js?v=20261225-b';
+import { roadWidth } from './ground.js?v=20261225-b';
+import { lite as phone } from './device.js?v=20261225-b';
 
 // The city north of the campus has no public outlines, so its blocks are
 // estimated: ordinary Sillim-dong houses and shops lined up along mapped roads.

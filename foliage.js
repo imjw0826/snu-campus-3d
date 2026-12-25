@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, PAT, random } from './mesh-kit.js?v=20261225-a';
+import { Kit, PAT, random } from './mesh-kit.js?v=20261225-b';
 
 // Leaves are cut-out cards: one small texture sheet holds a spray of each leaf
 // type, and crowns are built from many cards lit as one rounded mass.
@@ -16,13 +16,31 @@ function sheet() {
   const src = x.getImageData(0, 0, N, N).data, d = new Uint8Array(src); for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 40) d[i] = d[i + 1] = d[i + 2] = 165;
   const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+// Shared clock for the breeze in the leaves, advanced while walking.
+export const LEAF_TIME = { value: 0 };
 let material;
 export function leafMaterial() {
   if (material) return material;
   material = new THREE.MeshStandardMaterial({ map: sheet(), alphaTest: .42, vertexColors: true, roughness: .82, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
   material.onBeforeCompile = s => { // crowns shade as rounded masses, so both faces of a card share its normal
+    s.uniforms.leafTime = LEAF_TIME;
+    // Leaves stir in a light breeze, more at the top of the crown than near the trunk;
+    // each tree keeps its own rhythm from where it stands.
+    s.vertexShader = 'uniform float leafTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      {vec4 root=modelMatrix*vec4(0.,0.,0.,1.);
+      #ifdef USE_INSTANCING
+        root=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+      #endif
+      float ph=root.x*.37+root.z*.23,lift=clamp(position.y*.18,0.,1.)*step(.001,abs(uv.x-.5));
+      transformed+=vec3(sin(leafTime*1.6+ph+position.y*.4),sin(leafTime*2.3+ph*1.7+position.x)*.5,sin(leafTime*1.3+ph*.8+position.z))*.045*lift;}`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n float mip=max(0.,log2(length(fwidth(vMapUv))*512.));diffuseColor.a*=1.+mip*.28;diffuseColor.rgb*=1.45;');
+      .replace('#include <map_fragment>', '#include <map_fragment>\n float mip=max(0.,log2(length(fwidth(vMapUv))*512.));diffuseColor.a*=1.+mip*.28;diffuseColor.rgb*=1.45;')
+      // Sunlight through the leaves: a crown seen against the sun glows yellow-green at its edges.
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        {vec3 toEye=normalize(vViewPosition);float back=pow(max(dot(-toEye,directionalLights[0].direction),0.),4.);
+         reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,1.05,.7)*directionalLights[0].color*back*.35;}
+      #endif`);
   };
   material.customProgramCacheKey = () => 'leaf'; return material;
 }
