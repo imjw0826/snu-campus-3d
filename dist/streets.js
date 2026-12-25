@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261225-c';
-import {roadWidth,isWalk} from './ground.js?v=20261225-c';
-import {regions,Approaches} from './native.js?v=20261225-c';
+import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261225-d';
+import {roadWidth,isWalk} from './ground.js?v=20261225-d';
+import {regions,Approaches} from './native.js?v=20261225-d';
 
 const C={asphalt:'#77756f',lane:'#7f7d77',paving:'#b9b4a8',plaza:'#c2b8a6',red:'#a4705c',dirt:'#a08e6e',kerb:'#cfccc4',step:'#bdb8ac',white:'#eceae2',yellow:'#e0a92e',rail:'#4b5355',tactile:'#dcae3c',deck:'#a8a59d',blue:'#2b5d9b',granite:'#dfddd6'};
 const TILE=200;
@@ -126,6 +126,12 @@ export class Streets {
     {const s=[best.x+best.nx*.4,best.z+best.nz*.4],m=[best.x+best.nx*2.6,best.z+best.nz*2.6],line=this.resample([s,...(way||(best.near&&best.near.score<45?[m,best.near.v]:[m]))],1.5);const half=b.area>500?1.7:1,r={half,id:'door'+b.id};if(line.length>1){const [L,R]=this.sides(line,half);for(let i=1;i<line.length;i++){if(Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])>4)continue;if(this.carriage.hit(line[i][0],line[i][1],-.1)||this.stairs.hit(line[i][0],line[i][1],0))break;this.terrain.drape(this.kit(...line[i]),[L[i-1],L[i],R[i],R[i-1]],.12,C.paving,PAT.paving);this.walks.add(line[i-1],line[i],half,r);}}}
     return best;
   }
+  // Paved landing from each mapped entrance out to the walkway in front of it.
+  landings(entrances){
+    for(const e of entrances){if(!this.terrain.inFine(e.x,e.z,6))continue;const ux=e.nz,uz=-e.nx,at=(o,s)=>[e.x+e.nx*o+ux*s,e.z+e.nz*o+uz*s];
+      for(let o=-.6;o<9;o+=.8){const m=at(o+.4,0);if(this.carriage.hit(m[0],m[1],.1)||this.stairs.hit(m[0],m[1],.1)||o>1&&(this.walks.hit(m[0],m[1],-.2)||this.insideBuilding(m[0],m[1])))break;if(o>3.4&&!this.nearWalk(e,o))break;this.terrain.drape(this.kit(...m),[at(o,-1.5),at(o+.8,-1.5),at(o+.8,1.5),at(o,1.5)],.115,C.paving,PAT.paving);}}
+  }
+  nearWalk(e,o){for(let k=o;k<9;k+=.8)if(this.walks.hit(e.x+e.nx*k,e.z+e.nz*k,0)||this.carriage.hit(e.x+e.nx*k,e.z+e.nz*k,0))return true;return false;}
   meshes(){const g=new THREE.Group();for(const k of this.kits.values())if(!k.empty)g.add(k.mesh(true,true));this.kits.clear();return g;}
 }
 const hashId=s=>{let h=7;for(const c of String(s))h=h*31+c.charCodeAt(0)|0;return Math.abs(h);};

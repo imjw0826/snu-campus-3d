@@ -1,28 +1,29 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261225-c';
-import { photoModel, hasPhotoModel, addPhotoParts } from './photo-models.js?v=20261225-c';
-import { mergeBuilding } from './optimize.js?v=20261225-c';
-import { roadsideTrees } from './landscape.js?v=20261225-c';
-import { inside, ringDistance, kitMaterial, PAT } from './mesh-kit.js?v=20261225-c';
-import { Ground, FINE, GRID, isWalk } from './ground.js?v=20261225-c';
-import { Streets } from './streets.js?v=20261225-c';
-import { Furniture, PROPS } from './furniture.js?v=20261225-c';
-import { Walker } from './walk.js?v=20261225-c';
-import { Relief, Solids, solidJob, solveAll } from './native.js?v=20261225-c';
-import { buildTown } from './town.js?v=20261225-c';
-import { linkStreets } from './links.js?v=20261225-c';
-import { findPassages, carve } from './passages.js?v=20261225-c';
-import { lite, release } from './device.js?v=20261225-c';
-import { Terrain } from './terrain.js?v=20261225-c';
-import { Post } from './post.js?v=20261225-c';
-import { LEAF_TIME, loadLeaves } from './foliage.js?v=20261225-c';
-import { quality, setQuality, MOODS, skyDome, skyPicture, applySky, skyLight } from './look.js?v=20261225-c';
-import { SHARED, loadSurfaces } from './surface.js?v=20261225-c';
-import { People } from './people.js?v=20261225-c';
-import { buildWear } from './wear.js?v=20261225-c';
-import { Traffic } from './traffic.js?v=20261225-c';
-import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261225-c';
+import { createBuildingStructure } from './building-structures.js?v=20261225-d';
+import { photoModel, hasPhotoModel, addPhotoParts } from './photo-models.js?v=20261225-d';
+import { mergeBuilding } from './optimize.js?v=20261225-d';
+import { roadsideTrees } from './landscape.js?v=20261225-d';
+import { inside, ringDistance, kitMaterial, PAT } from './mesh-kit.js?v=20261225-d';
+import { Ground, FINE, GRID, isWalk, smoothWays } from './ground.js?v=20261225-d';
+import { Streets } from './streets.js?v=20261225-d';
+import { Furniture, PROPS } from './furniture.js?v=20261225-d';
+import { Walker } from './walk.js?v=20261225-d';
+import { Relief, Solids, solidJob, solveAll } from './native.js?v=20261225-d';
+import { buildTown } from './town.js?v=20261225-d';
+import { linkStreets } from './links.js?v=20261225-d';
+import { findPassages, carve } from './passages.js?v=20261225-d';
+import { lite, release } from './device.js?v=20261225-d';
+import { Terrain } from './terrain.js?v=20261225-d';
+import { Post } from './post.js?v=20261225-d';
+import { LEAF_TIME, loadLeaves } from './foliage.js?v=20261225-d';
+import { quality, setQuality, MOODS, skyDome, skyPicture, applySky, skyLight } from './look.js?v=20261225-d';
+import { SHARED, loadSurfaces } from './surface.js?v=20261225-d';
+import { People } from './people.js?v=20261225-d';
+import { buildWear } from './wear.js?v=20261225-d';
+import { Traffic } from './traffic.js?v=20261225-d';
+import { buildDetails, mappedEntrances } from './details.js?v=20261225-d';
+import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261225-d';
 // Neutral tone curve without its dark offset, which turned brown brick bright red:
 // colours below the shoulder reach the screen as they were read from the photos.
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 color ) {
@@ -87,7 +88,7 @@ export class CampusRenderer {
     // The fine grid levels the ground under roads and buildings; everything in
     // the walkable area stands on it, the wider model keeps the 10 m terrain.
     // Loose ends of the mapped ways are joined first, then the ground follows them.
-    const linked=linkStreets(data);data.streets=linked.streets;this.router=linked.router;
+    const linked=linkStreets(data);data.streets=smoothWays(linked.streets);this.router=linked.router;
     this.ground=new Ground({...data,roads:data.streets},this.terrain);
     this.terrain.excavate(data.buildings.filter(b=>!b.parent));
     for(const b of data.buildings)if(!b.parent)b.low=Math.min(b.base,this.ground.lowest(b.footprint));
@@ -129,10 +130,11 @@ export class CampusRenderer {
     await step('길과 보도를 까는 중');this.streets.build();
     const town=buildTown(all,this.ground.dem===T?{contains:(x,z)=>T.contains(x,z),heightAt:(x,z)=>this.ground.height(x,z)}:T);this.town=new THREE.Group();this.town.add(...town.meshes);
     (await solving).forEach(({mask,floor},i)=>{const b=near[i];b.mask=mask;if(floor.length)b.floor=floor;this.router.stamp3d(mask);});
-    this.doors=new Map(site.buildings.map(b=>[b,this.streets.doorway(b)]));this.streetMeshes=this.streets.meshes();this.scene.add(this.streetMeshes,this.town);
+    this.doors=new Map(site.buildings.map(b=>[b,this.streets.doorway(b)]));this.entrances=mappedEntrances(site);this.streets.landings(this.entrances);this.streetMeshes=this.streets.meshes();this.scene.add(this.streetMeshes,this.town);
     await step('나무와 벤치를 놓는 중');this.createTrees();
     this.walker=new Walker(this,{terrain:this.ground,solver:new Solids(new Relief(...relief)),streets:this.streets,buildings:site.buildings,blocks:town.blocks,solids:this.props.solids,water:all.land.filter(l=>l.type==='water')});
-    this.people=new People(this.walker,this.streets,this.ground,this.doors);this.wear=buildWear(this.streets,this.ground,this.props.planted.broad.filter(t=>t[4]));this.traffic=new Traffic(this.streets,this.ground,PROPS);this.scene.add(this.people.group,this.wear.group,this.traffic.group);
+    this.details=buildDetails(site,this.streets,this.ground,this.walker,this.entrances);this.props.lampAt.push(...this.details.lamps);
+    this.people=new People(this.walker,this.streets,this.ground,this.doors);this.wear=buildWear(this.streets,this.ground,this.props.planted.broad.filter(t=>t[4]));this.traffic=new Traffic(this.streets,this.ground,PROPS);this.scene.add(this.people.group,this.wear.group,this.traffic.group,this.details.group);
     this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(this.container);this.resize();this.reset();this.renderer.setAnimationLoop(()=>this.frame());
   }
   isVisible(object){for(let item=object;item;item=item.parent)if(!item.visible)return false;return true;}
@@ -217,7 +219,7 @@ export class CampusRenderer {
   createTrees(){
     const plan=planting(this.data,roadsideTrees(this.data,900)),near=q=>this.ground.inFine(q[0],q[1],2),far={};
     for(const k of ['broad','conifer','shrub'])far[k]=plan[k].filter(q=>!near(q));
-    this.props=new Furniture(this.site,this.ground,this.streets,this.doors,{broad:plan.broad.filter(near),conifer:plan.conifer.filter(near),shrub:plan.shrub.filter(near)});
+    this.props=new Furniture(this.site,this.ground,this.streets,this.doors,this.entrances,{broad:plan.broad.filter(near),conifer:plan.conifer.filter(near),shrub:plan.shrub.filter(near)});
     // Same trees twice: light ones for the map, detailed ones around a walker.
     const mapTrees=trees(this.props.planted,this.ground).group;this.mapTrees=mapTrees;
     this.farTrees=trees(far,this.terrain).group;this.trees=new THREE.Group();this.trees.add(this.farTrees,mapTrees,this.props.extra);this.scene.add(this.trees);
@@ -374,11 +376,11 @@ export class CampusRenderer {
     const door=b&&this.doors.get(b),g=this.props.gateAt;
     if(door)this.walker.enter(door.x+door.nx*9,door.z+door.nz*9,Math.atan2(door.nx,door.nz));
     else{const x=g.x-g.uz*34,z=g.z+g.ux*34,campus=[-330,-560],flip=Math.hypot(x-campus[0],z-campus[1])<Math.hypot(g.x*2-x-campus[0],g.z*2-z-campus[1]),px=flip?g.x*2-x:x,pz=flip?g.z*2-z:z;this.walker.enter(px,pz,Math.atan2(px-g.x,pz-g.z));}
-    this.walker.cinema=cinema;this.sky.visible=this.people.group.visible=this.wear.group.visible=this.traffic.group.visible=true;this.lastWalk=0;this.lampsAt=null;this.people.filled=this.traffic.filled=false;this.mapTrees.visible=false;this.daylight();this.prepare();this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    this.walker.cinema=cinema;this.sky.visible=this.people.group.visible=this.wear.group.visible=this.traffic.group.visible=this.details.group.visible=true;this.lastWalk=0;this.lampsAt=null;this.people.filled=this.traffic.filled=false;this.mapTrees.visible=false;this.daylight();this.prepare();this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
     const c=this.sun.shadow.camera,reach=this.hq&&!lite?130:95;Object.assign(c,{left:-reach,right:reach,top:reach,bottom:-reach,near:20,far:700});c.updateProjectionMatrix();this.sun.shadow.normalBias=.09;for(const {el} of this.labelElements)el.hidden=true;this.scatterAt=null;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;if(lite)this.lighten(true);
   }
   stopWalk(){
-    this.walking=false;if(lite)this.lighten(false);this.walker.leave();this.controls.enabled=true;this.sky.visible=this.people.group.visible=this.wear.group.visible=this.traffic.group.visible=false;SHARED.kSkyAt.value.z=0;this.mapTrees.visible=true;this.scene.environmentIntensity=0;this.hemi.intensity=2.1;this.hemi.color.set('#eef4f8');this.hemi.groundColor.set('#8a9478');this.sun.intensity=2.35;this.sun.color.set('#fff3df');this.renderer.toneMappingExposure=.85;Object.assign(this.scene.fog,{near:1e6,far:2e6});this.scene.background=new THREE.Color('#d6e3ea');this.thin(null);this.metre=null;this.props.scatter.update(null);this.props.lawn(null);this.lawnAt=null;this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    this.walking=false;if(lite)this.lighten(false);this.walker.leave();this.controls.enabled=true;this.sky.visible=this.people.group.visible=this.wear.group.visible=this.traffic.group.visible=this.details.group.visible=false;SHARED.kSkyAt.value.z=0;this.mapTrees.visible=true;this.scene.environmentIntensity=0;this.hemi.intensity=2.1;this.hemi.color.set('#eef4f8');this.hemi.groundColor.set('#8a9478');this.sun.intensity=2.35;this.sun.color.set('#fff3df');this.renderer.toneMappingExposure=.85;Object.assign(this.scene.fog,{near:1e6,far:2e6});this.scene.background=new THREE.Color('#d6e3ea');this.thin(null);this.metre=null;this.props.scatter.update(null);this.props.lawn(null);this.lawnAt=null;this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
     const c=this.sun.shadow.camera;Object.assign(c,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});c.updateProjectionMatrix();this.sun.shadow.normalBias=this.overviewSun.bias;this.sun.position.copy(this.overviewSun.position);this.sun.target.position.set(0,this.groundLevel,0);this.sun.target.updateMatrixWorld();
     this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;
     const p=this.walker.pos.clone();this.controls.target.copy(p);this.camera.position.copy(p).add(new THREE.Vector3(-.65,.95,1).normalize().multiplyScalar(3000));this.camera.zoom=9;this.camera.updateProjectionMatrix();this.needsRender=true;
@@ -438,8 +440,8 @@ export class CampusRenderer {
     else{const r=this.renderer.getPixelRatio();if(r>.8)this.renderer.setPixelRatio(Math.max(.8,r-.15));}
   }
   walkFrame(){
-    const w=this.walker,now=performance.now();w.update(now);LEAF_TIME.value=now/1000%3600;const p=w.pos,step=2;this.sun.target.position.set(Math.round(p.x/step)*step,Math.round(p.y/step)*step,Math.round(p.z/step)*step);this.sun.target.updateMatrixWorld();this.sun.position.copy(this.sun.target.position).add(this.walkSun);
-    this.sky.position.copy(w.camera.position);const dt=Math.min(.05,(now-(this.lastWalk||now))/1000);this.lastWalk=now;this.people.update(dt,w.camera);this.traffic.update(dt,p);if(!this.lampsAt||this.lampsAt.distanceTo(p)>4){this.lampsAt=p.clone();this.lightLamps(p);this.wear.update(p);}if(!this.scatterAt||this.scatterAt.distanceTo(p)>15){this.scatterAt=p.clone();this.props.scatter.update(p);this.thin(p);if(lite)this.nearby(p);}
+    const w=this.walker,now=performance.now();w.update(now);LEAF_TIME.value=SHARED.kTime.value=now/1000%3600;const p=w.pos,step=2;this.sun.target.position.set(Math.round(p.x/step)*step,Math.round(p.y/step)*step,Math.round(p.z/step)*step);this.sun.target.updateMatrixWorld();this.sun.position.copy(this.sun.target.position).add(this.walkSun);
+    this.sky.position.copy(w.camera.position);const dt=Math.min(.05,(now-(this.lastWalk||now))/1000);this.lastWalk=now;this.people.update(dt,w.camera);this.traffic.update(dt,p);if(!this.lampsAt||this.lampsAt.distanceTo(p)>4){this.lampsAt=p.clone();this.lightLamps(p);this.wear.update(p);}this.details.update(p,now/1000,SHARED.kSkyAt.value.z);if(!this.scatterAt||this.scatterAt.distanceTo(p)>15){this.scatterAt=p.clone();this.props.scatter.update(p);this.thin(p);if(lite)this.nearby(p);}
     if(!this.lawnAt||this.lawnAt.distanceTo(p)>3){this.lawnAt=p.clone();this.props.lawn(p);}
     this.tick=(this.tick||0)+1;if(this.tick%(lite?3:2)===0)this.renderer.shadowMap.needsUpdate=true;if(lite)this.steady(performance.now());
     this.draw(w.camera,true);this.onTick?.(w);

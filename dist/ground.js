@@ -1,7 +1,7 @@
-import { lite, release, releaseImage } from './device.js?v=20261225-c';
+import { lite, release, releaseImage } from './device.js?v=20261225-d';
 import * as THREE from 'three';
-import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261225-c';
-import {shapeGround} from './native.js?v=20261225-c';
+import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261225-d';
+import {shapeGround} from './native.js?v=20261225-d';
 
 // Fine 5 m grid over the campus, laid on the 10 m elevation model of terrain.js. Buildings,
 // playing fields and ponds are level pads; the ground between them is relaxed
@@ -83,3 +83,13 @@ export class Ground {
 export {Kit};
 export const GRID={x0:X0,z0:Z0,step:STEP,cols:NX,rows:NZ};
 export const FINE={x0:X0,z0:Z0,x1:X0+(NX-1)*STEP,z1:Z0+(NZ-1)*STEP};
+
+// Mapped lines have straight pieces between far-apart points. Curves are rounded
+// with a spline that still passes through every mapped point; real corners stay.
+export function smoothWays(roads){
+  return roads.map(r=>{
+    if(r.area||r.type==='steps'||r.footway==='crossing'||r.points.length<3)return r;const p=r.points,walk=isWalk(r.type),turn=i=>{if(i<1||i>p.length-2)return 0;const a=Math.atan2(p[i][1]-p[i-1][1],p[i][0]-p[i-1][0]),b=Math.atan2(p[i+1][1]-p[i][1],p[i+1][0]-p[i][0]),d=Math.abs(b-a);return Math.min(d,Math.PI*2-d);},T=p.map((_,i)=>turn(i)),sharp=walk?.7:1.15,out=[p[0]];
+    for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l>3.5&&Math.max(T[i-1],T[i])>.05){const u=[(b[0]-a[0])/l,(b[1]-a[1])/l],lean=(j,q,s)=>{if(j<1||j>p.length-2||T[j]>sharp)return u;const c=p[j-1],d=p[j+1],m=Math.hypot(d[0]-c[0],d[1]-c[1])||1,e=Math.hypot(q[0]-c[0],q[1]-c[1])||1,f=Math.hypot(d[0]-q[0],d[1]-q[1])||1,x=(q[0]-c[0])/e*f+(d[0]-q[0])/f*e,z=(q[1]-c[1])/e*f+(d[1]-q[1])/f*e,k=Math.hypot(x,z)||m;return [x/k,z/k];},A=lean(i-1,a),B=lean(i,b),n=Math.min(12,Math.ceil(l/2.5));
+      for(let k=1;k<n;k++){const t=k/n,s=t*t,c=s*t,h1=c-2*s+t,h2=c-s,h3=3*s-2*c;out.push([a[0]+(b[0]-a[0])*h3+(A[0]*h1+B[0]*h2)*l,a[1]+(b[1]-a[1])*h3+(A[1]*h1+B[1]*h2)*l]);}}out.push(b);}
+    return {...r,points:out};});
+}
