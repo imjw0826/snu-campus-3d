@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { patterned } from './mesh-kit.js?v=20261225-b';
+import { patterned } from './mesh-kit.js?v=20261225-c';
 
 // Each building model is drawn from hundreds of small meshes. Drawing them one
 // by one costs one GPU call each (about 65,000 for the campus), which is what

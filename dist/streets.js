@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261225-b';
-import {roadWidth,isWalk} from './ground.js?v=20261225-b';
-import {regions,Approaches} from './native.js?v=20261225-b';
+import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261225-c';
+import {roadWidth,isWalk} from './ground.js?v=20261225-c';
+import {regions,Approaches} from './native.js?v=20261225-c';
 
 const C={asphalt:'#77756f',lane:'#7f7d77',paving:'#b9b4a8',plaza:'#c2b8a6',red:'#a4705c',dirt:'#a08e6e',kerb:'#cfccc4',step:'#bdb8ac',white:'#eceae2',yellow:'#e0a92e',rail:'#4b5355',tactile:'#dcae3c',deck:'#a8a59d',blue:'#2b5d9b',granite:'#dfddd6'};
 const TILE=200;
@@ -56,13 +56,13 @@ export class Streets {
     this.ribbon(r.points,r.half,.04,C.asphalt,PAT.asphalt);for(const p of [r.points[0],r.points.at(-1)])this.disc(p[0],p[1],r.half*.98,.04,C.asphalt,PAT.asphalt);
     const pts=this.resample(r.points,2),[L,R]=this.sides(pts,r.half),[Lo,Ro]=this.sides(pts,r.half+.2),wide=r.half>=2.9&&r.service!=='parking_aisle';
     const [Li,Ri]=this.sides(pts,r.half-.35),[Lj,Rj]=this.sides(pts,r.half-.5);
-    const strip=(p,q,i,lift,color)=>this.terrain.drape(this.kit(...pts[i]),[p[i-1],p[i],q[i],q[i-1]],lift,color,0);
+    const strip=(p,q,i,lift,color,pat=0)=>this.terrain.drape(this.kit(...pts[i]),[p[i-1],p[i],q[i],q[i-1]],lift,color,pat);
     const lines=[];if(wide){const lanes=r.lanes||(r.oneway?1:2);if(!r.oneway&&lanes>=2){lines.push([.1,.24,'yellow',0],[-.24,-.1,'yellow',0]);}const each=r.half*2/lanes;for(let k=1;k<lanes;k++){const o=-r.half+each*k;if(!r.oneway&&Math.abs(o)<.5)continue;lines.push([o-.07,o+.07,'white',1]);}}
     const rails=lines.map(([a,b,c,dash])=>[this.sides(pts,a)[0],this.sides(pts,b)[0],c,dash]);
     for(let i=1;i<pts.length;i++){const m=[(pts[i-1][0]+pts[i][0])/2,(pts[i-1][1]+pts[i][1])/2],cross=this.crossings.hit(m[0],m[1],1.8),junction=this.carriage.hit(m[0],m[1],-.6,r,true);
-      if(!cross&&!junction)for(const [a,b,c,dash] of rails)if(!dash||i%4<2)strip(a,b,i,.055,C[c]);
+      if(!cross&&!junction)for(const [a,b,c,dash] of rails)if(!dash||i%4<2)strip(a,b,i,.055,C[c],PAT.paint);
       for(const [e,o,j,q] of [[L,Lo,Li,Lj],[R,Ro,Ri,Rj]]){const x=(o[i-1][0]+o[i][0])/2,z=(o[i-1][1]+o[i][1])/2;if(this.carriage.hit(x,z,.05,r)||this.insideBuilding(x,z))continue;const drop=this.crossings.hit(x,z,.3)||this.stairs.hit(x,z,0);
-        this.kerb(e[i-1],e[i],o[i],o[i-1],drop?.05:.17);if(wide&&!cross)strip(j,q,i,.055,C.yellow);}}
+        this.kerb(e[i-1],e[i],o[i],o[i-1],drop?.05:.17);if(wide&&!cross)strip(j,q,i,.055,C.yellow,PAT.paint);}}
   }
   kerb(a,b,c,d,up){const k=this.kit(a[0],a[1]),y=p=>this.h(p[0],p[1]),v=(p,o)=>[p[0],y(p)+o,p[1]];const n=[a[0]-d[0],0,a[1]-d[1]];k.face([v(a,up),v(b,up),v(c,up),v(d,up)],C.kerb,PAT.stone,[0,1,0]);k.face([v(a,-.1),v(b,-.1),v(b,up),v(a,up)],C.kerb,PAT.stone,n);k.face([v(d,-.1),v(c,-.1),v(c,up),v(d,up)],C.kerb,PAT.stone,[-n[0],0,-n[2]]);}
   footway(r){
@@ -74,7 +74,7 @@ export class Streets {
   }
   zebra(r){
     const pts=this.resample(r.points,.45);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/l*1.7,nz=(b[0]-a[0])/l*1.7,quad=[[a[0]+nx,a[1]+nz],[b[0]+nx,b[1]+nz],[b[0]-nx,b[1]-nz],[a[0]-nx,a[1]-nz]];
-      if(this.carriage.hit(m[0],m[1],-.2)){if(i%2)this.terrain.drape(this.kit(...m),quad,.06,C.white,0);}else this.terrain.drape(this.kit(...m),quad,.075,this.carriage.hit(m[0],m[1],1.1)?C.tactile:C.paving,PAT.paving);}
+      if(this.carriage.hit(m[0],m[1],-.2)){if(i%2)this.terrain.drape(this.kit(...m),quad,.06,C.white,PAT.paint);}else this.terrain.drape(this.kit(...m),quad,.075,this.carriage.hit(m[0],m[1],1.1)?C.tactile:C.paving,PAT.paving);}
   }
   steps(r){
     for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.4)continue;const ha=this.h(...a),hb=this.h(...b),n=Math.max(2,Math.min(Math.round(l/.32),Math.max(Math.ceil(Math.abs(hb-ha)/.17),Math.round(l/1.5)))),ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l,k=this.kit(...a);
@@ -94,7 +94,7 @@ export class Streets {
     const q=openRing(p.points),k=this.kit(...q[0]);this.terrain.drapePolygon(k,q,.035,C.asphalt,PAT.asphalt);let best=0,e=0;for(let i=0;i<q.length;i++){const l=Math.hypot(q[(i+1)%q.length][0]-q[i][0],q[(i+1)%q.length][1]-q[i][1]);if(l>best){best=l;e=i;}}
     const a=q[e],b=q[(e+1)%q.length],l=best,ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l,s=ringSign(q),nx=-s*uz,nz=s*ux,rand=random(Math.round(a[0]*7+a[1]*3));p.bays=[];
     for(let row=0;row<10;row++){const o=.6+Math.floor(row/2)*16.4+(row%2)*11;for(let u=.8;u<l-2.4;u+=2.55){const at=(du,dv)=>[a[0]+ux*(u+du)+nx*(o+dv),a[1]+uz*(u+du)+nz*(o+dv)],c=[at(0,0),at(2.45,0),at(2.45,4.9),at(0,4.9)];if(!c.every(v=>inside(v[0],v[1],q)&&!this.insideBuilding(v[0],v[1])))continue;
-      for(const d of [0,2.45])this.terrain.drape(k,[at(d-.05,0),at(d+.05,0),at(d+.05,4.9),at(d-.05,4.9)],.05,C.white,0);if(rand()<.62){const m=at(1.22,2.45);p.bays.push([m[0],m[1],Math.atan2(nx,nz)+(rand()<.5?Math.PI:0)]);}}}
+      for(const d of [0,2.45])this.terrain.drape(k,[at(d-.05,0),at(d+.05,0),at(d+.05,4.9),at(d-.05,4.9)],.05,C.white,PAT.paint);if(rand()<.62){const m=at(1.22,2.45);p.bays.push([m[0],m[1],Math.atan2(nx,nz)+(rand()<.5?Math.PI:0)]);}}}
   }
   pitch(l){
     const q=openRing(l.points),k=this.kit(...q[0]),big=l.sport==='soccer'&&q.length>10,tennis=l.sport==='tennis',color=big?'#5f8d4e':tennis?'#3f7f6d':l.sport==='basketball'?'#9a5a45':'#6f9355';
@@ -102,7 +102,7 @@ export class Streets {
     const sgn=ringSign(q),scaled=(f)=>{const c=q.reduce((a,p)=>[a[0]+p[0]/q.length,a[1]+p[1]/q.length],[0,0]);return q.map(p=>{const d=Math.hypot(p[0]-c[0],p[1]-c[1]);return [c[0]+(p[0]-c[0])*(1-f/d),c[1]+(p[1]-c[1])*(1-f/d)];});};
     const ring=(pts,w,lift,c)=>{const n=pts.length,cx=pts.reduce((s,p)=>s+p[0]/n,0),cz=pts.reduce((s,p)=>s+p[1]/n,0);for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n],f=p=>{const d=Math.hypot(p[0]-cx,p[1]-cz)||1;return [p[0]-(p[0]-cx)/d*w,p[1]-(p[1]-cz)/d*w];};this.terrain.drape(k,[a,b,f(b),f(a)],lift,c,0);}};
     if(big){this.terrain.drapePolygon(k,scaled(9.6),.05,color,PAT.grass);for(let i=0;i<7;i++)ring(scaled(.4+i*1.3),.09,.07,C.white);}
-    else{ring(scaled(.6),.1,.055,C.white);if(q.length===4){const m=(a,b,t=.5)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],L=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1])>Math.hypot(q[2][0]-q[1][0],q[2][1]-q[1][1]),a=L?m(q[0],q[1]):m(q[1],q[2]),b=L?m(q[3],q[2]):m(q[0],q[3]),d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ox=-(b[1]-a[1])/d*.06,oz=(b[0]-a[0])/d*.06,y=this.h(...a);this.terrain.drape(k,[[a[0]+ox,a[1]+oz],[b[0]+ox,b[1]+oz],[b[0]-ox,b[1]-oz],[a[0]-ox,a[1]-oz]],.055,C.white,0);
+    else{ring(scaled(.6),.1,.055,C.white);if(q.length===4){const m=(a,b,t=.5)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],L=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1])>Math.hypot(q[2][0]-q[1][0],q[2][1]-q[1][1]),a=L?m(q[0],q[1]):m(q[1],q[2]),b=L?m(q[3],q[2]):m(q[0],q[3]),d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ox=-(b[1]-a[1])/d*.06,oz=(b[0]-a[0])/d*.06,y=this.h(...a);this.terrain.drape(k,[[a[0]+ox,a[1]+oz],[b[0]+ox,b[1]+oz],[b[0]-ox,b[1]-oz],[a[0]-ox,a[1]-oz]],.055,C.white,PAT.paint);
       if(tennis){k.beam([a[0],y+.95,a[1]],[b[0],y+.95,b[1]],.03,'#eef0ec',0,.07);for(let u=0;u<=d;u+=.28){const x=a[0]+(b[0]-a[0])*u/d,z=a[1]+(b[1]-a[1])*u/d;k.beam([x,y+.06,z],[x,y+.93,z],.014,'#2f3a36');}for(let u=.12;u<.9;u+=.2)k.beam([a[0],y+u,a[1]],[b[0],y+u,b[1]],.012,'#2f3a36');for(const p of [a,b])k.beam([p[0],y,p[1]],[p[0],y+1.05,p[1]],.08,'#3a4b45');for(let i=0;i<q.length;i++){const u=q[i],v=q[(i+1)%q.length];this.rail(u,v,this.h(...u),this.h(...v),k,'#3e6f58',3,6);}}
       if(l.sport==='basketball')for(const e of L?[[q[1],q[2]],[q[0],q[3]]]:[[q[0],q[1]],[q[3],q[2]]]){const c=m(...e);k.beam([c[0],y,c[1]],[c[0],y+3.4,c[1]],.16,C.rail);const g=m(c,m(a,b),.09);k.beam([c[0],y+3.3,c[1]],[g[0],y+3.3,g[1]],.1,C.rail);k.beam([g[0]+(e[1][0]-e[0][0])/16,y+3.4,g[1]+(e[1][1]-e[0][1])/16],[g[0]-(e[1][0]-e[0][0])/16,y+3.4,g[1]-(e[1][1]-e[0][1])/16],.06,C.white,0,1.05);}}}
   }

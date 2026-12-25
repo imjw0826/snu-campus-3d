@@ -1,10 +1,10 @@
-import { campus as data, profiles, photos } from './data/map-data.js?v=20261225-b';
-import { CampusRenderer } from './renderer.js?v=20261225-b';
-import { WalkHud } from './walk-hud.js?v=20261225-b';
-import { lite } from './device.js?v=20261225-b';
-import { quality } from './look.js?v=20261225-b';
-import { loadNative } from './native.js?v=20261225-b';
-import { estimatedModels, modelKey } from './building-structures.js?v=20261225-b';
+import { campus as data, profiles, photos } from './data/map-data.js?v=20261225-c';
+import { CampusRenderer } from './renderer.js?v=20261225-c';
+import { WalkHud } from './walk-hud.js?v=20261225-c';
+import { lite } from './device.js?v=20261225-c';
+import { quality } from './look.js?v=20261225-c';
+import { loadNative } from './native.js?v=20261225-c';
+import { estimatedModels, modelKey } from './building-structures.js?v=20261225-c';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
@@ -214,6 +214,7 @@ function setView(view) {
 
 /* ---------- on-foot mode ---------- */
 function startWalk(b) {
+  document.body.classList.remove('is-intro');
   selected = null; closeInspector(); markActive(); closeSidebar(false);
   setSegment('view', '3d'); $('#detail-toggle').checked = true; $('#detail-toggle').disabled = false;
   document.body.classList.add('is-walking');
@@ -221,7 +222,7 @@ function startWalk(b) {
 }
 function stopWalk() {
   if (!viewer.walking) return;
-  document.body.classList.remove('is-walking'); hud.hide(); viewer.stopWalk();
+  document.body.classList.remove('is-walking', 'is-intro'); hud.hide(); viewer.stopWalk();
 }
 
 /* ---------- mobile sidebar (sheet) ---------- */
@@ -237,13 +238,14 @@ function closeSidebar(restoreFocus = true) {
 
 /* ---------- loading and error states ---------- */
 function hideLoading() {
+  $('#intro-actions').hidden = false;
   const loading = $('#loading');
   const fade = animate(loading, [{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: 'ease-in-out', fill: 'forwards' });
   if (!fade) { loading.hidden = true; return; }
   fade.onfinish = () => { loading.hidden = true; fade.cancel(); };
 }
 function showError(text = '인터넷 연결과 브라우저의 WebGL 지원 여부를 확인한 뒤 새로고침해 주세요.') {
-  $('#loading').hidden = true;
+  $('#loading').hidden = true; document.body.classList.remove('is-intro');
   $('#building-list').innerHTML = '';
   const box = $('#map-error');
   box.hidden = false;
@@ -259,7 +261,10 @@ async function init() {
   // A phone may take the graphics back when memory runs short; the page has to start again then.
   if (lite) viewer.renderer.domElement.addEventListener('webglcontextlost', () => showError('기기의 그래픽 메모리가 부족해 화면이 멈췄습니다. 다른 앱이나 탭을 닫고 다시 시도해 주세요.'));
   await viewer.build(text => { $('#loading-step').textContent = text; });
-  hud = new WalkHud($('#walk-hud'), viewer, viewer.site, stopWalk); listBuildings(true); hideLoading();
+  hud = new WalkHud($('#walk-hud'), viewer, viewer.site, stopWalk); listBuildings(true);
+  // The start screen is the campus itself: a slow look at the main gate.
+  $('#intro-walk').onclick = () => startWalk(null); $('#intro-map').onclick = () => { stopWalk(); setScope('all'); };
+  viewer.startWalk(null, null, true); await Promise.race([viewer.prepare(), new Promise(r => setTimeout(r, 2500))]); hideLoading(); document.body.classList.add('is-ready');
   $('#walk').disabled = false; $('#walk').onclick = () => startWalk(null);
   $('#building-list').addEventListener('click', e => { const row = e.target.closest('[data-id]'); if (row) selectBuilding(row.dataset.id); });
   $('#search').addEventListener('input', () => listBuildings());
@@ -280,7 +285,7 @@ async function init() {
   $('#north').onclick = () => viewer.north();
   $('#reset-view').onclick = () => setScope('all');
   document.addEventListener('keydown', e => {
-    if (viewer.walking) { if (e.key === 'Escape') stopWalk(); return; }
+    if (viewer.walking) { if (e.key === 'Escape') stopWalk(); else if (e.key === 'Enter' && document.body.classList.contains('is-intro') && document.activeElement === document.body) startWalk(null); return; }
     if (e.key === 'Escape') { closeSidebar(); deselect(); }
     else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) {
       e.preventDefault(); if (mobile.matches) openSidebar(); $('#search').focus(); $('#search').select();
