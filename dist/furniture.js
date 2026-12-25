@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import {regions} from './native.js?v=20261225-a';
-import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261225-a';
-import {PLANTS,TUFT,leafMaterial} from './foliage.js?v=20261225-a';
-import {buildGate} from './gate.js?v=20261225-a';
-import {isWalk} from './ground.js?v=20261225-a';
-import { lite, release, releaseImage } from './device.js?v=20261225-a';
+import {regions} from './native.js?v=20261225-b';
+import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261225-b';
+import {PLANTS,TUFT,leafMaterial} from './foliage.js?v=20261225-b';
+import {buildGate} from './gate.js?v=20261225-b';
+import {isWalk} from './ground.js?v=20261225-b';
+import { lite, release, releaseImage } from './device.js?v=20261225-b';
 
 const TREES=PLANTS;
 const shape=fn=>{const k=new Kit();fn(k);return k.geometry();};

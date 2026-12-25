@@ -1,9 +1,10 @@
-import { campus as data, profiles, photos } from './data/map-data.js?v=20261225-a';
-import { CampusRenderer } from './renderer.js?v=20261225-a';
-import { WalkHud } from './walk-hud.js?v=20261225-a';
-import { lite } from './device.js?v=20261225-a';
-import { loadNative } from './native.js?v=20261225-a';
-import { estimatedModels, modelKey } from './building-structures.js?v=20261225-a';
+import { campus as data, profiles, photos } from './data/map-data.js?v=20261225-b';
+import { CampusRenderer } from './renderer.js?v=20261225-b';
+import { WalkHud } from './walk-hud.js?v=20261225-b';
+import { lite } from './device.js?v=20261225-b';
+import { quality } from './look.js?v=20261225-b';
+import { loadNative } from './native.js?v=20261225-b';
+import { estimatedModels, modelKey } from './building-structures.js?v=20261225-b';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
@@ -272,6 +273,8 @@ async function init() {
   $$('[data-scope]').forEach(el => el.onclick = () => setScope(el.dataset.scope));
   $$('[data-view]').forEach(el => el.onclick = () => setView(el.dataset.view));
   $('#detail-toggle').onchange = e => { viewer.setDetail(e.target.checked); viewer.select(selected); renderInspector(); };
+  $('#quality-toggle').checked = quality.high;
+  $('#quality-toggle').onchange = e => viewer.setQuality(e.target.checked);
   $('#zoom-in').onclick = () => viewer.zoom(1.35);
   $('#zoom-out').onclick = () => viewer.zoom(1 / 1.35);
   $('#north').onclick = () => viewer.north();

@@ -1,7 +1,7 @@
-import { lite, release, releaseImage } from './device.js?v=20261225-a';
+import { lite, release, releaseImage } from './device.js?v=20261225-b';
 import * as THREE from 'three';
-import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261225-a';
-import {shapeGround} from './native.js?v=20261225-a';
+import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261225-b';
+import {shapeGround} from './native.js?v=20261225-b';
 
 // Fine 5 m grid over the campus, laid on the 10 m elevation model of terrain.js. Buildings,
 // playing fields and ponds are level pads; the ground between them is relaxed

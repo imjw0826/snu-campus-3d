@@ -171,6 +171,25 @@ export function planting(data,roadside){
   roadside.forEach(([x,z],i)=>broad.push([x,z,.75+rnd(i*19)*.3,i*7919,true]));
   return {broad,conifer,shrub};
 }
+// Distant crowns are simple solids; shading them as rounded, lumpy masses of
+// leaves (light and dark clumps, a soft round normal) makes them read as trees.
+function foliageMass(material){
+  material.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 vMassN;varying vec3 vMassP;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      {mat4 im=modelMatrix;
+      #ifdef USE_INSTANCING
+        im=modelMatrix*instanceMatrix;
+      #endif
+      vMassN=normalize(mat3(viewMatrix)*mat3(im)*normalize(position*vec3(1.,.55,1.)+vec3(0.,.25,0.)));vMassP=(im*vec4(position,1.)).xyz;}`);
+    s.fragmentShader='varying vec3 vMassN;varying vec3 vMassP;\nfloat mH(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\nfloat mN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(mH(i),mH(i+vec3(1,0,0)),f.x),mix(mH(i+vec3(0,1,0)),mH(i+vec3(1,1,0)),f.x),f.y),mix(mix(mH(i+vec3(0,0,1)),mH(i+vec3(1,0,1)),f.x),mix(mH(i+vec3(0,1,1)),mH(i+vec3(1,1,1)),f.x),f.y),f.z);}\n'+s.fragmentShader
+      .replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+      float mass=mN(vMassP*.9)*.6+mN(vMassP*2.3)*.4;
+      {vec2 dh=vec2(dFdx(mass),dFdy(mass))*1.4;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);normal=normalize(vMassN);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);normal=normalize(abs(det)*normal-sign(det)*(dh.x*r1+dh.y*r2));}`)
+      .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=.62+.62*(mN(vMassP*.9)*.6+mN(vMassP*2.3)*.4);');
+  };
+  material.customProgramCacheKey=()=>'foliage-mass';
+  return material;
+}
 const rnd=s=>(hash(s)%10000)/10000;
 export function trees({broad,conifer,shrub},terrain){
   const trunks=[];
@@ -178,7 +197,7 @@ export function trees({broad,conifer,shrub},terrain){
   const leaf=['#4f7a3c','#5c8645','#46703a','#668f4b','#577f3f','#6b8f45','#4a6f37'];
   const pine=['#3c6a3d','#447245','#386339','#4a7843'];
   const make=(geo,mat,list,fn)=>{const im=new THREE.InstancedMesh(geo,mat,Math.max(1,list.length));im.count=list.length;list.forEach((t,i)=>fn(im,t,i));if(im.instanceColor)im.instanceColor.needsUpdate=true;im.castShadow=true;im.receiveShadow=true;group.add(im);return im;};
-  const mat=new THREE.MeshStandardMaterial({roughness:.95,flatShading:true});
+  const mat=foliageMass(new THREE.MeshStandardMaterial({roughness:.95,flatShading:true}));
   make(new THREE.IcosahedronGeometry(1,0),mat,broad,(im,[x,z,s,seed,lone],i)=>{
     const y=terrain.heightAt(x,z),r=(lone?2.6:3.4)*s,h=(lone?7.5:11)*s;
     q.setFromAxisAngle(new THREE.Vector3(0,1,0),rnd(seed)*6.28);

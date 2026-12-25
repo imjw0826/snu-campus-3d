@@ -1,4 +1,4 @@
-import { loadNative, Relief, Solids, solve } from './native.js?v=20261225-a';
+import { loadNative, Relief, Solids, solve } from './native.js?v=20261225-b';
 
 onmessage = async ({ data }) => {
   try {

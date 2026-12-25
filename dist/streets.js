@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261225-a';
-import {roadWidth,isWalk} from './ground.js?v=20261225-a';
-import {regions,Approaches} from './native.js?v=20261225-a';
+import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261225-b';
+import {roadWidth,isWalk} from './ground.js?v=20261225-b';
+import {regions,Approaches} from './native.js?v=20261225-b';
 
 const C={asphalt:'#77756f',lane:'#7f7d77',paving:'#b9b4a8',plaza:'#c2b8a6',red:'#a4705c',dirt:'#a08e6e',kerb:'#cfccc4',step:'#bdb8ac',white:'#eceae2',yellow:'#e0a92e',rail:'#4b5355',tactile:'#dcae3c',deck:'#a8a59d',blue:'#2b5d9b',granite:'#dfddd6'};
 const TILE=200;

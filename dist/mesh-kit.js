@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lite, release } from './device.js?v=20261225-a';
+import { lite, release } from './device.js?v=20261225-b';
 
 // Surface patterns are drawn in the shader from world position, so brick courses,
 // panel joints and paving stay at true scale on every building without textures.
@@ -34,7 +34,7 @@ vec3 kPattern(vec3 c,float id,vec3 wp,vec3 wn,inout float rough,inout float meta
   float px=max(length(fwidth(uv)),1e-4);
   if(id<.5)return c;
   if(id>20.5){float n=kNoise(wp.xz*.07),m=kNoise(wp.xz*.9),f=1.-smoothstep(.02,.12,px),e=kHash(floor(wp.xz*22.))-.5;
-    if(c.g>c.r*1.04&&c.g>c.b*1.2){c=mix(c,c*vec3(1.35,1.12,.8),smoothstep(.5,.85,kNoise(wp.xz*.19+7.))*.55);return c*(.66+.34*n+.24*m+e*.5*f);}
+    if(c.g>c.r*1.04&&c.g>c.b*1.2){c=mix(c,c*vec3(1.35,1.12,.8),smoothstep(.5,.85,kNoise(wp.xz*.19+7.))*.55);return c*(.66+.34*n+.24*m+e*.3*f)*mix(1.,.72+.56*(kNoise(wp.xz*5.3)*.55+kNoise(wp.xz*16.)*.45),1.-smoothstep(.008,.05,px));}
     if(c.r>c.b*1.6)return mix(c*(.7+.45*m+e*.45*f),vec3(.09,.13,.04),.5*smoothstep(.45,.75,kNoise(wp.xz*.5)));
     vec2 s=vec2(.6,.6);return c*(.8+.18*n+.1*m)*(1.-.22*kJoint(wp.xz,s,.013)*(1.-smoothstep(.05,.18,px)));}
   if(id>19.5)return kAuto(c,uv,px,up,wp,wn,rough,metal,glow);
@@ -47,7 +47,7 @@ vec3 kPattern(vec3 c,float id,vec3 wp,vec3 wn,inout float rough,inout float meta
   if(id<5.5){float f=1.-smoothstep(.02,.12,px);return c*(.93+.1*kNoise(wp.xz*.22)+(kHash(floor(wp.xz*28.))-.5)*.16*f);}
   if(id<6.5){vec2 s=vec2(.6,.3);float row=floor(uv.y/s.y);vec2 q=uv+vec2(mod(row,2.)*.3,0.);float f=1.-smoothstep(.05,.18,px);c*=mix(1.,.9+.18*kHash(floor(q/s)),f);return c*(1.-.32*kJoint(q,s,.014)*f);}
   if(id<7.5){vec2 s=vec2(.22,.11);float row=floor(uv.y/s.y);vec2 q=uv+vec2(mod(row,2.)*.11,0.);float f=1.-smoothstep(.02,.09,px);c*=mix(1.,.8+.36*kHash(floor(q/s)),f);return c*(1.-.35*kJoint(q,s,.009)*f);}
-  if(id<8.5){float n=kNoise(wp.xz*.07)*.5+kNoise(wp.xz*.6)*.3;float f=1.-smoothstep(.02,.15,px);n+=(kHash(floor(wp.xz*18.))-.5)*.35*f;return c*(.78+.42*n);}
+  if(id<8.5){float n=kNoise(wp.xz*.07)*.5+kNoise(wp.xz*.6)*.3;float f=1.-smoothstep(.02,.15,px);n+=(kHash(floor(wp.xz*18.))-.5)*.2*f;return c*(.78+.42*n)*mix(1.,.72+.56*(kNoise(wp.xz*5.3)*.55+kNoise(wp.xz*16.)*.45),1.-smoothstep(.008,.05,px));}
   if(id<9.5){float f=1.-smoothstep(.06,.2,px);rough=.5;metal=.35;return c*(1.-.35*smoothstep(.86,.97,abs(fract(uv.x/.4)*2.-1.))*f);}
   if(id<10.5){float f=1.-smoothstep(.03,.12,px);c*=mix(1.,.82+.34*kHash(vec2(floor(uv.x/.16),3.)),f);return c*(1.-.4*smoothstep(.85,.97,abs(fract(uv.x/.16)*2.-1.))*f);}
   if(id<11.5){float f=1.-smoothstep(.05,.2,px);float v=fract(wp.x*.7+wp.z*.7+wp.y*.0)/1.;return c*(1.-.3*smoothstep(.7,1.,abs(fract((wp.x+wp.z)/.42)*2.-1.))*f-.12*step(.8,fract(wp.y/.22))*f);}
@@ -55,6 +55,11 @@ vec3 kPattern(vec3 c,float id,vec3 wp,vec3 wn,inout float rough,inout float meta
   if(id<13.5){float f=1.-smoothstep(.03,.1,px);return c*(1.-.16*kJoint(uv,vec2(.2),.01)*f);}
   rough=.08;metal=.35;return c*(.9+.2*kNoise(wp.xz*.4));
 }`;
+// Relief from the pattern's own shading (as a bump map would), only where it is
+// fine enough to see. Phones skip it.
+const RELIEF=lite?'#include <normal_fragment_maps>':`#include <normal_fragment_maps>
+  {float kpx=length(fwidth(vKPos));vec2 dh=clamp(vec2(dFdx(kH),dFdy(kH)),-.5,.5)*.01*(1.-smoothstep(.004,.02,kpx));vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);
+   float det=dot(sx,r1)*faceDirection;normal=normalize(abs(det)*normal-sign(det)*(dh.x*r1+dh.y*r2));}`;
 function patch(material,fixed){
   material.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 vKPos;flat varying vec3 vKNormal;\n'+(fixed===undefined?'attribute float pat;varying float vKPat;\n':'')+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -66,7 +71,12 @@ function patch(material,fixed){
     s.fragmentShader='varying vec3 vKPos;flat varying vec3 vKNormal;\n'+(fixed===undefined?'varying float vKPat;\n':'')+s.fragmentShader
       .replace('#include <common>','#include <common>\n'+PATTERN_GLSL)
       .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
-      diffuseColor.rgb=kPattern(diffuseColor.rgb,${fixed===undefined?'floor(vKPat+.5)':fixed.toFixed(1)},vKPos,normalize(vKNormal),roughnessFactor,metalnessFactor,totalEmissiveRadiance);`);
+      float kL0=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+      diffuseColor.rgb=kPattern(diffuseColor.rgb,${fixed===undefined?'floor(vKPat+.5)':fixed.toFixed(1)},vKPos,normalize(vKNormal),roughnessFactor,metalnessFactor,totalEmissiveRadiance);
+      // Darker joints and grain read as relief: the shade the pattern adds becomes a height.
+      float kH=roughnessFactor>.25?log2(max(dot(diffuseColor.rgb,vec3(.3,.59,.11)),1e-3)/max(kL0,1e-3)):0.;
+      roughnessFactor=min(1.,roughnessFactor*(1.-.35*clamp(kH,-.6,.3)));`)
+      .replace('#include <normal_fragment_maps>',RELIEF);
   };
   material.customProgramCacheKey=()=>'kit-'+(fixed===undefined?'attr':fixed);
   return material;

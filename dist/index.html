@@ -6,11 +6,11 @@
   <meta name="description" content="서울대학교 관악캠퍼스를 3D로 둘러보고 직접 걸어 다니는 지도">
   <meta name="theme-color" content="#e4e3df">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23353a35'/%3E%3Cpath d='M9 30V15l11-6 11 6v15H9m11-21v21M9 21h22' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=20261225-a">
+  <link rel="stylesheet" href="./styles.css?v=20261225-b">
   <script type="importmap">{"imports":{"three":"./assets/three.module.js"}}</script>
   <link rel="modulepreload" href="./assets/three.module.js"><link rel="modulepreload" href="./assets/three.core.js"><link rel="modulepreload" href="./assets/OrbitControls.js">
-  <link rel="modulepreload" href="./renderer.js?v=20261225-a"><link rel="modulepreload" href="./data/map-data.js?v=20261225-a"><link rel="modulepreload" href="./building-structures.js?v=20261225-a"><link rel="modulepreload" href="./native.js?v=20261225-a"><link rel="modulepreload" href="./device.js?v=20261225-a"><link rel="modulepreload" href="./walk-hud.js?v=20261225-a"><link rel="modulepreload" href="./optimize.js?v=20261225-a"><link rel="modulepreload" href="./landscape.js?v=20261225-a"><link rel="modulepreload" href="./mesh-kit.js?v=20261225-a"><link rel="modulepreload" href="./ground.js?v=20261225-a"><link rel="modulepreload" href="./streets.js?v=20261225-a"><link rel="modulepreload" href="./furniture.js?v=20261225-a"><link rel="modulepreload" href="./photo-models.js?v=20261225-a"><link rel="modulepreload" href="./gate.js?v=20261225-a"><link rel="modulepreload" href="./walk.js?v=20261225-a"><link rel="modulepreload" href="./town.js?v=20261225-a"><link rel="modulepreload" href="./links.js?v=20261225-a"><link rel="modulepreload" href="./passages.js?v=20261225-a"><link rel="modulepreload" href="./terrain.js?v=20261225-a"><link rel="modulepreload" href="./scenery.js?v=20261225-a"><link rel="modulepreload" href="./foliage.js?v=20261225-a"><link rel="modulepreload" href="./assets/placement.js?v=20261225-a">
-  <link rel="preload" href="./assets/placement_bg.wasm?v=20261225-a" as="fetch" type="application/wasm" crossorigin>
+  <link rel="modulepreload" href="./renderer.js?v=20261225-b"><link rel="modulepreload" href="./data/map-data.js?v=20261225-b"><link rel="modulepreload" href="./building-structures.js?v=20261225-b"><link rel="modulepreload" href="./native.js?v=20261225-b"><link rel="modulepreload" href="./device.js?v=20261225-b"><link rel="modulepreload" href="./walk-hud.js?v=20261225-b"><link rel="modulepreload" href="./optimize.js?v=20261225-b"><link rel="modulepreload" href="./landscape.js?v=20261225-b"><link rel="modulepreload" href="./mesh-kit.js?v=20261225-b"><link rel="modulepreload" href="./ground.js?v=20261225-b"><link rel="modulepreload" href="./streets.js?v=20261225-b"><link rel="modulepreload" href="./furniture.js?v=20261225-b"><link rel="modulepreload" href="./photo-models.js?v=20261225-b"><link rel="modulepreload" href="./gate.js?v=20261225-b"><link rel="modulepreload" href="./walk.js?v=20261225-b"><link rel="modulepreload" href="./town.js?v=20261225-b"><link rel="modulepreload" href="./links.js?v=20261225-b"><link rel="modulepreload" href="./passages.js?v=20261225-b"><link rel="modulepreload" href="./terrain.js?v=20261225-b"><link rel="modulepreload" href="./scenery.js?v=20261225-b"><link rel="modulepreload" href="./foliage.js?v=20261225-b"><link rel="modulepreload" href="./look.js?v=20261225-b"><link rel="modulepreload" href="./post.js?v=20261225-b"><link rel="modulepreload" href="./assets/placement.js?v=20261225-b">
+  <link rel="preload" href="./assets/placement_bg.wasm?v=20261225-b" as="fetch" type="application/wasm" crossorigin>
 </head>
 <body>
   <main class="app">
@@ -34,6 +34,7 @@
         <button class="icon-button mobile-only" id="open-list" aria-label="건물 목록 열기" aria-controls="sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
         <div class="segments view" role="group" aria-label="지도 보기"><button data-view="2d" aria-pressed="false">2D 지도</button><button data-view="3d" aria-pressed="true" class="active">3D 모형</button></div>
         <label class="detail-toggle"><input id="detail-toggle" class="switch" type="checkbox" role="switch" checked><span>상세 모델</span></label>
+        <label class="detail-toggle quality-toggle" title="하늘빛, 그늘 깊이, 빛 번짐 같은 화면 효과입니다. 화면이 느리면 꺼 주세요."><input id="quality-toggle" class="switch" type="checkbox" role="switch"><span>고화질</span></label>
         <button class="button primary" id="walk" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4.5a1.6 1.6 0 1 0 0-.01M10 21l2-6-2.5-2.5L11 8l3 2 3 1M12 15l3 2 1 4M8 12l1-3 2-1"/></svg><span>걷기</span></button>
       </div>
       <div class="map-stage" id="map-stage">
@@ -54,6 +55,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./app.js?v=20261225-a"></script>
+  <script type="module" src="./app.js?v=20261225-b"></script>
 </body>
 </html>

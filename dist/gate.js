@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,random} from './mesh-kit.js?v=20261225-a';
-import {roadWidth} from './ground.js?v=20261225-a';
-import {releaseImage} from './device.js?v=20261225-a';
+import {Kit,PAT,inside,random} from './mesh-kit.js?v=20261225-b';
+import {roadWidth} from './ground.js?v=20261225-b';
+import {releaseImage} from './device.js?v=20261225-b';
 
 // 정문 광장, built from the photos in research/reference/gate. Sizes are read
 // off photos and aerial views, so they are estimates.

@@ -1,5 +1,5 @@
 // Roadside planting is illustrative, not a surveyed tree inventory.
-import { flat, placeTrees } from './native.js?v=20261225-a';
+import { flat, placeTrees } from './native.js?v=20261225-b';
 
 const WIDTH={trunk:16,primary:14,secondary:12,secondary_link:7,tertiary:10,residential:7,unclassified:6,living_street:5,service:5.5,pedestrian:5,track:3,footway:2.4,cycleway:2.5,path:1.6,steps:2.6};
 const halfWidth=road=>(road.main?8.5:WIDTH[road.type]||3)/2+1;
