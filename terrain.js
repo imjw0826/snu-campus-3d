@@ -1,4 +1,4 @@
-import { lite, releaseImage } from './device.js?v=20261225-b';
+import { lite, releaseImage } from './device.js?v=20261225-c';
 import * as THREE from 'three';
 
 // Ground model from a public DEM (see campus.terrain.source). The grid is a

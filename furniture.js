@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import {regions} from './native.js?v=20261225-b';
-import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261225-b';
-import {PLANTS,TUFT,leafMaterial} from './foliage.js?v=20261225-b';
-import {buildGate} from './gate.js?v=20261225-b';
-import {isWalk} from './ground.js?v=20261225-b';
-import { lite, release, releaseImage } from './device.js?v=20261225-b';
+import {regions} from './native.js?v=20261225-c';
+import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261225-c';
+import {PLANTS,TUFT,leafMaterial} from './foliage.js?v=20261225-c';
+import {buildGate} from './gate.js?v=20261225-c';
+import {isWalk} from './ground.js?v=20261225-c';
+import { lite, release, releaseImage } from './device.js?v=20261225-c';
 
 const TREES=PLANTS;
 const shape=fn=>{const k=new Kit();fn(k);return k.geometry();};
@@ -16,22 +16,32 @@ function loft(k,rows,color,pat=0,ends=false){
   for(let i=1;i<rows.length;i++)for(let j=1;j<m;j++){const a=s+(i-1)*m+j-1,b=a+1,d=a+m,e=d+1;k.i.push(a,d,b,b,d,e);}
   if(!ends)for(const [r,z] of [[rows[0],-1],[rows.at(-1),1]])k.face(r,color,pat,[0,0,z]);
 }
-const PROPS={
+export const PROPS={
   bench:shape(k=>{for(const x of [-.72,.72]){k.box(x,0,0,.09,.42,.44,'#cfcdc6',PAT.concrete);k.beam([x,.42,-.2],[x,.84,-.32],.06,dark);}for(let i=0;i<4;i++)k.box(0,.42,-.17+i*.12,1.8,.045,.1,'#9a6a45',PAT.wood);for(let i=0;i<3;i++)k.box(0,.53+i*.12,-.235-i*.035,1.8,.09,.035,'#9a6a45',PAT.wood);}),
   stonebench:shape(k=>{k.box(0,.36,0,1.7,.11,.48,'#c4bfb3',PAT.stone);for(const x of [-.62,.62])k.box(x,0,0,.16,.36,.4,'#d8d5cc',PAT.concrete);}),
-  lamp:shape(k=>{k.cylinder(0,0,0,.16,.11,.6,dark,0,8);k.cylinder(0,.6,0,.065,.05,3,dark,0,8,false);k.beam([-.42,3.5,0],[.42,3.5,0],.05,dark);for(const x of [-.42,.42]){k.cylinder(x,3.5,0,.05,.08,.12,dark,0,6);k.sphere(x,3.78,0,.17,.17,.17,'#f6efd8',0,8,6);k.cylinder(x,3.94,0,.1,.02,.08,dark,0,6);}}),
-  street:shape(k=>{k.cylinder(0,0,0,.11,.07,7.4,'#d7d9d7',0,8);k.beam([0,7.3,0],[0,7.9,1.7],.07,'#d7d9d7');k.box(0,7.86,2,.24,.09,.7,'#4a4f50');k.box(0,7.84,2,.18,.03,.6,'#fbf5e2');}),
+  lamp:shape(k=>{k.cylinder(0,0,0,.16,.11,.6,dark,0,8);k.cylinder(0,.6,0,.065,.05,3,dark,0,8,false);k.beam([-.42,3.5,0],[.42,3.5,0],.05,dark);for(const x of [-.42,.42]){k.cylinder(x,3.5,0,.05,.08,.12,dark,0,6);k.sphere(x,3.78,0,.17,.17,.17,'#f6efd8',PAT.lamp,10,8);k.cylinder(x,3.94,0,.1,.02,.08,dark,0,6);}}),
+  street:shape(k=>{k.cylinder(0,0,0,.11,.07,7.4,'#d7d9d7',0,8);k.beam([0,7.3,0],[0,7.9,1.7],.07,'#d7d9d7');k.box(0,7.86,2,.24,.09,.7,'#4a4f50');k.box(0,7.84,2,.18,.03,.6,'#fbf5e2',PAT.lamp);}),
   bin:shape(k=>{k.box(-.27,0,0,.46,.92,.46,'#4c6a58');k.box(.27,0,0,.46,.92,.46,'#5a6063');k.box(-.27,.92,0,.5,.07,.5,dark);k.box(.27,.92,0,.5,.07,.5,dark);}),
   bollard:shape(k=>{k.cylinder(0,0,0,.05,.05,.75,'#e2622b',0,8);k.cylinder(0,.45,0,.053,.053,.12,'#f1efe6',0,8,false);k.cylinder(0,0,0,.12,.1,.05,dark,0,8);}),
   shelter:shape(k=>{for(const x of [-2,2])for(const z of [-.6,.55])k.box(x,0,z,.09,2.5,.09,dark);k.box(0,2.5,0,4.6,.12,1.7,'#51585a',PAT.seam);k.box(0,.35,-.62,3.9,1.9,.03,'#8fb0b5',PAT.glass);k.box(-2,.35,-.05,.03,1.9,1.1,'#8fb0b5',PAT.glass);k.box(0,.44,-.3,2.8,.07,.38,'#9a6a45',PAT.wood);for(const x of [-1.2,1.2])k.box(x,0,-.3,.07,.44,.32,dark);k.box(2.6,0,.4,.07,2.8,.07,alu);k.box(2.6,2,.4,.55,.8,.06,'#2f6fb2');k.box(1.55,.8,-.59,.9,1.3,.04,'#e8e6de');}),
   bikerack:shape(k=>{for(let i=0;i<6;i++){const x=i*.55-1.4;k.beam([x,0,.3],[x,.75,.3],.045,alu);k.beam([x,.75,.3],[x,.75,-.3],.045,alu);k.beam([x,.75,-.3],[x,0,-.3],.045,alu);if(i%2){k.cylinder(x+.2,.02,0,.01,.01,.01,dark,0,4);for(const z of [-.52,.52])for(let a=0;a<10;a++){const p=t=>[x+.2,.34+Math.sin(t)*.32,z+Math.cos(t)*.32];k.beam(p(a*.628),p(a*.628+.628),.035,dark);}k.beam([x+.2,.34,-.52],[x+.2,.8,-.2],.035,'#c44b3a');k.beam([x+.2,.8,-.2],[x+.2,.8,.4],.035,'#c44b3a');k.beam([x+.2,.34,0],[x+.2,.8,.35],.035,'#c44b3a');k.beam([x+.2,.34,.52],[x+.2,1,.38],.035,'#c44b3a');k.box(x+.2,.93,-.22,.13,.05,.26,dark);}}}),
+  // Green city bus of the lines that climb through the campus.
+  bus:shape(k=>{const g='#3f9a55',w='#f1f3ee',t='#1b1e20',glass='#26343a',Z=5.3,W=1.22;
+    const ring=(z,e)=>[[-W*.96,.32],[-W,.5],[-W,1.35],[-W,2.55],[-W*.9,2.88],[-W*.6,2.98],[0,3.02],[W*.6,2.98],[W*.9,2.88],[W,2.55],[W,1.35],[W,.5],[W*.96,.32]].map(([x,y])=>[x*e,y<1?y:1+(y-1)*(e<1?.985:1),z]);
+    loft(k,[ring(-Z,.95),ring(-Z+.18,1),ring(Z-.22,1),ring(Z,.94)],g);
+    for(const s of [-1,1]){k.box(s*(W+.004),1.38,-.1,.02,1.02,9.6,glass,PAT.glass);for(let i=0;i<8;i++)k.box(s*(W+.014),1.36,-4.7+i*1.3,.02,1.06,.07,t);k.box(s*(W+.008),.62,0,.02,.16,10.2,w);
+      for(const z of [3.05,-2.9]){k.box(s*(W-.02),.28,z,.08,.78,1.12,t);const disc=(r,o,c)=>k.face(Array.from({length:18},(_,i)=>[s*o,.48+Math.sin(i*.349)*r,z+Math.cos(i*.349)*r]),c,0,[s,0,0]);disc(.47,W+.03,'#202325');disc(.29,W+.036,'#a9afb0');disc(.1,W+.042,'#4d5354');}
+      k.box(s*.86,.72,Z-.02,.34,.2,.08,'#f4f5ef',PAT.lamp);k.box(s*.9,.8,-Z+.02,.22,.5,.08,'#a32b25');k.box(s*(W+.14),1.9,Z-.1,.12,.42,.16,t);}
+    k.box(W+.012,.42,4.25,.03,2,1,'#2b3a40',PAT.glass);k.box(W+.012,.42,.2,.03,2,1.2,'#2b3a40',PAT.glass);
+    k.box(0,1.12,Z-.03,2.12,1.32,.05,glass,PAT.glass);k.box(0,2.5,Z-.02,1.7,.3,.06,'#0d0f10');k.box(-.12,2.56,Z+.015,1,.18,.01,'#e9b23c',PAT.lamp);k.box(0,.4,Z-.02,2.2,.26,.1,'#2e3335');k.box(0,1.5,-Z+.02,1.9,.95,.05,glass,PAT.glass);k.box(0,.46,Z+.04,.52,.12,.02,'#f2d44a');k.box(0,3,-1.4,1.5,.16,2.2,w);k.box(0,3,2.2,1.4,.14,1.6,w);
+  }),
   car:shape(k=>{const w='#ffffff',g='#46555c',tyre='#24272a';
     const body=[[-2.3,.6,.56,.36],[-2.22,.78,.65,.27],[-1.9,.88,.75,.22],[-1.2,.91,.86,.2],[-.8,.91,.92,.2],[1.3,.91,.97,.2],[1.95,.87,.98,.23],[2.2,.79,.94,.3],[2.28,.66,.8,.42]];
     loft(k,body.map(([z,a,h,b])=>[[-a*.88,b],[-a,b+.14],[-a,h*.74],[-a*.95,h-.06],[-a*.78,h],[0,h+.025],[a*.78,h],[a*.95,h-.06],[a,h*.74],[a,b+.14],[a*.88,b]].map(([x,y])=>[x,y,z])),w);
     const cabin=[[-1.12,.78,.74,.9],[-.35,.8,.62,1.38],[.35,.8,.63,1.46],[1.05,.79,.61,1.4],[1.82,.74,.66,.97]];
     loft(k,cabin.map(([z,a,t,h])=>[[-a,.9,z],[-t,h,z],[t,h,z],[a,.9,z]]),g,PAT.glass,true);
     loft(k,[[-.42,.62,1.36],[-.3,.63,1.41],[.35,.64,1.48],[1.05,.62,1.42],[1.16,.61,1.37]].map(([z,t,h])=>[[-t-.03,h-.06,z],[-t*.9,h,z],[0,h+.02,z],[t*.9,h,z],[t+.03,h-.06,z]]),w);
-    for(const s of [-1,1]){k.beam([s*.79,.9,-1.08],[s*.64,1.4,-.35],.06,w);k.beam([s*.81,.9,.32],[s*.64,1.44,.34],.07,'#1f2326');k.beam([s*.77,.92,1.74],[s*.63,1.4,1.08],.1,w);k.box(s*.98,.92,-.72,.2,.13,.1,w);k.box(s*.905,.62,.02,.03,.03,1.9,'#c9cccd');k.box(s*.6,.56,-2.2,.36,.12,.14,'#eef2f2');k.box(s*.6,.72,2.2,.4,.12,.12,'#a32b25');
+    for(const s of [-1,1]){k.beam([s*.79,.9,-1.08],[s*.64,1.4,-.35],.06,w);k.beam([s*.81,.9,.32],[s*.64,1.44,.34],.07,'#1f2326');k.beam([s*.77,.92,1.74],[s*.63,1.4,1.08],.1,w);k.box(s*.98,.92,-.72,.2,.13,.1,w);k.box(s*.905,.62,.02,.03,.03,1.9,'#c9cccd');k.box(s*.6,.56,-2.2,.36,.12,.14,'#eef2f2',PAT.lamp);k.box(s*.6,.72,2.2,.4,.12,.12,'#a32b25');
       for(const z of [-1.42,1.4]){const disc=(r,o,c)=>k.face(Array.from({length:16},(_,i)=>[s*o,.33+Math.sin(i*.3927)*r,z+Math.cos(i*.3927)*r]),c,0,[s,0,0]);disc(.39,.916,'#181a1c');disc(.33,.926,tyre);disc(.22,.932,'#b4babc');disc(.07,.938,'#5d6365');for(let i=0;i<16;i++){const p=(t,x)=>[s*x,.33+Math.sin(t)*.33,z+Math.cos(t)*.33];k.face([p(i*.3927,.7),p(i*.3927+.3927,.7),p(i*.3927+.3927,.926),p(i*.3927,.926)],tyre,0,[0,Math.sin(i*.3927+.2),Math.cos(i*.3927+.2)]);}}}
     k.box(0,.36,-2.29,1,.14,.05,'#2b2f32');k.box(0,.48,-2.31,.5,.11,.02,'#f2f3f0');k.box(0,.56,2.27,.5,.11,.04,'#f2f3f0');}),
 };
@@ -56,7 +66,11 @@ export class Furniture {
     this.data=data;this.t=terrain;this.s=streets;this.scatter=new Scatter();this.solids=[];this.extra=new THREE.Group();
     this.placed=new Map();this.doors=doors;
     this.gate();this.streetLife();this.busStops();this.vegetation();this.signs();this.cars();
-    this.clearPaths();this.scatter.build();this.extra.add(this.scatter.group,this.scatter.whole);
+    this.clearPaths();
+    // Where light falls after dark: under the path lamps and the street lamp heads.
+    // Every entrance is lit after dark.
+    this.lampAt=[...this.gateLamps,...[...doors.values()].filter(Boolean).map(d=>[d.x+d.nx*2.2,terrain.height(d.x+d.nx*2,d.z+d.nz*2)+3.1,d.z+d.nz*2.2,17])];for(const [k,items] of this.scatter.map){const kind=k.split('|')[0];if(kind==='lamp')for(const [x,y,z] of items)this.lampAt.push([x,y+3.6,z,13]);if(kind==='street')for(const [x,y,z,a] of items)this.lampAt.push([x+Math.sin(a)*2,y+7.6,z+Math.cos(a)*2,21]);}
+    this.scatter.build();this.extra.add(this.scatter.group,this.scatter.whole);
   }
   free(x,z,r,gap=1){ // keeps props off roads, stairs, doors and each other
     if(!this.t.inFine(x,z,8)||inside(x,z,this.plaza)||this.s.carriage.hit(x,z,r)||this.s.stairs.hit(x,z,r+.4)||this.s.building(x,z,r+.6)||this.s.insideBuilding(x,z))return false;
@@ -93,7 +107,7 @@ export class Furniture {
   }
   gate(){
     const g=buildGate(this.data,this.t,(kind,x,z,s)=>this.scatter.add(kind,x,this.t.height(x,z),z,1.2,s));
-    this.extra.add(g.group);this.solids.push(...g.solids);this.gateAt=g.at;this.plaza=g.plaza;
+    this.extra.add(g.group);this.solids.push(...g.solids);this.gateAt=g.at;this.gateLamps=g.lamps;this.plaza=g.plaza;
   }
   vegetation(){
     const S=this.scatter,h=(x,z)=>this.t.height(x,z),rnd=random(77),pick=a=>a[Math.floor(rnd()*a.length)],tints=['#ffffff','#eef3da','#dfe8cf','#fff6d8','#e6efe0'],P=this.planted={broad:[],conifer:[],shrub:[]};let count=0;
@@ -130,7 +144,7 @@ export class Furniture {
   // Grass blades are only kept in a small disc that follows the walker.
   lawn(p){
     const m=this.tufts;m.visible=!!p;if(!p)return;const M=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),c=new THREE.Vector3(),s=this.s,G=.42;let n=0;
-    for(let i=-38;i<=38;i++)for(let j=-38;j<=38;j++){const r=i*i+j*j;if(r>1444||n>=m.instanceMatrix.count)continue;const a=Math.round(p.x/G)+i,b=Math.round(p.z/G)+j,k=Math.imul(a*73856093^b*19349663,1540483477)>>>0,x=a*G+(k%97)/97*G,z=b*G+(k%89)/89*G;if(!this.t.green(x,z)||s.walks.hit(x,z,.15)||s.carriage.hit(x,z,.25)||s.stairs.hit(x,z,.2))continue;const e=(.7+(k%31)/40)*(1-Math.max(0,r-900)/900);m.setMatrixAt(n++,M.compose(v.set(x,this.t.height(x,z)-.01,z),q.setFromAxisAngle(up,k%628/100),c.set(e,e,e)));}
+    for(let i=-38;i<=38;i++)for(let j=-38;j<=38;j++){const r=i*i+j*j;if(r>1444||n>=m.instanceMatrix.count)continue;const a=Math.round(p.x/G)+i,b=Math.round(p.z/G)+j,k=Math.imul(a*73856093^b*19349663,1540483477)>>>0,x=a*G+(k%97)/97*G,z=b*G+(k%89)/89*G;if(!this.t.green(x,z)||s.insideBuilding(x,z)||s.walks.hit(x,z,.15)||s.carriage.hit(x,z,.25)||s.stairs.hit(x,z,.2))continue;const e=(.7+(k%31)/40)*(1-Math.max(0,r-900)/900);m.setMatrixAt(n++,M.compose(v.set(x,this.t.height(x,z)-.01,z),q.setFromAxisAngle(up,k%628/100),c.set(e,e,e)));}
     m.count=n;m.instanceMatrix.needsUpdate=true;
   }
   signs(){

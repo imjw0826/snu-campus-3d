@@ -380,20 +380,54 @@ body{padding:0}
 .is-walking .toolbar,.is-walking .map-controls,.is-walking .map-legend,.is-walking .scale,.is-walking .map-bottom,.is-walking #labels,.is-walking .sidebar{display:none}
 .is-walking .app{grid-template-columns:minmax(0,1fr)}
 .walk-hud{position:absolute;inset:0;z-index:7;pointer-events:none;color:var(--foreground)}
-.walk-place,.walk-keys{position:absolute;border:1px solid rgb(255 255 255/.8);border-radius:var(--radius-lg);background:rgb(255 255 255/.86);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:var(--shadow-sm)}
-.walk-place{top:16px;left:16px;display:grid;max-width:min(340px,calc(100% - 200px));padding:10px 14px}
-.walk-place strong{overflow:hidden;font-size:15px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
-.walk-place span{font-size:12px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
-.walk-exit{position:absolute;top:16px;right:16px;pointer-events:auto}
-.walk-map{position:absolute;right:22px;bottom:22px;width:164px;height:164px;border:4px solid rgb(255 255 255/.92);border-radius:50%;box-shadow:var(--shadow-md)}
-.walk-map canvas{display:block;width:100%;height:100%;border-radius:50%}
-.walk-map b{position:absolute;top:50%;left:50%;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#fff;font-size:11px;font-weight:700;box-shadow:var(--shadow-xs)}
-.walk-keys{bottom:16px;left:16px;display:flex;gap:14px;padding:8px 12px;font-size:12px;color:#565d52}
+/* dark glass over the scene, so the campus stays the picture */
+.walk-hud{--glass:rgb(22 26 28/.56);--line:rgb(255 255 255/.2);color:#fff}
+.walk-place{position:absolute;top:26px;left:30px;display:grid;gap:1px;max-width:min(420px,calc(100% - 330px));text-shadow:0 1px 10px rgb(0 0 0/.5)}
+.walk-place strong{overflow:hidden;font-size:20px;font-weight:700;letter-spacing:-.4px;text-overflow:ellipsis;white-space:nowrap}
+.walk-place span{font-size:13px;color:rgb(255 255 255/.85);font-variant-numeric:tabular-nums}
+.walk-tools{position:absolute;top:24px;right:28px;display:flex;gap:8px;pointer-events:auto}
+.walk-times,.walk-round,.walk-pill,.walk-keys{border:1px solid var(--line);border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.walk-times{display:flex;gap:2px;padding:4px}
+.walk-times button{display:flex;align-items:center;gap:7px;height:36px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600;transition:background-color var(--duration-quick) ease}
+.walk-times button span{display:none}
+.walk-times button[aria-pressed=true]{background:#fff;color:#1c2220}
+.walk-times button[aria-pressed=true] span{display:inline}
+.walk-round{display:grid;place-items:center;width:46px;height:46px}
+.walk-pill{display:flex;align-items:center;gap:8px;height:46px;padding:0 18px;font-size:14px;font-weight:600}
+.walk-tools svg{width:18px;height:18px}
+@media(hover:hover){.walk-times button:hover:not([aria-pressed=true]),.walk-round:hover,.walk-pill:hover{background-color:rgb(255 255 255/.18)}}
+.walk-hud kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:6px;background:rgb(255 255 255/.18);font:600 11px/1 inherit;font-family:inherit}
+.walk-map{position:absolute;left:28px;bottom:28px;width:176px;height:176px;border:3px solid #fff;border-radius:26px;container-type:inline-size;box-shadow:0 10px 30px rgb(0 0 0/.3)}
+.walk-map canvas{display:block;width:100%;height:100%;border-radius:22px}
+.walk-map b{position:absolute;top:50%;left:50%;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#1c2220;color:#fff;font-size:11px;font-weight:700}
+.walk-keys{position:absolute;bottom:30px;left:50%;display:flex;gap:16px;padding:11px 20px;font-size:13px;font-weight:500;white-space:nowrap;transform:translateX(-50%);transition:opacity 700ms ease,transform 700ms var(--ease-smooth-out)}
+.walk-keys.is-read{opacity:0;transform:translate(-50%,8px)}
 .walk-keys span{display:flex;align-items:center;gap:4px}
-.walk-stick{position:absolute;bottom:28px;left:24px;width:112px;height:112px;border:1px solid rgb(255 255 255/.8);border-radius:50%;background:rgb(255 255 255/.4);pointer-events:auto;touch-action:none}
+.walk-stick{position:absolute;bottom:28px;left:24px;width:112px;height:112px;border:1px solid rgb(255 255 255/.8);border-radius:50%;background:rgb(22 26 28/.35);pointer-events:auto;touch-action:none}
 .walk-stick i{position:absolute;top:31px;left:31px;width:48px;height:48px;border-radius:50%;background:rgb(255 255 255/.92);box-shadow:var(--shadow-sm)}
-.walk-jump{position:absolute;right:24px;bottom:170px;width:64px;height:64px;border-radius:50%;background:rgb(255 255 255/.86);font-size:13px;font-weight:600;box-shadow:var(--shadow-sm);pointer-events:auto;touch-action:none}
-@media(max-width:760px){.walk-place{top:10px;left:10px;max-width:calc(100% - 180px)}.walk-exit{top:10px;right:10px}.walk-map{right:14px;bottom:22px;width:120px;height:120px}.walk-map b{display:none}}
+.walk-jump{position:absolute;right:28px;bottom:48px;width:72px;height:72px;border:1px solid var(--line);border-radius:50%;background:var(--glass);font-size:14px;font-weight:600;pointer-events:auto;touch-action:none}
+@media(pointer:coarse){.walk-map{top:84px;bottom:auto;left:16px;width:104px;height:104px;border-width:2px;border-radius:20px}.walk-map canvas{border-radius:17px}.walk-map b{display:none}}
+@media(max-width:760px){.walk-place{top:18px;left:16px;max-width:calc(100% - 236px)}.walk-place strong{font-size:16px}.walk-tools{top:14px;right:12px;gap:6px}.walk-times{padding:3px}.walk-times button{height:34px;padding:0 8px}.walk-times button[aria-pressed=true] span{display:none}.walk-round{display:none}.walk-pill{height:42px;padding:0 14px}}
+
+/* ---------- start screen: the main gate itself ---------- */
+.intro{position:absolute;inset:0;z-index:20;display:none;color:#fff;pointer-events:none;background:#171c1b;transition:background-color 900ms ease}
+.is-intro .intro{display:block}
+.is-intro.is-ready .intro{background:linear-gradient(75deg,rgb(12 16 18/.72),rgb(12 16 18/.28) 42%,transparent 66%)}
+.is-intro .toolbar,.is-intro .map-controls,.is-intro .map-legend,.is-intro .scale,.is-intro #labels,.is-intro .sidebar{display:none}
+.is-intro .app{grid-template-columns:minmax(0,1fr)}
+.intro-copy{position:absolute;left:clamp(24px,6vw,96px);bottom:clamp(48px,12vh,120px);max-width:min(720px,88vw)}
+.intro-over{display:block;margin:0 0 6px 4px;font-size:clamp(15px,1.4vw,19px);font-weight:600}
+.intro h1{margin:0;font-size:clamp(52px,9.5vw,136px);font-weight:800;line-height:1.02;letter-spacing:-.055em}
+.intro p{margin:18px 0 0 4px;font-size:clamp(15px,1.5vw,20px);line-height:1.5;color:rgb(255 255 255/.88);word-break:keep-all}
+.intro-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px;pointer-events:auto}
+.intro-actions button{display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 26px;border-radius:999px;font-size:16px;font-weight:700;transition:background-color var(--duration-quick) ease,transform var(--duration-quick) ease}
+.intro-actions button:active{transform:scale(.97)}
+.intro-actions svg{width:19px;height:19px}
+.intro-start{background:var(--primary);color:var(--primary-foreground)}
+.intro-map{border:1px solid rgb(255 255 255/.34);background:rgb(22 26 28/.46);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+@media(hover:hover){.intro-start:hover{background:var(--primary-hover)}.intro-map:hover{background:rgb(60 66 68/.6)}}
+.intro #loading{position:static;display:flex;align-items:center;justify-content:flex-start;gap:12px;height:56px;margin:32px 0 0 4px;padding:0;background:none;font-size:14px;color:rgb(255 255 255/.8)}
+.is-intro .map-bottom{z-index:21;color:rgb(255 255 255/.8)}
 
 /* ---------- phones and tablets ---------- */
 @media(pointer:coarse){
@@ -413,6 +447,8 @@ body{padding:0}
   .inspector{top:64px;right:auto;bottom:8px;left:8px;width:min(340px,46%);max-height:none}
   .map-stage:has(.inspector:not([hidden])) .map-controls{top:64px;bottom:auto}
   .map-controls{gap:4px}
-  .walk-map{right:14px;bottom:14px;width:104px;height:104px}
-  .walk-jump{right:134px;bottom:28px}
+  .walk-map{top:76px;width:92px;height:92px}
+  .intro-copy{bottom:28px}.intro h1{font-size:56px}.intro-actions{margin-top:18px}
 }
+.map-bottom{gap:5px;white-space:nowrap}
+@media(max-width:760px){body:not(.is-intro) .map-bottom{font-size:0}body:not(.is-intro) .map-bottom a:first-child{font-size:10px}body:not(.is-intro) .map-bottom a+a{display:none}}
