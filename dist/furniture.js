@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import {regions} from './native.js?v=20261223-a';
-import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261223-a';
-import {PLANTS,TUFT,leafMaterial} from './foliage.js?v=20261223-a';
-import {isWalk} from './ground.js?v=20261223-a';
-import { lite, release, releaseImage } from './device.js?v=20261223-a';
+import {regions} from './native.js?v=20261225-a';
+import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261225-a';
+import {PLANTS,TUFT,leafMaterial} from './foliage.js?v=20261225-a';
+import {buildGate} from './gate.js?v=20261225-a';
+import {isWalk} from './ground.js?v=20261225-a';
+import { lite, release, releaseImage } from './device.js?v=20261225-a';
 
 const TREES=PLANTS;
 const shape=fn=>{const k=new Kit();fn(k);return k.geometry();};
@@ -54,11 +55,11 @@ export class Furniture {
     this.plan=plan;this.campus=regions(data.boundary);
     this.data=data;this.t=terrain;this.s=streets;this.scatter=new Scatter();this.solids=[];this.extra=new THREE.Group();
     this.placed=new Map();this.doors=doors;
-    this.streetLife();this.busStops();this.gate();this.vegetation();this.signs();this.cars();
+    this.gate();this.streetLife();this.busStops();this.vegetation();this.signs();this.cars();
     this.clearPaths();this.scatter.build();this.extra.add(this.scatter.group,this.scatter.whole);
   }
   free(x,z,r,gap=1){ // keeps props off roads, stairs, doors and each other
-    if(!this.t.inFine(x,z,8)||this.s.carriage.hit(x,z,r)||this.s.stairs.hit(x,z,r+.4)||this.s.building(x,z,r+.6)||this.s.insideBuilding(x,z))return false;
+    if(!this.t.inFine(x,z,8)||inside(x,z,this.plaza)||this.s.carriage.hit(x,z,r)||this.s.stairs.hit(x,z,r+.4)||this.s.building(x,z,r+.6)||this.s.insideBuilding(x,z))return false;
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of this.placed.get((Math.floor(x/8)+i)*4096+Math.floor(z/8)+j)||[])if(Math.hypot(q[0]-x,q[1]-z)<r+q[2]+gap)return false;return true;}
   // Nothing may stand on the line people walk along.
   clearPaths(){
@@ -90,18 +91,9 @@ export class Furniture {
       if(!best||best.d>25||best.r.half<2.6)continue;const s=((x-best.px)*-best.uz+(z-best.pz)*best.ux)>=0?1:-1,o=(best.r.half+2.1)*s,px=best.px-best.uz*o,pz=best.pz+best.ux*o;if(!this.free(px,pz,.9,.4))continue;
       this.scatter.add('shelter',px,this.t.height(px,pz)+.1,pz,Math.atan2(best.uz*s,-best.ux*s));this.put(px,pz,3,0);for(const k of [-1.6,-.8,0,.8,1.6])this.solids.push([px+best.ux*k-best.uz*s*.55,pz+best.uz*k+best.ux*s*.55,.28]);}
   }
-  // 정문: the steel ㄱ·ㅅ·ㄷ monogram ("샤") spanning the main road
   gate(){
-    // arms point to the right-hand side of someone entering from the city (north)
-    const p=this.data.gate.points,b=[(p[0][0]+p[3][0])/2,(p[0][1]+p[3][1])/2],a=[(p[1][0]+p[2][0])/2,(p[1][1]+p[2][1])/2],w=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/w,uz=(b[1]-a[1])/w,c=[(a[0]+b[0])/2,(a[1]+b[1])/2],g=this.t.height(...c),k=new Kit(),col='#6f8794';
-    const P=(u,y,d=0)=>[c[0]+ux*u-uz*d,g+y,c[1]+uz*u+ux*d],W=w/2;
-    // twin-chord lattice members: two tubes with cross bracing
-    const truss=(p0,p1,t=1.5)=>{for(const d of [-.75,.75])for(const o of [-t/2,t/2]){const dx=p1[0]-p0[0],dy=p1[1]-p0[1],l=Math.hypot(dx,dy),nx=-dy/l*o,ny=dx/l*o;k.beam(P(p0[0]+nx,p0[1]+ny,d),P(p1[0]+nx,p1[1]+ny,d),.3,col);}
-      const dx=p1[0]-p0[0],dy=p1[1]-p0[1],l=Math.hypot(dx,dy),n=Math.max(2,Math.round(l/1.7));for(let i=0;i<n;i++)for(const d of [-.75,.75]){const s=i%2?1:-1,q=(t0,o)=>P(p0[0]+dx*t0-dy/l*o,p0[1]+dy*t0+dx/l*o,d);k.beam(q(i/n,s*t/2),q((i+1)/n,-s*t/2),.13,col);}for(let i=0;i<=n;i++){const q=(o,d)=>P(p0[0]+dx*i/n-dy/l*o,p0[1]+dy*i/n+dx/l*o,d);for(const o of [-t/2,t/2])k.beam(q(o,-.75),q(o,.75),.12,col);}};
-    truss([-W-2.6,0],[-.2,17.6]);truss([W+2.6,0],[.2,17.6]);          // ㅅ
-    truss([-W*.74,6.6],[W*.62,6.6],1.2);truss([-W*.02,6.6],[-W*.02,0],1.1); // ㄱ stroke and its post
-    truss([W*.62,6.6],[W+1.9,6.6],1.1);truss([W*.72,11],[W+3.4,11],1.1);    // ㄷ arms
-    const m=k.mesh();this.extra.add(m);for(const u of [-W-2.6,W+2.6,-W*.02])this.solids.push([c[0]+ux*u,c[1]+uz*u,1]);this.gateAt={x:c[0],z:c[1],ux,uz};
+    const g=buildGate(this.data,this.t,(kind,x,z,s)=>this.scatter.add(kind,x,this.t.height(x,z),z,1.2,s));
+    this.extra.add(g.group);this.solids.push(...g.solids);this.gateAt=g.at;this.plaza=g.plaza;
   }
   vegetation(){
     const S=this.scatter,h=(x,z)=>this.t.height(x,z),rnd=random(77),pick=a=>a[Math.floor(rnd()*a.length)],tints=['#ffffff','#eef3da','#dfe8cf','#fff6d8','#e6efe0'],P=this.planted={broad:[],conifer:[],shrub:[]};let count=0;
@@ -117,6 +109,8 @@ export class Furniture {
     for(const [x,z,s,seed] of this.plan.conifer)if(clear(x,z,2.2))plant('pine',x,z,s,false,seed);
     for(const [x,z,s,seed] of this.plan.shrub)if(clear(x,z,.4)){S.add('shrub',x,h(x,z),z,rnd()*6.28,s,pick(tints));P.shrub.push([x,z,s,seed]);}
     for(const b of this.data.buildings){if(!b.area)continue;const q=b.ring,s=ringSign(q),d=this.doors.get(b);for(let i=0;i<q.length;i++){const a=q[i],c=q[(i+1)%q.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<7||rnd()<.25)continue;const nx=s*(c[1]-a[1])/l,nz=-s*(c[0]-a[0])/l;for(let u=1.5;u<l-1;u+=1.25){const x=a[0]+(c[0]-a[0])*u/l+nx*1.9,z=a[1]+(c[1]-a[1])*u/l+nz*1.9;if(d&&Math.hypot(x-d.x,z-d.z)<7)continue;if(this.s.insideBuilding(x,z)||this.s.carriage.hit(x,z,.8)||this.s.walks.hit(x,z,.6)||this.s.stairs.hit(x,z,.8))continue;S.add('shrub',x,h(x,z)-.05,z,rnd()*6.28,.85+rnd()*.4,pick(tints));}}}
+    // The wooded slope between the gate plaza and the museum.
+    for(let i=0;i<260;i++){const x=-516+rnd()*62,z=-968+rnd()*98;if(clear(x,z,1.7))plant(pick(['zelkova','pine','zelkova']),x,z,1.05+rnd()*.5,false);}
     this.fill(plant,clear,rnd,pick,tints);this.trees=count;
   }
   // Unbuilt campus ground is planted: clipped hedges along the ways, shrubs and

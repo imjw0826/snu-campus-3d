@@ -1,6 +1,7 @@
-import { lite, release, releaseImage } from './device.js?v=20261223-a';
+import { lite, release, releaseImage } from './device.js?v=20261225-a';
 import * as THREE from 'three';
-import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261223-a';
+import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261225-a';
+import {shapeGround} from './native.js?v=20261225-a';
 
 // Fine 5 m grid over the campus, laid on the 10 m elevation model of terrain.js. Buildings,
 // playing fields and ponds are level pads; the ground between them is relaxed
@@ -19,47 +20,18 @@ export function roadWidth(r){
 }
 export class Ground {
   constructor(data,terrain){
-    const T=this.dem=terrain;this.src={x0:T.x0,z0:T.z0,step:T.step,nx:T.cols,nz:T.rows};this.coarse=T.h.slice();
-    const n=NX*NZ,natural=new Float32Array(n),h=this.h=new Float32Array(n);
-    for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const edge=!i||!j||i===NX-1||j===NZ-1;natural[j*NX+i]=edge?T.heightAt(X0+i*STEP,Z0+j*STEP):this.bicubic(X0+i*STEP,Z0+j*STEP);}
-    h.set(natural);
-    const fixed=new Uint8Array(n),level=new Uint8Array(n),road=new Float32Array(n),weight=new Float32Array(n);
-    const pad=(ring,margin,level)=>{const q=openRing(ring);let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,s=0;
-      for(const [x,z] of q){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);s+=this.bicubic(x,z);}
-      const y=level===undefined?s/q.length:level(q);this.cells(x0-margin,z0-margin,x1+margin,z1+margin,(id,cx,cz)=>{if(inside(cx,cz,q)||ringDistance(cx,cz,q)<margin){h[id]=fixed[id]?(h[id]+y)/2:y;fixed[id]=1;}});return y;};
+    const T=this.dem=terrain;
+    // Pads, path profiles and the ground between them are solved in Rust (placement/src/ground.rs).
+    const pack=(list,record)=>Float64Array.from(list.flatMap(l=>{const [a,b,points]=record(l);return [a,b,points.length,...points.flat()];}));
     this.courts=data.land.filter(l=>l.type==='pitch').map(l=>{const x=l.points.map(p=>p[0]),z=l.points.map(p=>p[1]);return {p:l.points,a:Math.min(...x),b:Math.max(...x),c:Math.min(...z),d:Math.max(...z)};});
-    for(const l of data.land){if(l.type==='pitch')l.level=pad(l.points,5.2);if(l.type==='water')l.level=pad(l.points,1.5,q=>Math.min(...q.map(p=>this.bicubic(...p)))-.7);}
-    for(const p of data.parking||[])if(p.kind==='surface')pad(p.points,1);
-    fixed.fill(0);for(const l of data.land)if(l.level!==undefined)this.cells(...this.bounds(l.points,6),(id,x,z)=>{if(inside(x,z,l.points)||ringDistance(x,z,openRing(l.points))<5.2)fixed[id]=1;});
-    for(const b of data.buildings){if(b.parent)continue;pad(b.footprint,3,()=>b.base);b.ground=b.base;const q=openRing(b.footprint);this.cells(...this.bounds(q,1),(id,x,z)=>{if(inside(x,z,q)||ringDistance(x,z,q)<1)level[id]=1;});}
-    for(const l of data.land)if(l.level!==undefined)this.cells(...this.bounds(l.points,6),(id,x,z)=>{if(inside(x,z,l.points)||ringDistance(x,z,openRing(l.points))<5.2)level[id]=1;});
-    this.grade(data,road,weight);
-    for(let id=0;id<n;id++)if(weight[id]>4&&fixed[id]&&!level[id])fixed[id]=0;
-    for(let pass=0;pass<46;pass++)for(let j=1;j<NZ-1;j++)for(let i=1;i<NX-1;i++){const id=j*NX+i;if(fixed[id])continue;
-      const avg=(h[id-1]+h[id+1]+h[id-NX]+h[id+NX])/4;h[id]=weight[id]?avg*.2+road[id]/weight[id]*.8:avg*.93+natural[id]*.07;}
-  }
-  // Give the whole path network one smooth long profile: junctions share a node,
-  // buildings draw nearby nodes to their floor, everything else follows the hill.
-  grade(data,road,weight){
-    const nodes=[],index=new Map(),ways=[];
-    const near=data.buildings.filter(b=>!b.parent).map(b=>({b,q:openRing(b.footprint),box:this.bounds(b.footprint,9)}));
-    const node=(x,z,key)=>{if(key&&index.has(key))return index.get(key);const n={x,z,y:0,base:this.bicubic(x,z),pull:.05,links:[]};
-      for(const {b,q,box} of near){if(x<box[0]||z<box[1]||x>box[2]||z>box[3])continue;const d=inside(x,z,q)?0:ringDistance(x,z,q);if(d<9){const w=d<1?1:.3*(1-d/9);if(w>n.pull){n.pull=w;n.base=b.ground;}}}
-      n.y=n.base;nodes.push(n);if(key)index.set(key,n);return n;};
-    for(const r of data.roads){if(r.bridge||r.type==='steps')continue;const list=[];
-      r.points.forEach((b,k)=>{const end=node(b[0],b[1],b[0].toFixed(1)+','+b[1].toFixed(1));if(k){const a=r.points[k-1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.round(l/3));for(let i=1;i<m;i++)list.push(node(a[0]+(b[0]-a[0])*i/m,a[1]+(b[1]-a[1])*i/m));}list.push(end);});
-      for(let i=1;i<list.length;i++){list[i].links.push(list[i-1]);list[i-1].links.push(list[i]);}ways.push([r,list]);}
-    for(let pass=0;pass<160;pass++)for(const n of nodes){if(!n.links.length||n.pull===1)continue;let s=0;for(const m of n.links)s+=m.y;n.y=s/n.links.length*(1-n.pull)+n.base*n.pull;}
-    for(const [r,list] of ways){const foot=isWalk(r.type),reach=roadWidth(r)/2+(foot?3:7.1),share=foot?1:8;
-      for(const p of list){if(!this.inFine(p.x,p.z,20))continue;this.cells(p.x-reach,p.z-reach,p.x+reach,p.z+reach,(id,cx,cz)=>{const d=Math.hypot(cx-p.x,cz-p.z);if(d<reach){const w=share/(1+d*d);road[id]+=p.y*w;weight[id]+=w;}});}}
+    const flat=data.land.filter(l=>l.type==='pitch'||l.type==='water'),own=data.buildings.filter(b=>!b.parent),n=NX*NZ;
+    const solved=shapeGround(Float64Array.of(X0,Z0,STEP,NX,NZ),Float64Array.of(T.x0,T.z0,T.step,T.cols,T.rows),T.h,pack(flat,l=>[l.type==='water'?1:0,0,openRing(l.points)]),pack((data.parking||[]).filter(p=>p.kind==='surface'),p=>[0,0,openRing(p.points)]),
+      pack(own,b=>[b.base,0,openRing(b.footprint)]),pack(data.roads.filter(r=>!r.bridge&&r.type!=='steps'),r=>[roadWidth(r),isWalk(r.type)?1:0,r.points]));
+    this.h=solved.slice(0,n);flat.forEach((l,i)=>{l.level=solved[n+i];});for(const b of own)b.ground=b.base;
   }
   bounds(p,m){return [Math.min(...p.map(q=>q[0]))-m,Math.min(...p.map(q=>q[1]))-m,Math.max(...p.map(q=>q[0]))+m,Math.max(...p.map(q=>q[1]))+m];}
-  cells(x0,z0,x1,z1,visit){for(let j=Math.max(1,Math.ceil((z0-Z0)/STEP));j<=Math.min(NZ-2,Math.floor((z1-Z0)/STEP));j++)for(let i=Math.max(1,Math.ceil((x0-X0)/STEP));i<=Math.min(NX-2,Math.floor((x1-X0)/STEP));i++)visit(j*NX+i,X0+i*STEP,Z0+j*STEP);}
   heightAt(x,z){return this.height(x,z);}
   inFine(x,z,m=0){return x>X0+m&&z>Z0+m&&x<X0+(NX-1)*STEP-m&&z<Z0+(NZ-1)*STEP-m;}
-  sample(i,j){const t=this.src;return this.coarse[Math.max(0,Math.min(t.nz-1,j))*t.nx+Math.max(0,Math.min(t.nx-1,i))];}
-  bicubic(x,z){const t=this.src,u=(x-t.x0)/t.step,v=(z-t.z0)/t.step,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
-    const w=s=>[(-s*s*s+3*s*s-3*s+1)/6,(3*s*s*s-6*s*s+4)/6,(-3*s*s*s+3*s*s+3*s+1)/6,s*s*s/6],p=w(a),q=w(b);let r=0;for(let m=0;m<4;m++)for(let n=0;n<4;n++)r+=q[m]*p[n]*this.sample(i+n-1,j+m-1);return r;}
   // Matches the rendered triangles exactly, so feet and road edges never float.
   height(x,z){
     if(!this.inFine(x,z))return this.dem.heightAt(x,z);

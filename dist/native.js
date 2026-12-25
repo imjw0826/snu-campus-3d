@@ -1,9 +1,9 @@
 // Heavy load-time geometry runs in Rust (see placement/), compiled to WebAssembly.
-import { lite } from './device.js?v=20261223-a';
-import init, { Regions, Relief, Solids } from './assets/placement.js?v=20261223-a';
+import { lite } from './device.js?v=20261225-a';
+import init, { Regions, Relief, Solids } from './assets/placement.js?v=20261225-a';
 
-export { Relief, Routes, Solids, place_trees as placeTrees } from './assets/placement.js?v=20261223-a';
-export const loadNative = () => init({ module_or_path: new URL('./assets/placement_bg.wasm?v=20261223-a', import.meta.url) });
+export { Relief, Routes, Solids, place_trees as placeTrees, shape_ground as shapeGround, Approaches } from './assets/placement.js?v=20261225-a';
+export const loadNative = () => init({ module_or_path: new URL('./assets/placement_bg.wasm?v=20261225-a', import.meta.url) });
 export const flat = points => Float64Array.from(points.flat());
 // Finds the first outline around a point.
 export const regions = outlines => new Regions(Float64Array.from(outlines.flatMap(p => [p.length, ...p.flat()])));
@@ -30,7 +30,7 @@ export function solveAll(jobs, relief) {
   const count = Math.min(lite ? 2 : 3, (navigator.hardwareConcurrency || 2) - 1); if (count < 1 || !window.Worker) return Promise.resolve().then(here);
   const order = jobs.map((_, i) => i), results = new Array(jobs.length), workers = [];
   return Promise.all(Array.from({ length: count }, (_, k) => new Promise((done, fail) => {
-    const worker = new Worker(new URL('./solids-worker.js?v=20261223-a', import.meta.url), { type: 'module' }); workers.push(worker);
+    const worker = new Worker(new URL('./solids-worker.js?v=20261225-a', import.meta.url), { type: 'module' }); workers.push(worker);
     worker.onerror = worker.onmessageerror = fail; worker.onmessage = e => { if (e.data.error) return fail(e.data.error); e.data.results.forEach(([i, r]) => { results[i] = r; }); done(); };
     worker.postMessage({ relief, jobs: order.filter(i => i % count === k).map(i => [i, jobs[i]]) });
   }))).then(() => results, error => { console.warn('Solving building walls on the main thread', error); return here(); }).finally(() => workers.forEach(w => w.terminate()));

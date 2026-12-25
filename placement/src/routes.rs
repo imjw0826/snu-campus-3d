@@ -110,7 +110,7 @@ impl Routes {
         self.from[start] = -1;
         let mut heap = vec![(0.0, start)];
         while let Some((d, id)) = pop(&mut heap) {
-            if d > self.cost[id] as f64 + 1e-6 {
+            if d > self.cost[id] as f64 {
                 continue;
             }
             if d > limit {
@@ -138,8 +138,9 @@ impl Routes {
                         continue;
                     }
                     let step = if u != 0 && v != 0 { 1.414 } else { 1.0 };
-                    let c = d + step * if self.block[n] != 0 { 4.0 } else { 1.0 };
-                    if self.stamp[n] != run || c < self.cost[n] as f64 - 1e-6 {
+                    // Rounded as it is stored, or equal costs would look cheaper for ever.
+                    let c = (d + step * if self.block[n] != 0 { 4.0 } else { 1.0 }) as f32 as f64;
+                    if self.stamp[n] != run || c < self.cost[n] as f64 {
                         self.stamp[n] = run;
                         self.cost[n] = c as f32;
                         self.from[n] = id as i32;
