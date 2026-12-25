@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261223-a';
-import {roadWidth,isWalk} from './ground.js?v=20261223-a';
-import {regions} from './native.js?v=20261223-a';
+import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261225-a';
+import {roadWidth,isWalk} from './ground.js?v=20261225-a';
+import {regions,Approaches} from './native.js?v=20261225-a';
 
-const C={asphalt:'#77756f',lane:'#7f7d77',paving:'#b9b4a8',plaza:'#c2b8a6',red:'#a4705c',dirt:'#a08e6e',kerb:'#cfccc4',step:'#bdb8ac',white:'#eceae2',yellow:'#e0a92e',rail:'#4b5355',tactile:'#dcae3c',deck:'#a8a59d',blue:'#2b5d9b'};
+const C={asphalt:'#77756f',lane:'#7f7d77',paving:'#b9b4a8',plaza:'#c2b8a6',red:'#a4705c',dirt:'#a08e6e',kerb:'#cfccc4',step:'#bdb8ac',white:'#eceae2',yellow:'#e0a92e',rail:'#4b5355',tactile:'#dcae3c',deck:'#a8a59d',blue:'#2b5d9b',granite:'#dfddd6'};
 const TILE=200;
 // Spatial index of line pieces, for "am I inside a carriageway here?" queries.
 class LineIndex {
@@ -20,10 +20,12 @@ export class Streets {
     for(const b of data.buildings){const q=openRing(b.footprint);b.ring=q;for(let i=0;i<q.length;i++)this.points.add(q[i],q[(i+1)%q.length],3,b);}
     this.footprints=regions(data.buildings.map(b=>b.ring));
     this.roads=data.roads.filter(r=>r.points.some(p=>terrain.inFine(p[0],p[1],30)));
+    this.areas=this.roads.filter(r=>r.area).map(r=>r.points);
     for(const r of this.roads){const w=roadWidth(r)/2,ix=isWalk(r.type)?(r.type==='steps'?this.stairs:r.footway==='crossing'?this.crossings:this.walks):this.carriage;r.half=w;if(r.bridge)continue;for(let i=1;i<r.points.length;i++)ix.add(r.points[i-1],r.points[i],w,r);}
+    this.approaches=new Approaches(Float64Array.from(this.roads.flatMap((r,i)=>r.bridge||r.type==='path'?[]:[r.half,i,r.points.length,...r.points.flat()])));
   }
   kit(x,z){const k=Math.floor(x/TILE)+'_'+Math.floor(z/TILE);if(!this.kits.has(k))this.kits.set(k,new Kit());return this.kits.get(k);}
-  building(x,z,grow=0){for(const l of this.points.at(x,z))if(inside(x,z,l.road.ring)||(grow&&ringDistance(x,z,l.road.ring)<grow))return l.road;return null;}
+  building(x,z,grow=0){let last;for(const l of this.points.at(x,z)){const b=l.road;if(b===last)continue;last=b;if(inside(x,z,b.ring)||(grow&&ringDistance(x,z,b.ring)<grow))return b;}return null;}
   // Any point deeper than one index cell inside a footprint is caught here.
   insideBuilding(x,z){const i=this.footprints.at(x,z);return i<0?null:this.data.buildings[i];}
   h(x,z){return this.terrain.height(x,z);}
@@ -40,7 +42,7 @@ export class Streets {
   disc(x,z,r,lift,color,pat){this.terrain.drape(this.kit(x,z),Array.from({length:10},(_,i)=>[x+Math.cos(i*.6283)*r,z+Math.sin(i*.6283)*r]),lift,color,pat);}
   rail(a,b,ya,yb,kit,color=C.rail,height=1.05,bars=2){const l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(l/2));for(let i=0;i<=n;i++){const t=i/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,y=ya+(yb-ya)*t;kit.beam([x,y-.1,z],[x,y+height,z],.05,color);}for(let q=0;q<bars;q++){const h=height-q*.45;kit.beam([a[0],ya+h,a[1]],[b[0],yb+h,b[1]],.05,color);}}
   build(){
-    for(const r of this.roads){if(r.bridge){this.bridge(r);continue;}if(r.area){this.terrain.drapePolygon(this.kit(...r.points[0]),r.points,.07,C.plaza,PAT.paving);continue;}
+    for(const r of this.roads){if(r.bridge){this.bridge(r);continue;}if(r.area){this.terrain.drapePolygon(this.kit(...r.points[0]),r.points,.07,r.id==='1154919683'?C.granite:C.plaza,r.id==='1154919683'?PAT.panel:PAT.paving);continue;}
       if(!isWalk(r.type))this.carriageway(r);else if(r.type==='steps')this.steps(r);else if(r.footway==='crossing')this.zebra(r);else this.footway(r);}
     const near=(p,ix)=>ix.hit(p[0],p[1],1.5);
     for(const p of this.data.features.crossing){if(near(p,this.crossings))continue;const l=this.carriage.hit(p[0],p[1],1);if(!l)continue;const dx=l.b[0]-l.a[0],dz=l.b[1]-l.a[1],m=Math.hypot(dx,dz)||1,nx=-dz/m,nz=dx/m,w=l.half+.5;this.zebra({points:[[p[0]-nx*w,p[1]-nz*w],[p[0]+nx*w,p[1]+nz*w]]});this.crossings.add([p[0]-nx*w,p[1]-nz*w],[p[0]+nx*w,p[1]+nz*w],1.6,{});}
@@ -66,7 +68,7 @@ export class Streets {
   footway(r){
     const dirt=r.type==='path'||/dirt|earth|ground|unpaved/.test(r.surface||''),asphalt=r.surface==='asphalt',lift=dirt?.05:.13,pts=this.resample(r.points,1.5),[L,R]=this.sides(pts,r.half),[Lo,Ro]=this.sides(pts,r.half+.14);
     const color=dirt?C.dirt:asphalt?C.lane:r.footway==='sidewalk'?(hashId(r.id)%3?C.red:C.paving):r.type==='pedestrian'?C.plaza:C.paving,pat=dirt?PAT.grass:asphalt?PAT.asphalt:color===C.red?PAT.brickpave:PAT.paving;
-    for(let i=1;i<pts.length;i++){const m=[(pts[i-1][0]+pts[i][0])/2,(pts[i-1][1]+pts[i][1])/2];if(this.carriage.hit(m[0],m[1],-.1)||this.stairs.hit(m[0],m[1],-1.2))continue;
+    for(let i=1;i<pts.length;i++){const m=[(pts[i-1][0]+pts[i][0])/2,(pts[i-1][1]+pts[i][1])/2];if(this.carriage.hit(m[0],m[1],-.1)||this.stairs.hit(m[0],m[1],-1.2)||this.areas.some(q=>inside(...m,q)))continue;
       this.quad(this.kit(...m),L[i-1],L[i],R[i],R[i-1],lift,color,pat);if(dirt)continue;
       for(const [e,o] of [[L,Lo],[R,Ro]]){const x=(o[i-1][0]+o[i][0])/2,z=(o[i-1][1]+o[i][1])/2;if(this.walks.hit(x,z,.05,r)||this.carriage.hit(x,z,.1)||this.stairs.hit(x,z,.1)||this.insideBuilding(x,z))continue;this.kerb(o[i-1],o[i],e[i],e[i-1],lift+.03);}}
   }
@@ -116,7 +118,7 @@ export class Streets {
     const edges=b.ring.map((a,i)=>{const c=b.ring[(i+1)%b.ring.length];return {a,c,l:Math.hypot(c[0]-a[0],c[1]-a[1]),m:[(a[0]+c[0])/2,(a[1]+c[1])/2]};}).filter(e=>e.l>=2);
     const doors=(b.entries||[]).map(p=>edges.map(e=>{const t=Math.max(0,Math.min(1,((p[0]-e.a[0])*(e.c[0]-e.a[0])+(p[1]-e.a[1])*(e.c[1]-e.a[1]))/(e.l*e.l))),m=[e.a[0]+(e.c[0]-e.a[0])*t,e.a[1]+(e.c[1]-e.a[1])*t];return {...e,m,d:Math.hypot(m[0]-p[0],m[1]-p[1])};}).sort((e,f)=>e.d-f.d)[0]).filter(Boolean);
     let best=null;const options=[];for(const {a,c,l,m} of doors.length?doors:edges.filter(e=>e.l>=3)){const s=ringSign(b.ring),nx=s*(c[1]-a[1])/l,nz=-s*(c[0]-a[0])/l,o=[m[0]+nx*3,m[1]+nz*3];if(this.insideBuilding(...o))continue;
-      let near=null;for(const r of this.roads){if(r.bridge||r.type==='path')continue;for(let j=1;j<r.points.length;j++){const p=r.points[j-1],q=r.points[j];if(Math.min(p[0],q[0])>o[0]+60||Math.max(p[0],q[0])<o[0]-60||Math.min(p[1],q[1])>o[1]+60||Math.max(p[1],q[1])<o[1]-60)continue;const dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((o[0]-p[0])*dx+(o[1]-p[1])*dz)/(dx*dx+dz*dz||1))),v=[p[0]+dx*t,p[1]+dz*t],d=Math.hypot(v[0]-o[0],v[1]-o[1])-r.half,front=(v[0]-o[0])*nx+(v[1]-o[1])*nz;if(front<-4)continue;const score=d+(d>1&&front<d*.3?12:0);if(!near||score<near.score)near={score,v,r};}}
+      const w=this.approaches.nearest(o[0],o[1],nx,nz),near=w.length?{score:w[0],v:[w[1],w[2]],r:this.roads[w[3]]}:null;
       const score=(near?.score??60)-(doors.length?0:Math.min(l,40)*.35);options.push({score,x:m[0],z:m[1],nx,nz,len:l,near});}
     options.sort((e,f)=>e.score-f.score);best=options[0];const reach=(o,within)=>{for(const k of [2.6,4.5,7]){const w=this.router.find([o.x+o.nx*k,o.z+o.nz*k],undefined,within>40?260:110,within);if(w)return w;}return null;};
     let way=null;for(const within of [7,20,34,70]){for(const o of options)if((way=reach(o,within))){best=o;break;}if(way)break;}

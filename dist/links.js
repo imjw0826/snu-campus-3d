@@ -1,6 +1,6 @@
-import { inside, openRing, ringDistance } from './mesh-kit.js?v=20261223-a';
-import { roadWidth, isWalk } from './ground.js?v=20261223-a';
-import { Routes, flat, regions } from './native.js?v=20261223-a';
+import { inside, openRing, ringDistance } from './mesh-kit.js?v=20261225-a';
+import { roadWidth, isWalk } from './ground.js?v=20261225-a';
+import { Routes, flat, regions } from './native.js?v=20261225-a';
 
 // Finds walkable lines round buildings on a 1 m grid. The map leaves many ways
 // ending in the open, running into a building or stopping short of the next
