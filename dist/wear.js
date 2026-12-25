@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { lite } from './device.js?v=20261225-c';
-import { random } from './mesh-kit.js?v=20261225-c';
-import { isWalk } from './ground.js?v=20261225-c';
+import { lite } from './device.js?v=20261225-d';
+import { random } from './mesh-kit.js?v=20261225-d';
+import { isWalk } from './ground.js?v=20261225-d';
 
 // What years of use leave on the ground: manhole covers, storm drains, patched
 // asphalt, tyre marks and fallen leaves. Positions are estimated.
@@ -29,6 +29,7 @@ export function buildWear(streets, ground, trees) {
     along(r, 27, (x, z, ux, uz) => { const o = (rnd() - .5) * r.half * 1.1; put(0, x - uz * o, z + ux * o, .74, rnd() * 6.28, .058); }); along(r, 15, (x, z, ux, uz) => { const o = (rnd() - .5) * r.half * 1.4; put(2, x - uz * o, z + ux * o, 1.4 + rnd() * 2.6, rnd() * 6.28, .054); });
     if (r.half > 2.4) along(r, 30, (x, z, ux, uz) => { const s = rnd() < .5 ? 1 : -1, o = (r.half - .28) * s; if (!S.carriage.hit(x - uz * o, z + ux * o, -.1, r)) put(1, x - uz * o, z + ux * o, .82, Math.atan2(-uz, ux), .06); }); }
   for (const [x, z, s] of trees) for (let k = 0; k < 2; k++) { const a = rnd() * 6.28, d = .8 + rnd() * 2.6 * (s || 1), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; put(3, px, pz, 1.1 + rnd() * 1.3, rnd() * 6.28, S.carriage.hit(px, pz, 0) ? .062 : S.walks.hit(px, pz, 0) ? .142 : .06); }
+  for (const [x, z] of streets.data.features.manhole || []) put(0, x, z, .74, 0, S.carriage.hit(x, z, 0) ? .06 : S.walks.hit(x, z, 0) ? .142 : .06);
   const map = sheet(), group = new THREE.Group(), cell = 90;
   items.forEach((list, c) => { const cells = new Map(); for (const q of list) { const k = Math.floor(q[0] / cell) + '|' + Math.floor(q[2] / cell); (cells.get(k) || cells.set(k, []).get(k)).push(q); }
     const mat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: c === 0 || c === 1 ? .62 : .95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); const uv = geo.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, (c + .004 + uv.getX(i) * .992) / 4);
