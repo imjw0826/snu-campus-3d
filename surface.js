@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lite } from './device.js?v=20261225-c';
+import { lite } from './device.js?v=20261225-d';
 
 // Photographed materials (Poly Haven, CC0). `surface` holds each material's
 // colour relative to its own average, so a wall keeps the colour read from its
@@ -9,7 +9,7 @@ export const LAYER = { brick: 0, concrete: 1, plaster: 2, asphalt: 3, cracked: 4
 const LAYERS = 14, blank = v => { const t = new THREE.DataArrayTexture(new Uint8Array(LAYERS * 4).map((_, i) => v[i % 4]), 1, 1, LAYERS); t.needsUpdate = true; return t; };
 const sky = new THREE.DataTexture(new Uint8Array([110, 140, 180, 255]), 1, 1); sky.needsUpdate = true;
 export const SHARED = {
-  kTexC: { value: blank([128, 128, 128, 255]) }, kTexN: { value: blank([128, 128, 230, 255]) }, kOn: { value: 0 },
+  kTexC: { value: blank([128, 128, 128, 255]) }, kTexN: { value: blank([128, 128, 230, 255]) }, kOn: { value: 0 }, kTime: { value: 0 },
   // The sky picture that glass mirrors: x turn, y brightness, z night (0..1).
   kSkyMap: { value: sky }, kSkyAt: { value: new THREE.Vector3(0, 1, 0) }, kSkyTint: { value: new THREE.Color(1, 1, 1) },
   // Nearest street lamps after dark: position and reach.
@@ -17,7 +17,7 @@ export const SHARED = {
 };
 export const SURFACE_GLSL = `
 precision highp sampler2DArray;
-uniform sampler2DArray kTexC,kTexN;uniform float kOn;uniform sampler2D kSkyMap;uniform vec3 kSkyAt,kSkyTint;uniform vec4 kLamps[10];
+uniform sampler2DArray kTexC,kTexN;uniform float kOn,kTime;uniform sampler2D kSkyMap;uniform vec3 kSkyAt,kSkyTint;uniform vec4 kLamps[10];
 vec3 kSkyLook(vec3 d){return textureLod(kSkyMap,vec2(atan(d.z,d.x)*.15915494+kSkyAt.x,clamp(acos(clamp(d.y,.004,1.))/(3.14159265*.53),0.,.94)),0.).rgb*kSkyTint*kSkyAt.y;}
 void kDetail(float layer,vec2 uv,vec2 dx,vec2 dy,float size,float amt,float bump,inout vec3 c,inout float rough,inout vec2 nrm){
   vec3 q=vec3(uv.x/size,-uv.y/size,layer);dx=vec2(dx.x,-dx.y)/size;dy=vec2(dy.x,-dy.y)/size;vec3 d=textureGrad(kTexC,q,dx,dy).rgb*2.;c*=mix(vec3(1.),d*d,amt*kOn);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { lite } from './device.js?v=20261225-c';
-import { SHARED, pictureTexture } from './surface.js?v=20261225-c';
+import { lite } from './device.js?v=20261225-d';
+import { SHARED, pictureTexture } from './surface.js?v=20261225-d';
 
 // Graphics quality. Phones start on the light setting; a computer can switch
 // the heavier lighting and screen effects off from the toolbar.

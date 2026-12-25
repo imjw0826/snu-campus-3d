@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Kit, PAT, random } from './mesh-kit.js?v=20261225-c';
-import { lite } from './device.js?v=20261225-c';
-import { SURFACE_GLSL, attach, lampLit } from './surface.js?v=20261225-c';
+import { Kit, PAT, random } from './mesh-kit.js?v=20261225-d';
+import { lite } from './device.js?v=20261225-d';
+import { SURFACE_GLSL, attach, lampLit } from './surface.js?v=20261225-d';
 
 // Leaves are cut-out cards: one sheet holds a spray of each leaf type, put
 // together from photographed leaves and twigs (Poly Haven, CC0), and crowns are
@@ -21,7 +21,7 @@ export const LEAF_TIME = { value: 0 };
 let material;
 export function leafMaterial() {
   if (material) return material;
-  material = new THREE.MeshStandardMaterial({ map: blank, alphaTest: .42, vertexColors: true, roughness: .74, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
+  material = new THREE.MeshStandardMaterial({ map: blank, alphaTest: .42, vertexColors: true, roughness: .96, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
   material.onBeforeCompile = s => { // crowns shade as rounded masses, so both faces of a card share its normal
     s.uniforms.leafTime = LEAF_TIME; attach(s);
     // Leaves stir in a light breeze, more at the top of the crown than near the trunk;
@@ -36,7 +36,7 @@ export function leafMaterial() {
       transformed+=vec3(sin(leafTime*1.6+ph+position.y*.4),sin(leafTime*2.3+ph*1.7+position.x)*.5,sin(leafTime*1.3+ph*.8+position.z))*.045*lift;}`);
     s.fragmentShader = 'varying vec3 vBark;varying vec3 vBarkN;\n' + s.fragmentShader.replace('#include <common>', '#include <common>\n' + SURFACE_GLSL).replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal+(viewMatrix*vec4(kBark.x*abs(vBarkN.z),kBark.y*.4,kBark.x*abs(vBarkN.x),0.)).xyz);vec3 nonPerturbedNormal=normal;')
       .replace('#include <map_fragment>', `#include <map_fragment>
- float mip=max(0.,log2(length(fwidth(vMapUv))*1024.));diffuseColor.a*=1.+mip*.22;diffuseColor.rgb*=2.35;vec2 kBark=vec2(0.);
+ float mip=max(0.,log2(length(fwidth(vMapUv))*1024.));diffuseColor.a*=1.+mip*.22;diffuseColor.rgb*=vec3(2.05,2.2,1.85);vec2 kBark=vec2(0.);
       // Trunks and limbs carry photographed bark: scaly on pines, flaking on the rest.
       if(length(vMapUv-.5)<.002){diffuseColor=vec4(vColor.rgb*1.15,1.);float rr=.8;vec2 bu=abs(vBarkN.x)>abs(vBarkN.z)?vBark.zy:vBark.xy;kDetail(vColor.r>vColor.b*2.2?11.:10.,bu,dFdx(bu),dFdy(bu),1.1,1.,1.3,diffuseColor.rgb,rr,kBark);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(1.1,1.,.9),.55)*1.7;}`)
       // Sunlight through the leaves: a crown seen against the sun glows yellow-green at its edges.
@@ -73,6 +73,6 @@ export const PLANTS = {
   ginkgo: { near: plant({ trunk: gTrunk, crowns: ginkgo, cell: 'ginkgo', color: '#86a043', count: 120, size: 1.2, seed: 7 }), far: plant({ trunk: k => k.cylinder(0, -.4, 0, .17, .1, 4, '#7b7064', wood, 4, false), crowns: [[0, 4.4, 0, 1.7, 1], [0, 6.6, 0, 1.2, 1.2]], cell: 'ginkgo', color: '#7d9640', count: lite ? 20 : 32, size: 1.7, seed: 8 }) },
   pine: { near: plant({ trunk: pTrunk, crowns: pine, cell: 'needle', color: '#55734a', count: 150, size: 1.25, seed: 9 }), far: plant({ trunk: k => k.cylinder(0, -.4, 0, .2, .1, 5.4, '#5d4b42', wood, 4, false), crowns: [[0, 5.6, 0, 2.2, .5]], cell: 'needle', color: '#466440', count: lite ? 20 : 34, size: 1.8, seed: 10 }) },
   shrub: { near: plant({ crowns: [[0, .4, 0, .6, .8], [.45, .34, .2, .42, .8]], cell: 'small', color: '#58783a', count: 46, size: .55, seed: 11, trunk: k => k.sphere(.1, .3, 0, .36, .26, .34, '#3d5529', wood, 6, 4) }), far: plant({ crowns: [[.1, .4, 0, .62, .8]], cell: 'small', color: '#52703a', count: 9, size: .95, seed: 12 }) },
-  hedge: { near: plant({ box: [1.34, .74, .7], cell: 'small', color: '#557a38', count: 84, size: .34, seed: 13, trunk: k => k.box(0, -.1, 0, 1.34, .82, .66, '#3b5424') }), far: plant({ box: [1.3, .78, .72], cell: 'small', color: '#4d6e34', count: 4, size: .8, seed: 14, trunk: k => k.box(0, -.1, 0, 1.3, .86, .72, '#496a32') }) },
+  hedge: { near: plant({ box: [1.34, .74, .7], cell: 'small', color: '#557a38', count: lite ? 84 : 150, size: .34, seed: 13, trunk: k => k.box(0, -.1, 0, 1.24, .74, .56, '#3f5a28') }), far: plant({ box: [1.3, .78, .72], cell: 'small', color: '#4d6e34', count: 4, size: .8, seed: 14, trunk: k => k.box(0, -.1, 0, 1.3, .86, .72, '#496a32') }) },
 };
 export const TUFT = (() => { const k = new Kit(), rnd = random(21), c = new THREE.Color(); for (let i = 0; i < 9; i++) { const a = rnd() * 6.283, r = rnd() * .2, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .1 + rnd() * .13, w = .012, lx = (rnd() - .5) * .12, lz = (rnd() - .5) * .12, s = k.p.length / 3; c.set('#7c9448').multiplyScalar(.7 + rnd() * .5); const u = [c.r * .5, c.g * .5, c.b * .5], t = [c.r, c.g, c.b]; k.vertex(x - w * Math.sin(a), 0, z + w * Math.cos(a), 0, 1, 0, u, 0); k.vertex(x + w * Math.sin(a), 0, z - w * Math.cos(a), 0, 1, 0, u, 0); k.vertex(x + lx, h, z + lz, 0, 1, 0, t, 0); k.i.push(s, s + 1, s + 2, s, s + 2, s + 1); } return k.geometry(); })();

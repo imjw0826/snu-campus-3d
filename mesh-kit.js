@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { lite, release } from './device.js?v=20261225-c';
-import { SURFACE_GLSL, attach } from './surface.js?v=20261225-c';
+import { lite, release } from './device.js?v=20261225-d';
+import { SURFACE_GLSL, attach } from './surface.js?v=20261225-d';
 
 // Surface patterns are drawn in the shader from world position, so brick courses,
 // panel joints and paving stay at true scale on every building without textures.
-export const PAT={none:0,brick:1,panel:2,concrete:3,glass:4,asphalt:5,paving:6,brickpave:7,grass:8,seam:9,wood:10,tile:11,stone:12,smalltile:13,water:14,paint:15,lamp:16,auto:20,land:21};
+export const PAT={none:0,brick:1,panel:2,concrete:3,glass:4,asphalt:5,paving:6,brickpave:7,grass:8,seam:9,wood:10,tile:11,stone:12,smalltile:13,water:14,paint:15,lamp:16,carpaint:17,carglass:18,auto:20,land:21};
 // Pattern 'auto' reads a plain building material: glass by its finish, brick,
 // cladding and render by colour, and gives each the grain the photos show.
 const PATTERN_GLSL=`
@@ -14,6 +14,19 @@ float kJoint(vec2 p,vec2 size,float w){vec2 q=abs(fract(p/size)-.5)*size;vec2 d=
 vec3 kSky(vec3 r){vec3 s=mix(vec3(.60,.72,.84),vec3(.13,.29,.56),pow(clamp(r.y,0.,1.),.6));if(kSkyAt.y>.001&&kOn>.5)s=kSkyLook(vec3(r.x,max(r.y,.01),r.z))*1.15;
   float a=atan(r.z,r.x),ridge=.05+.17*kNoise(vec2(a*5.,1.))+.06*kNoise(vec2(a*23.,4.));
   vec3 land=mix(vec3(.05,.075,.04),vec3(.17,.17,.15),step(.55,kNoise(vec2(a*9.,7.))))*(1.-.93*kSkyAt.z);return mix(land,s,smoothstep(ridge-.012,ridge+.012,r.y));}
+// A room behind the glass, found by following the eye's line into a box: ceiling
+// lights, back wall with a door, shelves along the side and desks by the window.
+float kBase;
+vec3 kRoom(vec2 at,vec3 d,out float on){
+  vec3 R=vec3(4.4,3.6,6.);vec2 id=floor(at/R.xy),q=at-id*R.xy;float h=kHash(id+5.),e=kHash(id+57.);on=step(.5,kHash(id+71.));
+  d=mix(d,vec3(1e-3),vec3(lessThan(abs(d),vec3(1e-3))));vec3 t=(step(0.,d)*R-vec3(q,0.))/d;float m=min(t.x,min(t.y,t.z));vec3 s=vec3(q,0.)+d*m;
+  vec3 wall=mix(vec3(.60,.57,.50),vec3(.52,.56,.57),h),c=wall;
+  if(m==t.y){if(d.y>0.){vec2 g=abs(fract(s.xz/vec2(1.46,2.))-.5);float l=step(g.x,.12)*step(g.y,.36);c=vec3(.62,.62,.59)*(1.-.12*step(.47,max(g.x,g.y)))+l*(.25+on*1.6);}else c=mix(vec3(.23,.18,.14),vec3(.27,.27,.26),step(.5,e));}
+  else if(m==t.z){vec2 g=s.xy;c=wall*.92;float door=step(abs(g.x-R.x*(.2+.6*e)),.48)*step(g.y,2.1);c=mix(c,mix(vec3(.30,.19,.11),vec3(.34,.40,.42),h),door);
+    float board=step(abs(g.x-R.x*(.75-.5*e)),.95)*step(abs(g.y-1.55),.55)*(1.-door);c=mix(c,h>.55?vec3(.06,.13,.10):vec3(.72,.73,.72),board);}
+  else if(e>.42){float x=s.z,y=s.y;float shelf=step(y,2.05)*step(.5,x)*step(x,5.2);float b=kHash(vec2(floor(x*17.),floor(y/.36))+id);c=mix(c,mix(vec3(.20,.13,.08),mix(vec3(.13+.4*b),vec3(.14+.36*b,.13+.2*kHash(vec2(b,3.)),.12+.2*kHash(vec2(b,9.))),.55),step(.05,fract(y/.36))*step(.14,b)),shelf);}
+  float near=(1.1+e*.7)/d.z;if(near<m){vec2 g=q+d.xy*near;float u=g.x/R.x;float k=kHash(vec2(floor(g.x/.9),id.y+id.x*3.));float top=.74+.42*step(.45,k)*step(.12,abs(fract(g.x/.9)-.5)*-1.+.5);if(u>.04&&u<.96&&g.y<top&&g.y>0.){c=g.y>.74?vec3(.04,.045,.05):mix(vec3(.36,.27,.18),vec3(.45),step(.5,h))*(g.y>.7?1.2:.5);s.z=1.;}}
+  float day=exp(-s.z*.3)*.42+.07;return c*(day*(1.-kSkyAt.z*.96)+on*mix(.16,.62,kSkyAt.z)*vec3(1.,.93,.80));}
 vec3 kAuto(vec3 c,vec2 uv,vec2 dx,vec2 dy,float px,float up,vec3 wp,vec3 wn,inout float rough,inout float metal,inout vec3 glow,inout vec2 nrm){
   float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),sat=(hi-lo)/max(hi,.001),lum=dot(c,vec3(.3,.59,.11));
   if(rough<.42&&metal>.1&&up<.5){
@@ -21,7 +34,10 @@ vec3 kAuto(vec3 c,vec2 uv,vec2 dx,vec2 dy,float px,float up,vec3 wp,vec3 wn,inou
     float dye=smoothstep(.3,.6,sat);vec3 tint=mix(vec3(lum),c,dye*.8+.2);c=tint*mix(.5,.85,dye)*(.75+.5*q);
     float near=1.-smoothstep(.15,.6,px);c=mix(c,vec3(.36,.35,.31),near*.6*step(.6,q)*step(1.-(q-.6)*1.9,w));
     vec3 v=normalize(wp-cameraPosition),n=dot(v,wn)>0.?-wn:wn;float f=1.-clamp(-dot(v,n),0.,1.);vec3 r=reflect(v,n);r=normalize(r+(vec3(kHash(cell),kHash(cell+9.),kHash(cell+5.))-.5)*.03);
-    glow+=kSky(r)*mix(vec3(1.),tint/max(max(tint.r,max(tint.g,tint.b)),.01),.35)*(.2+.8*pow(f,4.))*.75;if(kSkyAt.z>.01){float on=step(.62,kHash(cell+71.));glow+=vec3(1.,.74,.42)*on*(.35+.5*kHash(cell+19.))*(.55+.45*smoothstep(0.,.8,w))*kSkyAt.z*.85;}rough=.12;metal=0.;return c;}
+    vec3 hue=tint/max(max(tint.r,max(tint.g,tint.b)),.01);glow+=kSky(r)*mix(vec3(1.),hue,.35)*(.2+.8*pow(f,4.))*.75;
+${lite?'float deep=0.;':`float deep=(1.-smoothstep(.03,.1,px))*(1.-step(.6,q)*step(1.-(q-.6)*1.9,w))*step(.02,kBase);
+    if(deep>.01){vec2 k=normalize(vec2(-n.z,n.x)+vec2(1e-4,0.));vec3 d=vec3(dot(v.xz,k),v.y,max(-dot(v,n),.02));float on;vec3 room=kRoom(vec2(dot(wp.xz,k),wp.y-kBase),d,on);c*=1.-.8*deep;glow+=room*mix(vec3(1.),hue,.45)*(1.-pow(f,3.))*deep*.62;}`}
+    if(kSkyAt.z>.01&&deep<.99){float on=step(.62,kHash(cell+71.));glow+=vec3(1.,.74,.42)*on*(.35+.5*kHash(cell+19.))*(.55+.45*smoothstep(0.,.8,w))*kSkyAt.z*.85*(1.-deep);}rough=.12;metal=0.;return c;}
   if(metal>.25)return c*(.94+.1*kNoise(uv*vec2(2.,.3)));
   if(up>.5){kDetail(9.,uv,dx,dy,3.,.8,.6,c,rough,nrm);return c*(.82+.2*kNoise(wp.xz*.5)+.1*kNoise(wp.xz*2.7));}
   float stain=kNoise(vec2(uv.x*1.7,uv.y*.09))*.6+kNoise(uv*.23)*.4;
@@ -36,6 +52,8 @@ vec3 kPattern(vec3 c,float id,vec3 wp,vec3 wn,inout float rough,inout float meta
   vec2 uv=mix(vec2(dot(wp.xz,t),wp.y),wp.xz,up);
   vec2 dx=dFdx(uv),dy=dFdy(uv);float px=max(length(abs(dx)+abs(dy)),1e-4);
   if(id<.5)return c;
+  // Banks inside a mapped pond stand above the water: damp earth and pebbles, not blue ground.
+  if(id>20.5)c=mix(c,mix(vec3(.15,.125,.085),vec3(.10,.11,.05),kNoise(wp.xz*.8)),smoothstep(.5,.72,c.b/max(c.g,.001))*step(c.r,c.b));
   if(id>20.5){float n=kNoise(wp.xz*.07),m=kNoise(wp.xz*.9),f=1.-smoothstep(.02,.12,px),e=kHash(floor(wp.xz*22.))-.5;
     if(c.g>c.r*1.04&&c.g>c.b*1.2){c=mix(c,c*vec3(1.35,1.12,.8),smoothstep(.5,.85,kNoise(wp.xz*.19+7.))*.55);kGround(6.,uv,dx,dy,2.,.85,1.,kNoise(wp.xz*.31),c,rough,nrm);return c*(.66+.34*n+.24*m+e*.3*f)*mix(1.,.72+.56*(kNoise(wp.xz*5.3)*.55+kNoise(wp.xz*16.)*.45),1.-smoothstep(.008,.05,px));}
     if(c.r>c.b*1.6){kGround(7.,uv,dx,dy,2.3,.8,1.,kNoise(wp.xz*.31),c,rough,nrm);return mix(c*(.7+.45*m+e*.45*f),vec3(.09,.13,.04),.5*smoothstep(.45,.75,kNoise(wp.xz*.5)));}
@@ -56,7 +74,12 @@ vec3 kPattern(vec3 c,float id,vec3 wp,vec3 wn,inout float rough,inout float meta
   if(id<11.5){float f=1.-smoothstep(.05,.2,px);float v=fract(wp.x*.7+wp.z*.7+wp.y*.0)/1.;return c*(1.-.3*smoothstep(.7,1.,abs(fract((wp.x+wp.z)/.42)*2.-1.))*f-.12*step(.8,fract(wp.y/.22))*f);}
   if(id<12.5){vec2 s=vec2(.75,.42);vec2 cell=floor(uv/s);vec2 q=uv+vec2(mod(cell.y,2.)*.3+kHash(vec2(cell.y,1.))*.2,0.);float f=1.-smoothstep(.06,.25,px);c*=mix(1.,.74+.46*kHash(floor(q/s)),f);kDetail(5.,uv+kHash(floor(q/s))*kOn*5.,dx,dy,1.9,1.,1.,c,rough,nrm);return c*(1.-.4*kJoint(q,s,.03)*f);}
   if(id<13.5){float f=1.-smoothstep(.03,.1,px);return c*(1.-.16*kJoint(uv,vec2(.2),.01)*f);}
-  if(id<14.5){rough=.08;metal=.35;return c*(.9+.2*kNoise(wp.xz*.4));}
+  // Water: sky and trees mirrored in small moving ripples, darker where one looks down into it.
+  if(id<14.5){vec3 v=normalize(wp-cameraPosition);vec2 a=wp.xz*1.7+vec2(kTime*.32,kTime*.21),b=wp.xz*4.3-vec2(kTime*.45,-kTime*.3);float e=.12,far=1.-smoothstep(.02,.2,px);
+    vec2 g=(vec2(kNoise(a+vec2(e,0.))-kNoise(a-vec2(e,0.)),kNoise(a+vec2(0.,e))-kNoise(a-vec2(0.,e)))*.16+vec2(kNoise(b+vec2(e,0.))-kNoise(b-vec2(e,0.)),kNoise(b+vec2(0.,e))-kNoise(b-vec2(0.,e)))*.10)*far;
+    vec3 n=normalize(vec3(-g.x,1.,-g.y)),r=reflect(v,n);r.y=abs(r.y);float f=pow(1.-clamp(-dot(v,n),0.,1.),5.);glow+=kSky(r)*(.06+.9*f);rough=.12;metal=0.;return c*(.16+.12*kNoise(wp.xz*.4));}
+  // Car body: colour under a clear coat; car windows: dark glass full of sky.
+  if(id>16.5){vec3 v=normalize(wp-cameraPosition),n=dot(v,wn)>0.?-wn:wn,r=reflect(v,n);float f=1.-clamp(-dot(v,n),0.,1.);if(id>17.5){rough=.08;glow+=kSky(r)*(.09+.8*pow(f,4.))*.8;return c*.25;}rough=.3;glow+=kSky(r)*(.035+.5*pow(f,5.));return c;}
   // Lamp glass: white by day, lit after dark.
   if(id>15.5){glow+=vec3(1.,.8,.52)*kSkyAt.z*3.2;return c;}
   // Road paint: worn thin by tyres, with the asphalt showing through.
@@ -72,16 +95,20 @@ const RELIEF=lite?'#include <normal_fragment_maps>':`#include <normal_fragment_m
 function patch(material,fixed){
   material.onBeforeCompile=s=>{
     attach(s);
-    s.vertexShader='varying vec3 vKPos;flat varying vec3 vKNormal;\n'+(fixed===undefined?'attribute float pat;varying float vKPat;\n':'')+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    s.vertexShader='flat varying float vKBase;varying vec3 vKPos;varying vec3 vKNormal;\n'+(fixed===undefined?'attribute float pat;varying float vKPat;\n':'')+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       vec4 kp=vec4(position,1.);vec3 kn=normal;
       #ifdef USE_INSTANCING
         kp=instanceMatrix*kp;kn=mat3(instanceMatrix)*kn;
       #endif
-      vKPos=(modelMatrix*kp).xyz;vKNormal=mat3(modelMatrix)*kn;${fixed===undefined?'vKPat=pat;':''}`);
-    s.fragmentShader='varying vec3 vKPos;flat varying vec3 vKNormal;\n'+(fixed===undefined?'varying float vKPat;\n':'')+s.fragmentShader
+      vKPos=(modelMatrix*kp).xyz;vKBase=modelMatrix[3].y;${fixed===undefined?`
+      #ifdef USE_INSTANCING_COLOR
+        if(pat<16.5||pat>17.5)vColor.rgb=color.rgb; // a car's colour is only on its body
+      #endif`:''}
+      vKNormal=mat3(modelMatrix)*kn;${fixed===undefined?'vKPat=pat;':''}`);
+    s.fragmentShader='flat varying float vKBase;varying vec3 vKPos;varying vec3 vKNormal;\n'+(fixed===undefined?'varying float vKPat;\n':'')+s.fragmentShader
       .replace('#include <common>','#include <common>\n'+SURFACE_GLSL+PATTERN_GLSL)
       .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
-      vec2 kNrm=vec2(0.);float kL0=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+      kBase=vKBase;vec2 kNrm=vec2(0.);float kL0=dot(diffuseColor.rgb,vec3(.3,.59,.11));
       diffuseColor.rgb=kPattern(diffuseColor.rgb,${fixed===undefined?'floor(vKPat+.5)':fixed.toFixed(1)},vKPos,normalize(vKNormal),roughnessFactor,metalnessFactor,totalEmissiveRadiance,kNrm);
       if(kSkyAt.z>.01)totalEmissiveRadiance+=diffuseColor.rgb*kLampLight(vKPos,normalize(vKNormal))*kSkyAt.z;
       // Darker joints and grain read as relief: the shade the pattern adds becomes a height.

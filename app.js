@@ -1,10 +1,10 @@
-import { campus as data, profiles, photos } from './data/map-data.js?v=20261225-c';
-import { CampusRenderer } from './renderer.js?v=20261225-c';
-import { WalkHud } from './walk-hud.js?v=20261225-c';
-import { lite } from './device.js?v=20261225-c';
-import { quality } from './look.js?v=20261225-c';
-import { loadNative } from './native.js?v=20261225-c';
-import { estimatedModels, modelKey } from './building-structures.js?v=20261225-c';
+import { campus as data, profiles, photos } from './data/map-data.js?v=20261225-d';
+import { CampusRenderer } from './renderer.js?v=20261225-d';
+import { WalkHud } from './walk-hud.js?v=20261225-d';
+import { lite } from './device.js?v=20261225-d';
+import { quality } from './look.js?v=20261225-d';
+import { loadNative } from './native.js?v=20261225-d';
+import { estimatedModels, modelKey } from './building-structures.js?v=20261225-d';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
@@ -259,7 +259,7 @@ async function init() {
   await loadNative();
   viewer = new CampusRenderer($('#map'), $('#labels'), data, profiles, selectBuilding);
   // A phone may take the graphics back when memory runs short; the page has to start again then.
-  if (lite) viewer.renderer.domElement.addEventListener('webglcontextlost', () => showError('기기의 그래픽 메모리가 부족해 화면이 멈췄습니다. 다른 앱이나 탭을 닫고 다시 시도해 주세요.'));
+  viewer.renderer.domElement.addEventListener('webglcontextlost', () => { document.body.classList.remove('is-walking', 'is-intro'); hud?.hide(); showError('기기의 그래픽 메모리가 부족해 화면이 멈췄습니다. 다른 앱이나 탭을 닫고 다시 시도해 주세요.'); });
   await viewer.build(text => { $('#loading-step').textContent = text; });
   hud = new WalkHud($('#walk-hud'), viewer, viewer.site, stopWalk); listBuildings(true);
   // The start screen is the campus itself: a slow look at the main gate.

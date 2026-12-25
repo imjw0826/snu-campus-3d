@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { lite } from './device.js?v=20261225-c';
-import { kitMaterial, random } from './mesh-kit.js?v=20261225-c';
-import { isWalk } from './ground.js?v=20261225-c';
+import { lite } from './device.js?v=20261225-d';
+import { CARS, CAR_KINDS } from './cars.js?v=20261225-d';
+import { kitMaterial, random } from './mesh-kit.js?v=20261225-d';
+import { isWalk } from './ground.js?v=20261225-d';
 
 // Cars and campus buses that follow the mapped roads near the walker, keep to
 // the right and brake for whoever stands ahead. Which vehicle drives where is made up.
@@ -11,7 +12,7 @@ export class Traffic {
   constructor(streets, ground, shapes) {
     this.ground = ground; this.rnd = random(88); this.max = lite ? 5 : 13; this.list = []; this.group = new THREE.Group(); this.group.visible = false;
     const mesh = (g, n) => { const m = new THREE.InstancedMesh(g, kitMaterial, n); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color('#fff')); this.group.add(m); return m; };
-    this.cars = mesh(shapes.car, this.max); this.buses = mesh(shapes.bus, 4);
+    this.cars = Object.fromEntries(Object.entries(CARS).map(([k, g]) => [k, mesh(g, this.max)])); this.buses = mesh(shapes.bus, 4);
     this.ways = streets.roads.filter(r => !isWalk(r.type) && !r.area && !r.bridge && !r.tunnel && r.half >= 2.9 && r.service !== 'parking_aisle' && r.points.length > 1); this.joints = new Map();
     this.ways.forEach(r => [0, r.points.length - 1].forEach(i => { const k = this.key(r.points[i]); (this.joints.get(k) || this.joints.set(k, []).get(k)).push([r, i]); }));
     this.spots = this.ways.flatMap(r => r.points.slice(1).map((p, i) => ({ r, i, x: p[0], z: p[1] })));
@@ -20,7 +21,7 @@ export class Traffic {
   spawn(p, first) {
     const s = this.spots[Math.floor(this.rnd() * this.spots.length)]; if (!s) return; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d > 230 || d < (first ? 30 : 130)) return;
     if (this.list.some(c => Math.hypot(c.x - s.x, c.z - s.z) < 16)) return; const bus = s.r.half >= 3.4 && this.list.filter(c => c.bus).length < (lite ? 1 : 3) && this.rnd() < .3;
-    this.list.push({ r: s.r, i: s.i, t: 0, dir: s.r.oneway || this.rnd() < .5 ? 1 : -1, bus, top: (bus ? 7 : 8.5) + this.rnd() * 2, v: 5, color: PAINT[Math.floor(this.rnd() * PAINT.length)], x: s.x, z: s.z, turn: null, pitch: 0 });
+    this.list.push({ kind: CAR_KINDS[Math.floor(this.rnd() * CAR_KINDS.length)], r: s.r, i: s.i, t: 0, dir: s.r.oneway || this.rnd() < .5 ? 1 : -1, bus, top: (bus ? 7 : 8.5) + this.rnd() * 2, v: 5, color: PAINT[Math.floor(this.rnd() * PAINT.length)], x: s.x, z: s.z, turn: null, pitch: 0 });
   }
   step(c, dt, p) {
     const pts = c.r.points; let a = pts[c.i], b = pts[c.i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || .01, s = c.dir > 0 ? c.t : l - c.t; const fx = Math.sin(c.turn || 0), fz = Math.cos(c.turn || 0);
@@ -35,10 +36,10 @@ export class Traffic {
   }
   update(dt, p) {
     this.list = this.list.filter(c => Math.hypot(c.x - p.x, c.z - p.z) < 260); for (let k = this.filled ? 4 : 1500; k-- && this.list.length < this.max;) this.spawn(p, !this.filled); this.filled = true;
-    this.list = this.list.filter(c => this.step(c, dt, p)); let n = 0, b = 0;
+    this.list = this.list.filter(c => this.step(c, dt, p)); const n = { sedan: 0, suv: 0, hatch: 0 }; let b = 0;
     // The car shape's nose points to -z, the bus's to +z.
-    for (const c of this.list) { const m = c.bus ? this.buses : this.cars, i = c.bus ? b++ : n++; if (i >= m.instanceMatrix.count) continue; Q.setFromAxisAngle(UP, c.turn + (c.bus ? 0 : Math.PI)).multiply(T.setFromAxisAngle(X, c.bus ? -c.pitch : c.pitch)); m.setMatrixAt(i, M.compose(V.set(c.x, c.y, c.z), Q, S)); if (!c.bus) m.setColorAt(i, COLOR.set(c.color)); }
-    this.cars.count = Math.min(n, this.max); this.buses.count = Math.min(b, 4); for (const m of [this.cars, this.buses]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const c of this.list) { const m = c.bus ? this.buses : this.cars[c.kind], i = c.bus ? b++ : n[c.kind]++; if (i >= m.instanceMatrix.count) continue; Q.setFromAxisAngle(UP, c.turn + (c.bus ? 0 : Math.PI)).multiply(T.setFromAxisAngle(X, c.bus ? -c.pitch : c.pitch)); m.setMatrixAt(i, M.compose(V.set(c.x, c.y, c.z), Q, S)); if (!c.bus) m.setColorAt(i, COLOR.set(c.color)); }
+    for (const k in n) this.cars[k].count = Math.min(n[k], this.max); this.buses.count = Math.min(b, 4); for (const m of [...Object.values(this.cars), this.buses]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
 }
 const COLOR = new THREE.Color();
