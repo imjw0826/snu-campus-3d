@@ -1,9 +1,9 @@
-import { campus as data, profiles, photos } from './data/map-data.js?v=20261223-a';
-import { CampusRenderer } from './renderer.js?v=20261223-a';
-import { WalkHud } from './walk-hud.js?v=20261223-a';
-import { lite } from './device.js?v=20261223-a';
-import { loadNative } from './native.js?v=20261223-a';
-import { estimatedModels, modelKey } from './building-structures.js?v=20261223-a';
+import { campus as data, profiles, photos } from './data/map-data.js?v=20261225-a';
+import { CampusRenderer } from './renderer.js?v=20261225-a';
+import { WalkHud } from './walk-hud.js?v=20261225-a';
+import { lite } from './device.js?v=20261225-a';
+import { loadNative } from './native.js?v=20261225-a';
+import { estimatedModels, modelKey } from './building-structures.js?v=20261225-a';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);

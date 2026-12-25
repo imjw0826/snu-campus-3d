@@ -1,4 +1,47 @@
 /**
+ * Which road a doorway most naturally leads to.
+ */
+export class Approaches {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ApproachesFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_approaches_free(ptr, 0);
+    }
+    /**
+     * Score, nearest point and road index for a door at x,z facing nx,nz; empty when none.
+     * @param {number} x
+     * @param {number} z
+     * @param {number} nx
+     * @param {number} nz
+     * @returns {Float64Array}
+     */
+    nearest(x, z, nx, nz) {
+        const ret = wasm.approaches_nearest(this.__wbg_ptr, x, z, nx, nz);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * Records of [half width, road index, point count, x, z, …].
+     * @param {Float64Array | number[]} data
+     */
+    constructor(data) {
+        const ptr0 = passArrayF64ToWasm0(data, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.approaches_new(ptr0, len0);
+        this.__wbg_ptr = ret;
+        ApproachesFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+}
+if (Symbol.dispose) Approaches.prototype[Symbol.dispose] = Approaches.prototype.free;
+
+/**
  * Outlines on a tile grid: which one, if any, contains a point.
  */
 export class Regions {
@@ -340,6 +383,53 @@ export function place_trees(candidates, campus, buildings, roads, limit) {
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
     return v6;
 }
+
+/**
+ * Levels pads for buildings, fields and ponds, gives the paths one smooth long
+ * profile and relaxes the ground between them. Returns the heights followed by
+ * the level of every land record. Lands: [is water, 0, …]; buildings: [floor, 0, …];
+ * roads: [width, on foot, …], without bridges and steps.
+ * @param {Float64Array | number[]} grid
+ * @param {Float64Array | number[]} source
+ * @param {Float32Array | number[]} relief
+ * @param {Float64Array | number[]} lands
+ * @param {Float64Array | number[]} parking
+ * @param {Float64Array | number[]} buildings
+ * @param {Float64Array | number[]} roads
+ * @returns {Float32Array}
+ */
+export function shape_ground(grid, source, relief, lands, parking, buildings, roads) {
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6;
+    try {
+        ptr0 = passArrayF64ToWasm0(grid, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(source, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArrayF32ToWasm0(relief, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passArrayF64ToWasm0(lands, wasm.__wbindgen_malloc);
+        len3 = WASM_VECTOR_LEN;
+        ptr4 = passArrayF64ToWasm0(parking, wasm.__wbindgen_malloc);
+        len4 = WASM_VECTOR_LEN;
+        ptr5 = passArrayF64ToWasm0(buildings, wasm.__wbindgen_malloc);
+        len5 = WASM_VECTOR_LEN;
+        ptr6 = passArrayF64ToWasm0(roads, wasm.__wbindgen_malloc);
+        len6 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr6) { wasm.__wbindgen_free(ptr6, len6 * 8, 8); }
+        if (ptr5) { wasm.__wbindgen_free(ptr5, len5 * 8, 8); }
+        if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 8, 8); }
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 8, 8); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 4, 4); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.shape_ground(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6);
+    var v8 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v8;
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
@@ -361,6 +451,9 @@ function __wbg_get_imports() {
     };
 }
 
+const ApproachesFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_approaches_free(ptr, 1));
 const RegionsFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_regions_free(ptr, 1));

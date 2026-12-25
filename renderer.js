@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261223-a';
-import { mergeBuilding } from './optimize.js?v=20261223-a';
-import { roadsideTrees } from './landscape.js?v=20261223-a';
-import { inside, ringDistance } from './mesh-kit.js?v=20261223-a';
-import { Ground, FINE, GRID, isWalk } from './ground.js?v=20261223-a';
-import { Streets } from './streets.js?v=20261223-a';
-import { Furniture } from './furniture.js?v=20261223-a';
-import { Walker } from './walk.js?v=20261223-a';
-import { Relief, Solids, solidJob, solveAll } from './native.js?v=20261223-a';
-import { buildTown } from './town.js?v=20261223-a';
-import { linkStreets } from './links.js?v=20261223-a';
-import { findPassages, carve } from './passages.js?v=20261223-a';
-import { lite, release } from './device.js?v=20261223-a';
-import { Terrain } from './terrain.js?v=20261223-a';
-import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261223-a';
+import { createBuildingStructure } from './building-structures.js?v=20261225-a';
+import { photoModel, hasPhotoModel, addPhotoParts } from './photo-models.js?v=20261225-a';
+import { mergeBuilding } from './optimize.js?v=20261225-a';
+import { roadsideTrees } from './landscape.js?v=20261225-a';
+import { inside, ringDistance } from './mesh-kit.js?v=20261225-a';
+import { Ground, FINE, GRID, isWalk } from './ground.js?v=20261225-a';
+import { Streets } from './streets.js?v=20261225-a';
+import { Furniture } from './furniture.js?v=20261225-a';
+import { Walker } from './walk.js?v=20261225-a';
+import { Relief, Solids, solidJob, solveAll } from './native.js?v=20261225-a';
+import { buildTown } from './town.js?v=20261225-a';
+import { linkStreets } from './links.js?v=20261225-a';
+import { findPassages, carve } from './passages.js?v=20261225-a';
+import { lite, release } from './device.js?v=20261225-a';
+import { Terrain } from './terrain.js?v=20261225-a';
+import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261225-a';
 // Neutral tone curve without its dark offset, which turned brown brick bright red:
 // colours below the shoulder reach the screen as they were read from the photos.
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 color ) {
@@ -224,7 +225,7 @@ export class CampusRenderer {
       let details=b.review?this.createDetailed(b):null;
       // Buildings beyond 35동 use their photo-reference model when one exists;
       // the rest (sheds, off-campus context) keep the generic façade.
-      if(!b.review&&!b.context){const s=createBuildingStructure(b);if(s){b.modelled=true;b.detailHeight=s.height;b.entries=entrances(s.group,b);opened(s.group,b);const merged=mergeBuilding(s.group,b.id,b.number||b.name);this.picks.push(...merged.picks);b.meshes=merged.picks;details=merged.group;}}
+      if(!b.review&&(!b.context||hasPhotoModel(b))){const s=photoModel(b)||createBuildingStructure(b);if(s){b.modelled=true;b.detailHeight=s.height;b.entries=s.entries||entrances(s.group,b);opened(s.group,b);const merged=s.ready?s:addPhotoParts(b,mergeBuilding(s.group,b.id,b.number||b.name));this.picks.push(...merged.picks);b.meshes=merged.picks;details=merged.group;}}
       if(!b.review&&!b.modelled){const gen=genericBuilding(b,sink);b.detailHeight=gen.height;const merged=mergeBuilding(gen.group,b.id,b.number||b.name);this.picks.push(...merged.picks);b.meshes=merged.picks;details=merged.group;group.add(details);}
       else if(details){
         details.position.y=b.base;
@@ -242,8 +243,8 @@ export class CampusRenderer {
     this.updateMode();
   }
   createDetailed(b){
-    const structure=createBuildingStructure(b);
-    if(structure){b.detailHeight=structure.height;b.entries=entrances(structure.group,b);this.opened(structure.group,b);const merged=mergeBuilding(structure.group,b.id,b.number||b.name);this.picks.push(...merged.picks);b.meshes=merged.picks;return merged.group;}
+    const structure=photoModel(b)||createBuildingStructure(b);
+    if(structure){b.detailHeight=structure.height;b.entries=structure.entries||entrances(structure.group,b);this.opened(structure.group,b);const merged=structure.ready?structure:addPhotoParts(b,mergeBuilding(structure.group,b.id,b.number||b.name));this.picks.push(...merged.picks);b.meshes=merged.picks;return merged.group;}
     const p=this.profiles[b.number]||{};const floors=p.floors||4;const height=floors*(p.floorHeight||3.6);b.detailHeight=height;
     const group=new THREE.Group();const wallMat=material(p.wall||'#a48070');
     const lifted=p.style==='pilotis'||p.style==='fins';const lift=lifted?7.2:0;

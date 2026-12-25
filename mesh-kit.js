@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lite, release } from './device.js?v=20261223-a';
+import { lite, release } from './device.js?v=20261225-a';
 
 // Surface patterns are drawn in the shader from world position, so brick courses,
 // panel joints and paving stay at true scale on every building without textures.
@@ -83,23 +83,27 @@ function rgb(value){
 // Numbers are packed as they arrive; plain arrays would hold several times the memory.
 class Run {
   constructor(Type){this.a=new Type(96);this.length=0;}
-  push(...v){const n=this.length+v.length;if(n>this.a.length){const a=new this.a.constructor(Math.max(n,this.a.length*2));a.set(this.a);this.a=a;}for(let k=0;k<v.length;k++)this.a[this.length+k]=v[k];return this.length=n;}
+room(n){n+=this.length;if(n>this.a.length){const a=new this.a.constructor(Math.max(n,this.a.length*2));a.set(this.a);this.a=a;}return this.a;}
+  push(x,y,z,...more){const a=this.room(3+more.length);let n=this.length;a[n++]=x;if(y!==undefined)a[n++]=y;if(z!==undefined)a[n++]=z;for(const v of more)a[n++]=v;return this.length=n;}
+  put3(x,y,z){const a=this.room(3),n=this.length;a[n]=x;a[n+1]=y;a[n+2]=z;this.length=n+3;}
+  put4(x,y,z,w){const a=this.room(4),n=this.length;a[n]=x;a[n+1]=y;a[n+2]=z;a[n+3]=w;this.length=n+4;}
+  put1(x){this.room(1)[this.length++]=x;}
   pack(Type=this.a.constructor){return Type===this.a.constructor?this.a.slice(0,this.length):Type.from(this.a.subarray(0,this.length));}
 }
 // Growing triangle soup: many boxes and quads, one draw call.
 export class Kit {
   constructor(){this.p=new Run(Float32Array);this.n=new Run(Int8Array);this.c=new Run(lite?Uint8ClampedArray:Float32Array);this.t=new Run(Float32Array);this.i=new Run(Uint32Array);}
   get empty(){return !this.i.length;}
-  vertex(x,y,z,nx,ny,nz,c,t){this.p.push(x,y,z);this.n.push(Math.round(nx*127),Math.round(ny*127),Math.round(nz*127),0);if(lite)this.c.push(c[0]*255,c[1]*255,c[2]*255,255);else this.c.push(c[0],c[1],c[2]);this.t.push(t);return this.p.length/3-1;}
+  vertex(x,y,z,nx,ny,nz,c,t){this.p.put3(x,y,z);this.n.put4(Math.round(nx*127),Math.round(ny*127),Math.round(nz*127),0);if(lite)this.c.put4(c[0]*255,c[1]*255,c[2]*255,255);else this.c.put3(c[0],c[1],c[2]);this.t.put1(t);return this.p.length/3-1;}
   // Convex planar polygon; winding follows the requested normal.
   face(points,color,pat=0,normal){
     // Newell sum: still correct when the first corners of a clipped polygon are collinear.
     const c=rgb(color);let nx=0,ny=0,nz=0;const o=points[0];
     for(let k=1;k<points.length-1;k++){const p=points[k],q=points[k+1],ax=p[0]-o[0],ay=p[1]-o[1],az=p[2]-o[2],bx=q[0]-o[0],by=q[1]-o[1],bz=q[2]-o[2];nx+=ay*bz-az*by;ny+=az*bx-ax*bz;nz+=ax*by-ay*bx;}
-    const l=Math.hypot(nx,ny,nz);if(l<1e-9)return;nx/=l;ny/=l;nz/=l;
+    const l=Math.sqrt(nx*nx+ny*ny+nz*nz);if(l<1e-9)return;nx/=l;ny/=l;nz/=l;
     const flip=normal&&nx*normal[0]+ny*normal[1]+nz*normal[2]<0;if(flip){nx=-nx;ny=-ny;nz=-nz;}
     const s=this.p.length/3;for(const v of points)this.vertex(v[0],v[1],v[2],nx,ny,nz,c,pat);
-    for(let k=1;k<points.length-1;k++)flip?this.i.push(s,s+k+1,s+k):this.i.push(s,s+k,s+k+1);
+    for(let k=1;k<points.length-1;k++)flip?this.i.put3(s,s+k+1,s+k):this.i.put3(s,s+k,s+k+1);
   }
   // Box with local +x along (ux,uz) and local +z along the outward normal.
   obox(cx,y0,cz,ux,uz,w,h,d,color,pat=0,skipBack=false){
