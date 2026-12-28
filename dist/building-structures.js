@@ -10041,6 +10041,8 @@ function b_60_crate(m,e,lo,fh,floors,mats){
     }
   }
   for(let k=0;k<=n;k++)p('vertical-fin',k*cell,(lo+top)/2,.26,top-lo,1.05,conc,.4,true);
+  // vertical louvre blades running through the floors between the fins (junglim.com)
+  for(let k=0;k<n;k++)for(const q of [.33,.67])p('vertical-louvre',(k+q)*cell,(lo+top)/2,.12,top-lo-.3,.75,mats.louvre||conc,.32);
   return {n,cell};
 }
 function b_60(b){
@@ -10048,8 +10050,12 @@ function b_60(b){
   const conc=tone('#d3cfc4',.9),concD=tone('#c1bcb0',.92),concDark=tone('#a7a296',.92),granite=tone('#7c7d7b',.9);
   const pane=tone('#2f3c43',.3,.35),sash=tone('#4b5154',.5,.4),lobby=tone('#3e5258',.28,.3),dark=tone('#23272a',.85);
   const roof=tone('#b9b8b1',.9),steel=tone('#8f979a',.45,.5),paving=tone('#b8b2a6',.95),plant=tone('#6e8a55',.95),flagW=tone('#efefef',.7);
-  const mats={conc,concD,pane,sash};
-  const G=5.2,fh=3.9,floors=3,top=G+floors*fh,par=1.6,rec=2.6;
+  // B1 + 5F (junglim.com): 1F and 2F are a dark base of black stone columns and a
+  // bronze aluminium curtain wall, 3F-5F the louvred office floors. The central
+  // piloti on the plaza-library axis is one storey high. Floor heights estimated.
+  const blackStone=tone('#2b2c2d',.55,.1),bronze=tone('#6b5236',.45,.55),bronzeGlass=tone('#3b3a33',.25,.45);
+  const mats={conc,concD,pane,sash,louvre:tone('#d9d6cc',.85)};
+  const G=8.2,G1=4.4,fh=3.9,floors=3,top=G+floors*fh,par=1.4,rec=2.6;
   const pts=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],{edges}=ringEdges(pts);
   const bay=W/10,passX0=-bay,passX1=bay;
   // ---------------- upper slab (three storeys of egg-crate) ----------------
@@ -10086,10 +10092,10 @@ function b_60(b){
     box('ground-floor-core',(a0+a1)/2,G/2,0,a1-a0,G,gz1-gz0,concD,0,true);
     for(const z of [gz0,gz1]){
       const s=z<0?-1:1;
-      box('ground-recessed-glazing',(a0+a1)/2,(G-.6)/2,z+s*.05,a1-a0,G-.6,.08,lobby);
-      box('ground-glazing-head',(a0+a1)/2,G-.75,z+s*.08,a1-a0,.3,.12,sash);
-      for(let x=a0+1.45;x<a1;x+=1.45)box('ground-mullion',x,(G-.6)/2,z+s*.1,.07,G-.6,.1,sash);
-      box('ground-transom',(a0+a1)/2,2.6,z+s*.1,a1-a0,.07,.1,sash);
+      box('ground-bronze-curtain-wall',(a0+a1)/2,(G-.6)/2,z+s*.05,a1-a0,G-.6,.08,bronzeGlass);
+      box('ground-glazing-head',(a0+a1)/2,G-.75,z+s*.08,a1-a0,.3,.12,bronze);
+      for(let x=a0+1.45;x<a1;x+=1.45)box('ground-mullion',x,(G-.6)/2,z+s*.1,.09,G-.6,.12,bronze);
+      for(const y of [2.6,G1-.2,G1+.4,G1+2.4])box('ground-transom',(a0+a1)/2,y,z+s*.1,a1-a0,y===G1-.2?.5:.08,.12,bronze);
       box('ground-kerb',(a0+a1)/2,.15,z+s*.2,a1-a0,.3,.3,concDark);
     }
   }
@@ -10099,23 +10105,29 @@ function b_60(b){
     box('ground-end-wall',s*(W/2-2.2),G/2,0,.4,G,gz1-gz0,concD,0,true);
     box('ground-end-glazing',s*(W/2-1.95),(G-.6)/2,0,.08,G-.6,gz1-gz0-2,lobby);
     for(let z=gz0+1.5;z<gz1-1;z+=1.5)box('ground-end-mullion',s*(W/2-1.9),(G-.6)/2,z,.1,G-.6,.07,sash);
-    for(const z of [z0+.65,z1-.65])box('corner-ground-pier',s*(W/2-.65),G/2,z,1.3,G,1.3,conc,0,true);
+    for(const z of [z0+.65,z1-.65])box('corner-ground-pier',s*(W/2-.65),G/2,z,1.3,G,1.3,blackStone,0,true);
   }
   for(let k=1;k<10;k++){
     const x=x0+k*bay;
-    for(const z of [z0+.65,z1-.65])box('square-ground-pier',x,G/2,z,1.3,G,1.3,conc,0,true);
+    for(const z of [z0+.65,z1-.65])box('black-stone-column',x,G/2,z,1.3,G,1.3,blackStone,0,true);
   }
   // ---------------- through-passage (two bays) ----------------
   box('passage-paving',0,.03,0,passX1-passX0,.06,D+6,paving);
-  box('passage-ceiling',0,G-.65,0,passX1-passX0,.1,D,concD);
-  for(let x=passX0+1.5;x<passX1;x+=2.2)box('passage-ceiling-light',x,G-.72,0,.4,.05,D-2,tone('#f1eee2',.5));
+  // low piloti: open for one storey, the 2F above it closed in bronze curtain wall
+  box('passage-ceiling',0,G1-.05,0,passX1-passX0,.1,D,concD);
+  for(let x=passX0+1.5;x<passX1;x+=2.2)box('passage-ceiling-light',x,G1-.12,0,.4,.05,D-2,tone('#f1eee2',.5));
+  box('passage-upper-room',0,(G1+G)/2,0,passX1-passX0,G-G1,gz1-gz0,concD,0,true);
+  for(const z of [gz0,gz1]){const s=z<0?-1:1;
+    box('passage-upper-curtain-wall',0,(G1+G-.6)/2,z+s*.05,passX1-passX0,G-G1-.6,.08,bronzeGlass);
+    for(let x=passX0+1.45;x<passX1;x+=1.45)box('passage-upper-mullion',x,(G1+G-.6)/2,z+s*.1,.09,G-G1-.6,.12,bronze);
+    box('passage-upper-sill',0,G1+.2,z+s*.1,passX1-passX0,.4,.14,bronze);}
   for(const x of [passX0,passX1]){
     const s=x<0?-1:1;
-    box('passage-side-wall',x+s*.15,G/2,0,.3,G,gz1-gz0,conc,0,true);
+    box('passage-side-wall',x+s*.15,G1/2,0,.3,G1,gz1-gz0,blackStone,0,true);
     box('passage-side-door',x-s*.05,1.3,0,.08,2.6,3.2,dark);
     box('passage-side-glass',x-s*.05,3.3,0,.08,1.2,gz1-gz0-1,lobby);
   }
-  box('passage-mid-pier',0,G/2,0,1.3,G,1.3,conc,0,true);
+  box('passage-mid-pier',0,G1/2,0,1.3,G1,1.3,blackStone,0,true);
   // ---------------- roof ----------------
   box('roof-slab',0,top+.12,0,W-.9,.24,D-.9,roof);
   for(const sx of [-1,1]){
