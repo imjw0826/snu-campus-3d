@@ -10305,20 +10305,29 @@ function b_61(b){
 function b_62_1(b){
   const m=builder(b),{box,polygon}=m;
   const W=b.box.width,D=b.box.depth,x0=-W/2,x1=W/2,z0=-D/2,z1=D/2;
-  const bronze=tone('#c2ab8c',.5,.45),bronze2=tone('#9d8a72',.5,.45),champ=tone('#dccbb0',.48,.45);
-  const blue=tone('#3d6496',.18,.55),core=tone('#5a5046',.8,.2),soffit=tone('#cbb898',.7,.1),soffitLine=tone('#a8946f',.7);
+  // Silver anodised panels (warm only in low sun) and blue glass, per 62-1 photos 1-3.
+  const bronze=tone('#c3c5c3',.42,.55),bronze2=tone('#a4a8a8',.45,.5),champ=tone('#dcdcd6',.4,.5);
+  const blue=tone('#3f6ea6',.18,.55),core=tone('#4d5052',.8,.2),soffit=tone('#cfcdc5',.6,.2),soffitLine=tone('#a9aaa5',.6);
   const granite=tone('#6a6d70',.92),graniteJ=tone('#54575a',.95),graniteL=tone('#85888a',.9);
   const hallGlass=tone('#4f7471',.22,.35),mull=tone('#2c3133',.5,.5),steel=tone('#b9bec0',.35,.7);
   const terrace=tone('#c9c6bc',.9),green=tone('#6c8a4a',.95),soil=tone('#8a7458',.95),paving=tone('#a9a69e',.95),step=tone('#77797b',.9);
-  const B0=18,B1=37,FH=(B1-B0)/4; // bar underside / roof; four storeys
+  // 8 storeys at 4.5 m (POSCO newsroom): the bar is storeys 6-8 on the 112.5 m truss.
+  const B0=22.5,B1=36.8,FH=(B1-B0)/3; // bar underside / roof; three storeys
+  // ㄱ plan, about 30 m deep: the bar overhangs the courtyard (-Z, photo 1: cantilever
+  // mostly to the left of the granite tower) and the library's edge (+Z); at the
+  // entrance end an arm runs over the old library's roof (photo 2, upper left).
+  // Depths beyond the mapped 13 m strip and the arm's reach are estimates.
+  const ZA=z0-12.8,ZN=z1+5.4,ZK=38;
   const G0=32,G1=48,N1=B0+FH;     // gate span along x; notch removes the bar's lowest storey
   const TX0=x0+4.2,TX1=TX0+14;    // granite tower under the cantilevered end
   const EX=50;                    // entrance block x start
   // ---------------- Bar core (behind the folded skin) ----------------
   const ci=.45;
-  box('bar-core-left',(x0+G0)/2,(B0+B1)/2,0,G0-x0-2*ci,B1-B0-.1,D-2*ci,core,0,true);
-  box('bar-core-right',(G1+x1)/2,(B0+B1)/2,0,x1-G1-2*ci,B1-B0-.1,D-2*ci,core,0,true);
-  box('bar-core-bridge',(G0+G1)/2,(N1+B1)/2,0,G1-G0+.2,B1-N1-.1,D-2*ci,core,0,true);
+  const ZM=(ZA+ZN)/2,ZD=ZN-ZA;
+  box('bar-core-left',(x0+G0)/2,(B0+B1)/2,ZM,G0-x0-2*ci,B1-B0-.1,ZD-2*ci,core,0,true);
+  box('bar-core-right',(G1+x1)/2,(B0+B1)/2,ZM,x1-G1-2*ci,B1-B0-.1,ZD-2*ci,core,0,true);
+  box('bar-core-bridge',(G0+G1)/2,(N1+B1)/2,ZM,G1-G0+.2,B1-N1-.1,ZD-2*ci,core,0,true);
+  box('arm-core',(XA+x1)/2,(B0+B1)/2,(ZN+ZK)/2,x1-XA-2*ci,B1-B0-.1,ZK-ZN,core,0,true);
   // Notch: the lowest bar storey over the gate is a narrower granite spine with a window band.
   box('notch-inner-spine',(G0+G1)/2,(B0+N1)/2,0,G1-G0,N1-B0,3.2,granite,0,true);
   for(const s of [-1,1]){
@@ -10326,10 +10335,13 @@ function b_62_1(b){
     for(let x=G0+2;x<=G1-2;x+=1.5)box('notch-spine-mullion',x,B0+FH*.55,s*1.67,.06,1.3,.06,mull);
   }
   // Soffits: warm metal ceiling with linear joints, raised inside the notch.
-  box('bar-soffit-left',(x0+G0)/2,B0+.06,0,G0-x0,.12,D,soffit,0,true);
-  box('bar-soffit-right',(G1+x1)/2,B0+.06,0,x1-G1,.12,D,soffit,0,true);
-  box('notch-soffit',(G0+G1)/2,N1+.06,0,G1-G0,.12,D,soffit);
-  for(let z=z0+1.4;z<z1-1;z+=2.2){
+  const XA=G0;                    // arm over the old library: x from the gate to the entrance end
+  box('bar-soffit-left',(x0+G0)/2,B0+.06,ZM,G0-x0,.12,ZD,soffit,0,true);
+  box('bar-soffit-right',(G1+x1)/2,B0+.06,ZM,x1-G1,.12,ZD,soffit,0,true);
+  box('arm-soffit',(XA+x1)/2,B0+.06,(ZN+ZK)/2,x1-XA,.12,ZK-ZN,soffit,0,true);
+  box('notch-soffit',(G0+G1)/2,N1+.06,ZM,G1-G0,.12,ZD,soffit);
+  for(let z=ZK-1.4;z>ZN;z-=2.2)box('soffit-joint',(XA+x1)/2,B0-.01,z,x1-XA-.6,.04,.07,soffitLine);
+  for(let z=ZA+1.4;z<ZN-1;z+=2.2){
     box('soffit-joint',(x0+G0)/2,B0-.01,z,G0-x0-.6,.04,.07,soffitLine);
     box('soffit-joint',(G1+x1)/2,B0-.01,z,x1-G1-.6,.04,.07,soffitLine);
   }
@@ -10337,10 +10349,10 @@ function b_62_1(b){
   const lampS=tone('#fff1cc',.4);
   for(let x=x0+2.4;x<x1-1;x+=4.8){
     if(x>G0-.5&&x<G1+.5)continue;
-    box('soffit-panel-joint',x,B0-.01,0,.07,.04,D-.6,soffitLine);
-    for(const z of [-4.6,-1.5,1.5,4.6])box('soffit-downlight',x+2.4,B0-.03,z,.45,.04,.45,lampS);
+    box('soffit-panel-joint',x,B0-.01,ZM,.07,.04,ZD-.6,soffitLine);
+    for(let z=ZA+2.2;z<ZN-1;z+=3.1)box('soffit-downlight',x+2.4,B0-.03,z,.45,.04,.45,lampS);
   }
-  for(let x=G0+2.4;x<G1;x+=3.2)for(const z of [-3.5,0,3.5])box('notch-soffit-downlight',x,N1-.03,z,.45,.04,.45,lampS);
+  for(let x=G0+2.4;x<G1;x+=3.2)for(let z=ZA+2.5;z<ZN-1;z+=3.5)box('notch-soffit-downlight',x,N1-.03,z,.45,.04,.45,lampS);
   // ---------------- Folded strip skin ----------------
   // Each column is a vertical strip turned a little off the facade plane (the
   // pleat), split into blue glass and metal pieces whose phase shifts column by
@@ -10372,14 +10384,18 @@ function b_62_1(b){
     box(name+'-coping',ox+nx*.35,B1+.12,oz+nz*.35,L+.5,.24,.9,bronze2,ang);
   }
   const inGate=(x)=>x>G0&&x<G1;
-  skin('courtyard',0,z0,1,0,W,inGate);    // -Z long side
-  skin('library-side',0,z1,-1,0,W,inGate);// +Z long side (towards the old library)
-  skin('cantilever-end',x0,0,0,-1,D);     // tower end
-  skin('entrance-end',x1,0,0,1,D);
-  // gate notch reveals: bronze jambs framing the opening
-  for(const gx of [G0,G1])for(const s of [-1,1])box('notch-jamb',gx,(B0+N1)/2,s*(D/2+.05),.5,N1-B0,.9,bronze2);
+  // ㄱ outline, counter-clockwise from the tower end
+  skin('courtyard',0,ZA,1,0,W,inGate);                    // -Z long side
+  skin('entrance-end',x1,(ZA+ZK)/2,0,1,ZK-ZA);            // bar and arm end, over the grand stair
+  skin('arm-library',(XA+x1)/2,ZK,-1,0,x1-XA);            // arm end over the old library roof
+  skin('arm-inner',XA,(ZN+ZK)/2,0,-1,ZK-ZN);
+  skin('library-side',(x0+XA)/2,ZN,-1,0,XA-x0);           // +Z long side (over the old library's edge)
+  skin('cantilever-end',x0,ZM,0,-1,ZD);                   // tower end
+  // gate notch reveals: metal jambs framing the opening on the courtyard side
+  for(const gx of [G0,G1])box('notch-jamb',gx,(B0+N1)/2,ZA-.05,.5,N1-B0,.9,bronze2);
   // ---------------- Roof ----------------
-  box('roof-membrane',0,B1+.05,0,W-1,.1,D-1,roofMaterial);
+  box('roof-membrane',0,B1+.05,ZM,W-1,.1,ZD-1,roofMaterial);
+  box('arm-roof-membrane',(XA+x1)/2,B1+.05,(ZN+ZK)/2,x1-XA-1,.1,ZK-ZN,roofMaterial);
   box('rooftop-plant-room',-8,B1+1.7,1.2,13,3.4,6.2,tone('#c8c4bb',.85),0,true);
   for(let x=-14;x<=-2;x+=2)box('plant-room-louvre',x,B1+2,-1.92,1.4,1.6,.08,tone('#8e918f',.6,.3));
   box('roof-vent-drum',22,B1+.8,-1.5,1.6,1.4,1.6,steel);
@@ -10595,7 +10611,7 @@ function b_62_1(b){
   for(let i=0;i<3;i++)box('forecourt-step',62.6,.1+i*.15,FZ0+.4+i*.5,2.4,.2+i*.3,.5,step);
   // ground plinth along the library side under the overhang
   box('library-side-walk',(MX0+MX1)/2,.04,z1+1.2,MX1-MX0,.08,2.4,paving);
-  return m.finish(B1+3.4,['folded-metal-glass-checker-skin','lifted-four-storey-bar','cantilever-over-granite-tower','through-gate-with-notch','grand-stair','glazed-reading-hall-with-roof-terrace','granite-entrance-block','rooftop-plant-room','rear-glazed-corridor-and-terrace','link-bridges-to-main-library','soffit-downlights']);
+  return m.finish(B1+3.4,['folded-metal-glass-checker-skin','lifted-three-storey-l-shaped-bar','arm-over-old-library-roof','cantilever-over-granite-tower','through-gate-with-notch','grand-stair','glazed-reading-hall-with-roof-terrace','granite-entrance-block','rooftop-plant-room','rear-glazed-corridor-and-terrace','link-bridges-to-main-library','soffit-downlights']);
 }
 
 // 62
