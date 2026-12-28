@@ -123,6 +123,8 @@ export class Furniture {
     const pitches=this.data.land.filter(l=>['pitch','water','parking','track'].includes(l.type)).map(l=>({p:l.points,b:this.t.bounds(l.points,0)})),areas=this.s.roads.filter(r=>r.area).map(r=>({p:r.points,b:this.t.bounds(r.points,0)}));
     const within=(list,x,z)=>list.some(l=>x>=l.b[0]&&x<=l.b[2]&&z>=l.b[1]&&z<=l.b[3]&&inside(x,z,l.p)),gate=this.gateAt;
     const clear=(x,z,gap)=>this.free(x,z,.5,gap)&&!this.s.walks.hit(x,z,.6)&&!this.s.building(x,z,2.6)&&!this.s.crossings.hit(x,z,2)&&!within(pitches,x,z)&&!within(areas,x,z)&&!(gate&&Math.hypot(x-gate.x,z-gate.z)<22);
+    // Pines lean over rocky pond banks (자하연, photo 01-n-ed38594d); positions are estimated.
+    for(const l of this.data.land){if(l.type!=='water'||l.banks!=='rock')continue;const q=openRing(l.points),sg=ringSign(q);for(let i=0;i<q.length;i++){const a=q[i],c=q[(i+1)%q.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);for(let u=2;u<L-1;u+=5.5){if(rnd()<.3)continue;const o=2.8+rnd()*2.4,x=a[0]+(c[0]-a[0])*u/L+sg*(c[1]-a[1])/L*o,z=a[1]+(c[1]-a[1])*u/L-sg*(c[0]-a[0])/L*o;if(clear(x,z,2.4))plant('pine',x,z,.85+rnd()*.45,false);}}}
     // roadside places and the vegetation raster come from the shared planting plan
     for(const [x,z,s,seed,lone] of this.plan.broad)if(lone&&clear(x,z,2.4))plant(pick(['zelkova','ginkgo']),x,z,s,true,seed);
     for(const r of this.s.roads){if(r.bridge||r.area||r.type==='steps'||r.type==='path'||r.footway==='crossing')continue;const car=!isWalk(r.type);if(car&&(r.half<2.9||r.service==='parking_aisle'))continue;const kind=car?(r.half>4?'ginkgo':'zelkova'):null;
