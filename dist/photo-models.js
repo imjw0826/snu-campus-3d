@@ -97,12 +97,14 @@ function flats(m, front, back, more = []) {
 }
 
 const M = {
-  12(m) { // rounded metal belly on white columns, fins above, big glass front to the south
-    const T = 13.4, K = '#6d7173', g = { glass: '#6f9aa0', frame: '#d7dcda' }, inner = m.edges(offsetRing(m.ring, -3.2)), belly = [[4.3, -2], [4.7, -.7], [5.5, 0], [6.8, .25]], rings = belly.map(([y, o]) => [y, offsetRing(m.ring, o)]);
-    for (const e of inner) m.glaze(e, 0, e.L, 0, 4.3, 0, { glass: '#46565b', frame: '#6a7174', nx: Math.max(1, Math.round(e.L / 1.6)), bars: [0, .7, 1] }); m.k.polygon(rings[0][1], 4.3, '#4b4f51', PN, false);
+  12(m) { // long curved front: glazed ground floor under a railed terrace, tall white columns carrying a rounded metal belly, two finned floors above (12-official, 012 terrace photos)
+    const P = 4.4, H0 = 9.2, U = H0 + 2.5, T = U + 6.6, K = '#6d7173', g = { glass: '#6f9aa0', frame: '#d7dcda' }, inner = m.edges(offsetRing(m.ring, -3.2)), back = m.edges(offsetRing(m.ring, -4.6)), belly = [[H0, -2], [H0 + .4, -.7], [H0 + 1.2, 0], [U, .25]], rings = belly.map(([y, o]) => [y, offsetRing(m.ring, o)]);
+    for (const e of inner) m.glaze(e, 0, e.L, 0, P - .35, 0, { glass: '#46565b', frame: '#6a7174', nx: Math.max(1, Math.round(e.L / 1.6)), bars: [0, .7, 1] });
+    m.slab(offsetRing(m.ring, .6), P - .35, .35, '#b9b8b2', CO); for (const e of m.edges(offsetRing(m.ring, .6))) if (e.L > 1) m.rail(e, 0, e.L, P, 0, 1.05, '#9aa0a2', 1.6);
+    for (const e of back) m.glaze(e, 0, e.L, P, H0, 0, { glass: '#5d8088', frame: '#c9ced0', nx: Math.max(1, Math.round(e.L / 1.6)), bars: [0, .55, 1] }); m.k.polygon(rings[0][1], H0, '#8c9092', PN, false);
     for (let r = 1; r < rings.length; r++) { const [y0, a] = rings[r - 1], [y1, c] = rings[r]; for (const [i, e] of m.e.entries()) { const j = (i + 1) % a.length; m.k.face([[a[i][0], y0, a[i][1]], [a[j][0], y0, a[j][1]], [c[j][0], y1, c[j][1]], [c[i][0], y1, c[i][1]]], K, SM, [e.nx, r < 3 ? -.6 : 0, e.nz]); } }
-    for (const [i, e] of m.edges(rings[3][1]).entries()) { if (i === 10 || i === 9) { m.glaze(e, 0, e.L, 6.8, T - .7, 0, { nx: Math.round(e.L / 1.7), bars: [0, .12, .5, .62, 1], ...g }); m.quad(e, 0, e.L, T - .7, T, 0, '#c9c8c2'); continue; } m.wall(e, 6.8, T, ['#c4c3bd', CO], [{ u: .1, w: e.L - .2, y: 7.4, h: 2, d: .7, nx: Math.max(1, Math.round(e.L / 1.6)), glass: '#4a5a60', frame: '#8a9092' }, { u: .1, w: e.L - .2, y: 10.4, h: 2, d: .7, nx: Math.max(1, Math.round(e.L / 1.6)), glass: '#4a5a60', frame: '#8a9092' }]); for (let u = .3; u < e.L; u += 1.25) m.box(e, u, u + .18, 6.9, T - .5, -.6, .25, '#cfcec8', CO); }
-    for (const e of m.edges(offsetRing(m.ring, -1.4))) for (let u = 1; u < e.L; u += 5.2) m.column(e, u, 0, 4.7, 0, .34, '#d9d8d2', 14); m.door(m.e[10], 8, -3); m.door(m.e[14], 5, -3); m.roof(rings[3][1], T, { h: .5, color: '#c4c3bd' });
+    for (const [i, e] of m.edges(rings[3][1]).entries()) { if (i === 10 || i === 9) { m.glaze(e, 0, e.L, U, T - .7, 0, { nx: Math.round(e.L / 1.7), bars: [0, .12, .5, .62, 1], ...g }); m.quad(e, 0, e.L, T - .7, T, 0, '#e2e1db'); } else m.wall(e, U, T, ['#dcdbd5', CO], [{ u: .1, w: e.L - .2, y: U + .6, h: 2, d: .7, nx: Math.max(1, Math.round(e.L / 1.6)), glass: '#4a5a60', frame: '#8a9092' }, { u: .1, w: e.L - .2, y: U + 3.6, h: 2, d: .7, nx: Math.max(1, Math.round(e.L / 1.6)), glass: '#4a5a60', frame: '#8a9092' }]); for (let u = .3; u < e.L; u += 1.25) m.box(e, u, u + .2, U + .1, T - .3, -.6, .3, '#ecebe6', CO); }
+    for (const e of m.edges(offsetRing(m.ring, -1.4))) for (let u = 1; u < e.L; u += 6.2) m.column(e, u, 0, H0 + .4, 0, .36, '#e4e3dd', 14); m.door(m.e[10], 8, -3); m.door(m.e[14], 5, -3); m.roof(rings[3][1], T, { h: .5, color: '#dcdbd5' });
   },
   13(m) { // long floors banded in white concrete, brown brick and windows
     const T = 14.2, B = ['#5d4a42', BR], W = '#d5d4cc', g = { glass: '#6f8388', frame: '#cfd3cf', d: .35 };
