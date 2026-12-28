@@ -15199,7 +15199,8 @@ function b_919(b){
         glassM=T('#5d7f88',.25,.35),frameW=T('#e8e8e4',.5,.2),black=T('#26292b',.5,.4),acUnit=T('#d9dad6',.6,.2),
         roofM=T('#cfd0cb',.85),plinth=T('#9a9890',.95),stairGlass=T('#7aa1a8',.2,.35),coping=T('#d2d0c8',.8),
         lobbyGlass=T('#4a6c72',.22,.4),dark=T('#2c2e30',.9);
-  const N=9,G=3.6,fh=2.9,L=[0];for(let f=1;f<=N+1;f++)L.push(G+(f-1)*fh);
+  // 919-reference-2 and 919A-reference-1 show ten storeys (ground + nine) under the stair heads.
+  const N=10,G=3.6,fh=2.9,L=[0];for(let f=1;f<=N+1;f++)L.push(G+(f-1)*fh);
   const X0=-25.3,X1=25.3,Z0=-21.42,ZB=-9.08,ZN=21.42,XW=-13.75,r=1.0;
   const blocks=[
     {u0:X0,u1:-9.5,v0:Z0,v1:ZB,f1:N},
@@ -15260,7 +15261,7 @@ function b_919(b){
     box('stair-head-vent',x,R+1.9,z+(d/2+.01)*(z<0?-1:1)*0,w*.4,.6,d+.04,frameW);
   }
   for(let k=0;k<3;k++)box('rooftop-plant',16+k*2.6,R+.7,-15,2,1.0,2.6,acUnit);
-  return m.finish(R+3.4,['nine-storey-white-l-plan-dorm','pink-floor-bands','paired-and-small-square-windows','recessed-glazed-stair-slots','stair-heads-above-roof','courtyard-salmon-cyan-accents','small-railed-balconies-with-ac-units','pilotis-entrance-curved-vestibule']);
+  return m.finish(R+3.4,['ten-storey-white-l-plan-dorm','pink-floor-bands','paired-and-small-square-windows','recessed-glazed-stair-slots','stair-heads-above-roof','courtyard-salmon-cyan-accents','small-railed-balconies-with-ac-units','pilotis-entrance-curved-vestibule']);
 }
 
 // 920
