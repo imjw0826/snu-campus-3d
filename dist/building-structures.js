@@ -153,6 +153,7 @@ function shinyang(b){
 }
 
 function humanities14(b){
+  const finWood=new THREE.MeshStandardMaterial({color:'#a8775a',roughness:.8}); // 14-official: brown fins
   const m=builder(b),{box,beam}=m;
   const w=b.box.width,d=b.box.depth,front=d/2,back=-d/2;
   const frontWall=front-2.0,groundFront=front-4.3;
@@ -175,7 +176,7 @@ function humanities14(b){
       box('recessed-tall-window',x,y+1.92,frontWall+.025,1.12,2.5,.12,glass);
       box('window-sill',x,y+.64,frontWall+.12,1.24,.12,.32,concrete);
       // The lowest brick storey has an open left balcony; full fins start above it.
-      if(floor>0||j>=Math.floor(count*.5))box('deep-vertical-sun-fin',x-spacing/2,y+1.8,front-1,.18,3.18,2.1,concrete);
+      if(floor>0||j>=Math.floor(count*.5))box('deep-vertical-sun-fin',x-spacing/2,y+1.8,front-1,.18,3.18,2.1,finWood);
       else{
         box('balcony-post',x,y+.7,front-.25,.045,1.1,.045,railMaterial);
       }
@@ -191,7 +192,7 @@ function humanities14(b){
         box('end-ribbon-glazing',x+side*.04,y+1.8,0,.16,1.2,d-.8,glass);
         for(let z=back+1;z<front;z+=2.5)box('ribbon-window-frame',x+side*.15,y+1.8,z,.12,1.2,.065,metal);
       }else{
-        for(let z=back+1;z<front-1;z+=1.9){box('end-upper-window',x+side*.02,y+1.9,z,.1,2.5,1.1,glass);box('end-sun-fin',x+side*.65,y+1.8,z-.8,1.3,3.18,.18,concrete);}
+        for(let z=back+1;z<front-1;z+=1.9){box('end-upper-window',x+side*.02,y+1.9,z,.1,2.5,1.1,glass);box('end-sun-fin',x+side*.65,y+1.8,z-.8,1.3,3.18,.18,finWood);}
       }
     }
     for(let x=-w/2+1;x<w/2;x+=2.5)box('rear-window-estimated',x,y+1.9,back+.45,1.3,2.4,.12,glass);
@@ -10333,6 +10334,7 @@ function b_62_1(b){
   const G0=32,G1=48,N1=B0+FH;     // gate span along x; notch removes the bar's lowest storey
   const TX0=x0+4.2,TX1=TX0+14;    // granite tower under the cantilevered end
   const EX=50;                    // entrance block x start
+  const XA=G0;                    // arm over the old library: x from the gate to the entrance end
   // ---------------- Bar core (behind the folded skin) ----------------
   const ci=.45;
   const ZM=(ZA+ZN)/2,ZD=ZN-ZA;
@@ -10347,7 +10349,6 @@ function b_62_1(b){
     for(let x=G0+2;x<=G1-2;x+=1.5)box('notch-spine-mullion',x,B0+FH*.55,s*1.67,.06,1.3,.06,mull);
   }
   // Soffits: warm metal ceiling with linear joints, raised inside the notch.
-  const XA=G0;                    // arm over the old library: x from the gate to the entrance end
   box('bar-soffit-left',(x0+G0)/2,B0+.06,ZM,G0-x0,.12,ZD,soffit,0,true);
   box('bar-soffit-right',(G1+x1)/2,B0+.06,ZM,x1-G1,.12,ZD,soffit,0,true);
   box('arm-soffit',(XA+x1)/2,B0+.06,(ZN+ZK)/2,x1-XA,.12,ZK-ZN,soffit,0,true);
