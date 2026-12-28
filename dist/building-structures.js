@@ -15005,7 +15005,8 @@ function b_918_engine(m,cfg){
 function b_918(b){
   const m=builder(b),{box,polygon}=m,P=localFootprint(b);
   const T=(c,r=.88,me=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:me});
-  const beige=T('#dcc0a4',.88),brickR=T('#7e4b40',.95),glassM=T('#5b6f74',.28,.32),frameB=T('#cdb8a2',.7),
+  // 918-reference-1: medium red-brown brick bays between pale beige pilasters and towers.
+  const beige=T('#e2ccb2',.88),brickR=T('#95604c',.95),glassM=T('#5b6f74',.28,.32),frameB=T('#cdb8a2',.7),
         roofM=T('#cbc9c2',.85),plinth=T('#8d877e',.95),steel=T('#a0a8ab',.45,.55),dark=T('#2d2c2b',.9),
         lobbyGlass=T('#435f66',.22,.4),coping=T('#c9ae94',.85);
   const eng=b_918_engine(m,{levels:[0],blocks:[]});
