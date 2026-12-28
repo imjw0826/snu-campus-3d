@@ -379,11 +379,20 @@ const M = {
   },
   901(m) { dorm(m, { recess: [2, 11], strip: [4, 10, 7], podium: 2, door: 5 }); },
   903(m) { dorm(m, { recess: [3, 9], strip: [1, 4, 7, 10], door: 0, bikes: 3 }); },
-  8(m) { // white end block of the humanities court
-    const T = 14.6, W = ['#dddcd6', PN], [a, b, se, sw, n1, n2] = m.e, nw = m.span(4, 5), F = [4.4, 8, 11.4], g = { glass: '#5d7480', frame: FD };
-    m.wall(sw, 0, T, W, [{ u: .8, w: 7.4, y: 0, h: 3.7, d: 3, fill: '#33383b', pat: GL, frame: FD, nx: 4 }, ...[10, 12.4, 14.8, 17.2, 19.6, 22].map(u => ({ u, w: 1, y: 1.2, h: 12.2, nx: 1, bars: [0, .24, .3, .53, .59, .82, .88, 1], ...g })), { u: 1, w: 6.6, y: 5, h: 1.4, nx: 5, ...g }, { u: 1, w: 6.6, y: 8.6, h: 1.4, nx: 5, ...g }]); m.door(sw, 4);
-    m.wall(nw, 3.7, T, W, [{ u: 2, w: 9, y: 5, h: 1.4, nx: 6, ...g }, { u: 2, w: 9, y: 8.6, h: 1.4, nx: 6, ...g }]); m.wall(m.part(nw, 0, nw.L, -4), 0, 3.7, ['#9c9d98', CO], m.row(m.part(nw, 0, nw.L), 4, 2.6, .9, 2, g)); m.k.polygon(m.ring, 3.7, '#b9b8b1', CO, false); for (const u of [.6, 7.4, 14.6, 21.5]) m.column(nw, u, 0, 3.7, -.5, .34, W[0]); m.sign(nw, 1.2, T - 2, '8', 1.5);
-    m.wall(se, 0, T, W, m.floors([1.2, ...F], y => m.row(se, 6, 1.7, y, 1.7, g))); for (const e of [a, b]) m.wall(e, 0, T, W, m.floors(F, y => m.row(e, e.L > 10 ? 4 : 2, 1.7, y, 1.7, g))); m.roof(m.ring, T, { h: .8, color: '#d2d1cb' });
+  8(m) { // Doosan Humanities Hall: brown brick, dark-framed vertical windows, solid two-storey base, roof screen wall (08-official, 08-chio-official, 08-user-reference)
+    const B = ['#9a7258', BR], K = '#2a2d30', g = { glass: '#5f717a', frame: K, line: K, d: .32, nx: 1 }, [a, b, se, sw] = m.e, nw = m.span(4, 5), F = [7.2, 10.8, 14.4, 18], T = 21.6, S = T + 3.4;
+    const bay = e => e === sw ? [9, 13.2] : null, ins = (e, u, w, y) => { const r = bay(e); return !r || y < F[1] - .1 || u + w < r[0] - .3 || u > r[1] + .3; };
+    for (const e of [a, b, se, sw, nw]) {
+      const n = Math.max(1, Math.round(e.L / 3.3)), c = e.L / n, h = [];
+      F.forEach((y, f) => { for (let k = 0; k < n; k++) { const u0 = k * c, s = (k + f) % 2 ? c - 1.75 : .45; if (ins(e, u0 + s, 1.25, y)) h.push({ u: u0 + s, w: 1.25, y: y + .5, h: 2.5, bars: [0, .62, 1], ...g }); const t = (k * 3 + f) % 4 ? u0 + (s > 1 ? .5 : c - .9) : -9; if (t > 0 && ins(e, t, .42, y)) h.push({ u: t, w: .42, y: y + .3, h: 2.9, ...g }); } });
+      if (e !== sw && e.L > 8) h.push({ u: e.L * .62, w: 1.1, y: 1.2, h: 4.8, fill: '#2d3134', pat: SE, frame: null, line: K, d: .2 }, { u: e.L * .3, w: .5, y: 3.8, h: 2.6, ...g });
+      if (e === sw) h.push({ u: .8, w: 8, y: 0, h: 7.2, d: 4, fill: '#2b3033', pat: GL, frame: K, nx: 6, ny: 2 }, { u: 16, w: 1.2, y: 1, h: 5.2, fill: '#2d3134', pat: SE, frame: null, line: K, d: .2 });
+      m.wall(e, 0, T, B, h); for (const y of F) m.box(e, -.05, e.L + .05, y - .08, y, 0, .07, K);
+      const n2 = Math.max(1, Math.round(e.L / 3.1)), c2 = e.L / n2; m.wall(e, T, S, B, Array.from({ length: n2 }, (_, k) => ({ u: k * c2 + .45, w: c2 - .9, y: T + .6, h: 2.2, fill: null, frame: null, line: K, d: .3 })).filter(q => q.w > .8)); m.box(e, -.05, e.L + .05, S - .12, S, 0, .08, K);
+    }
+    m.box(sw, .6, 9, 6.7, 7.4, 0, .3, K); m.door(sw, 4.8, -4); m.sign(sw, 15, 8.2, '8', 1, '#ecebe6'); m.sign(a, a.L - 2.5, 8.2, '8', 1, '#ecebe6');
+    m.box(sw, 9, 13.2, F[1] - .2, T, 0, 1.15, K, PN); for (const y of [F[1], F[2], F[3]]) m.glaze(m.part(sw, 9.3, 12.9, 1.17), 0, 3.6, y + .4, y + 3, 0, { glass: '#5f717a', frame: K, nx: 2 });
+    m.k.polygon(m.ring, T, '#9a9a94', CO); const [rx, rz] = m.at(-47, -244); m.unit(rx, T, rz, 7, 5.6, 5, K, nw);
   },
   '15-1'(m) { // pale stone hall over a road, tall portal to the plaza
     const T = 15.6, S = ['#e2dfd8', PN], [, , sw, nw, , , se] = m.e, g = { glass: '#53656d', frame: '#6d7477' };
