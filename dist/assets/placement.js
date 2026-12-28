@@ -385,10 +385,14 @@ export function place_trees(candidates, campus, buildings, roads, limit) {
 }
 
 /**
- * Levels pads for buildings, fields and ponds, gives the paths one smooth long
- * profile and relaxes the ground between them. Returns the heights followed by
- * the level of every land record. Lands: [is water, 0, …]; buildings: [floor, 0, …];
- * roads: [width, on foot, …], without bridges and steps.
+ * Shapes the walkable ground. Every building stands at its own floor and keeps
+ * the hillside up to its walls (the downhill side shows the foundation, the
+ * uphill side is retained by the wall), fields and ponds are level, every road
+ * and stair gets one smooth long profile whose grade is capped, and the ground
+ * between them follows the hill with banks no steeper than a cut slope.
+ * Returns the heights followed by the level of every land record.
+ * Lands: [is water, 0, …]; buildings: [floor, 0, …];
+ * roads: [width, 0 carriageway | 1 on foot | 2 steps, …], without bridges and tunnels.
  * @param {Float64Array | number[]} grid
  * @param {Float64Array | number[]} source
  * @param {Float32Array | number[]} relief

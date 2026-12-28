@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { lite } from './device.js?v=20261225-d';
-import { random } from './mesh-kit.js?v=20261225-d';
-import { isWalk } from './ground.js?v=20261225-d';
+import { lite } from './device.js?v=20261228-a';
+import { random } from './mesh-kit.js?v=20261228-a';
+import { isWalk } from './ground.js?v=20261228-a';
 
 // What years of use leave on the ground: manhole covers, storm drains, patched
 // asphalt, tyre marks and fallen leaves. Positions are estimated.

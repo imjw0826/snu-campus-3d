@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Kit, PAT, inside } from './mesh-kit.js?v=20261225-d';
-import { isWalk } from './ground.js?v=20261225-d';
+import { Kit, PAT, inside } from './mesh-kit.js?v=20261228-a';
+import { isWalk } from './ground.js?v=20261228-a';
 
 // Ways the map leads through a building get a real opening: the model is cut
 // along the way and the cut is lined with walls and a ceiling.

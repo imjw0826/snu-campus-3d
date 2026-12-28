@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261225-d';
-import {roadWidth,isWalk} from './ground.js?v=20261225-d';
-import {regions,Approaches} from './native.js?v=20261225-d';
+import {Kit,PAT,inside,openRing,ringDistance,ringSign,segmentDistance,random} from './mesh-kit.js?v=20261228-a';
+import {roadWidth,isWalk,underground} from './ground.js?v=20261228-a';
+import {regions,Approaches} from './native.js?v=20261228-a';
 
 const C={asphalt:'#77756f',lane:'#7f7d77',paving:'#b9b4a8',plaza:'#c2b8a6',red:'#a4705c',dirt:'#a08e6e',kerb:'#cfccc4',step:'#bdb8ac',white:'#eceae2',yellow:'#e0a92e',rail:'#4b5355',tactile:'#dcae3c',deck:'#a8a59d',blue:'#2b5d9b',granite:'#dfddd6'};
 const TILE=200;
@@ -47,7 +47,7 @@ export class Streets {
   disc(x,z,r,lift,color,pat){this.terrain.drape(this.kit(x,z),Array.from({length:10},(_,i)=>[x+Math.cos(i*.6283)*r,z+Math.sin(i*.6283)*r]),lift,color,pat);}
   rail(a,b,ya,yb,kit,color=C.rail,height=1.05,bars=2){const l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(l/2));for(let i=0;i<=n;i++){const t=i/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,y=ya+(yb-ya)*t;kit.beam([x,y-.1,z],[x,y+height,z],.05,color);}for(let q=0;q<bars;q++){const h=height-q*.45;kit.beam([a[0],ya+h,a[1]],[b[0],yb+h,b[1]],.05,color);}}
   build(){
-    for(const r of this.roads){if(r.bridge){this.bridge(r);continue;}if(r.area){this.terrain.drapePolygon(this.kit(...r.points[0]),r.points,.07,r.id==='1154919683'?C.granite:C.plaza,r.id==='1154919683'?PAT.panel:PAT.paving);continue;}
+    for(const r of this.roads){if(underground(r))continue;if(r.bridge){this.bridge(r);continue;}if(r.area){this.terrain.drapePolygon(this.kit(...r.points[0]),r.points,.07,r.id==='1154919683'?C.granite:C.plaza,r.id==='1154919683'?PAT.panel:PAT.paving);continue;}
       if(!isWalk(r.type))this.carriageway(r);else if(r.type==='steps')this.steps(r);else if(r.footway==='crossing')this.zebra(r);else this.footway(r);}
     const near=(p,ix)=>ix.hit(p[0],p[1],1.5);
     for(const p of this.data.features.crossing){if(near(p,this.crossings))continue;const l=this.carriage.hit(p[0],p[1],1);if(!l)continue;const dx=l.b[0]-l.a[0],dz=l.b[1]-l.a[1],m=Math.hypot(dx,dz)||1,nx=-dz/m,nz=dx/m,w=l.half+.5;this.zebra({points:[[p[0]-nx*w,p[1]-nz*w],[p[0]+nx*w,p[1]+nz*w]]});this.crossings.add([p[0]-nx*w,p[1]-nz*w],[p[0]+nx*w,p[1]+nz*w],1.6,{});}
@@ -70,7 +70,7 @@ export class Streets {
       for(const [e,o,j,q] of [[L,Lo,Li,Lj],[R,Ro,Ri,Rj]]){const x=(o[i-1][0]+o[i][0])/2,z=(o[i-1][1]+o[i][1])/2;if(this.carriage.hit(x,z,.05,r)||this.insideBuilding(x,z))continue;const drop=this.crossings.hit(x,z,.3)||this.stairs.hit(x,z,0);
         this.kerb(e[i-1],e[i],o[i],o[i-1],drop?.05:.17);if(wide&&!cross)strip(j,q,i,.055,C.yellow,PAT.paint);}}
   }
-  kerb(a,b,c,d,up){const k=this.kit(a[0],a[1]),y=p=>this.h(p[0],p[1]),v=(p,o)=>[p[0],y(p)+o,p[1]];const n=[a[0]-d[0],0,a[1]-d[1]];k.face([v(a,up),v(b,up),v(c,up),v(d,up)],C.kerb,PAT.stone,[0,1,0]);k.face([v(a,-.1),v(b,-.1),v(b,up),v(a,up)],C.kerb,PAT.stone,n);k.face([v(d,-.1),v(c,-.1),v(c,up),v(d,up)],C.kerb,PAT.stone,[-n[0],0,-n[2]]);}
+  kerb(a,b,c,d,up){if(![a,b,c,d].every(p=>this.terrain.inFine(p[0],p[1],1)))return;const k=this.kit(a[0],a[1]),y=p=>this.h(p[0],p[1]),v=(p,o)=>[p[0],y(p)+o,p[1]];const n=[a[0]-d[0],0,a[1]-d[1]];k.face([v(a,up),v(b,up),v(c,up),v(d,up)],C.kerb,PAT.stone,[0,1,0]);k.face([v(a,-.1),v(b,-.1),v(b,up),v(a,up)],C.kerb,PAT.stone,n);k.face([v(d,-.1),v(c,-.1),v(c,up),v(d,up)],C.kerb,PAT.stone,[-n[0],0,-n[2]]);}
   footway(r){
     const dirt=r.type==='path'||/dirt|earth|ground|unpaved/.test(r.surface||''),asphalt=r.surface==='asphalt',lift=dirt?.05:.13,pts=this.resample(r.points,1.5),[L,R]=this.sides(pts,r.half),[Lo,Ro]=this.sides(pts,r.half+.14);
     const color=dirt?C.dirt:asphalt?C.lane:r.footway==='sidewalk'?(hashId(r.id)%3?C.red:C.paving):r.type==='pedestrian'?C.plaza:C.paving,pat=dirt?PAT.grass:asphalt?PAT.asphalt:color===C.red?PAT.brickpave:PAT.paving;
@@ -84,13 +84,17 @@ export class Streets {
   }
   steps(r){
     for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.4)continue;const ha=this.h(...a),hb=this.h(...b),n=Math.max(2,Math.min(Math.round(l/.32),Math.max(Math.ceil(Math.abs(hb-ha)/.17),Math.round(l/1.5)))),ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l,k=this.kit(...a);
-      for(let j=0;j<n;j++){const s=l*(j+.5)/n,x=a[0]+ux*s,z=a[1]+uz*s,y=Math.max(this.h(a[0]+ux*l*j/n,a[1]+uz*l*j/n),this.h(a[0]+ux*l*(j+1)/n,a[1]+uz*l*(j+1)/n),this.h(x-uz*1.5,z+ux*1.5),this.h(x+uz*1.5,z-ux*1.5))+.05;k.obox(x,y-.7,z,-uz,ux,3.2,.7,l/n+.02,C.step,PAT.stone);
-        for(const d of [-1,1])k.obox(x-uz*1.72*d,y-.7,z+ux*1.72*d,-uz,ux,.24,.95,l/n+.02,C.kerb,PAT.concrete);}
+      // Treads climb evenly from end to end; each is a solid block down to the lowest ground under it.
+      const up=hb>=ha;for(let j=0;j<n;j++){const s=l*(j+.5)/n,x=a[0]+ux*s,z=a[1]+uz*s,y=ha+(hb-ha)*(up?j+1:j)/n+.05,g=Math.min(this.h(a[0]+ux*l*j/n,a[1]+uz*l*j/n),this.h(a[0]+ux*l*(j+1)/n,a[1]+uz*l*(j+1)/n),this.h(x-uz*1.5,z+ux*1.5),this.h(x+uz*1.5,z-ux*1.5)),d=Math.max(.7,y-g+.3);k.obox(x,y-d,z,-uz,ux,3.2,d,l/n+.02,C.step,PAT.stone);
+        for(const e of [-1,1])k.obox(x-uz*1.72*e,y-d,z+ux*1.72*e,-uz,ux,.24,d+.25,l/n+.02,C.kerb,PAT.concrete);}
       if(Math.abs(hb-ha)>.8&&l>2.5)for(const d of [-1,1]){const o=1.6*d;this.rail([a[0]-uz*o,a[1]+ux*o],[b[0]-uz*o,b[1]+ux*o],ha+.15,hb+.15,k,C.rail,1,1);}}
   }
   bridge(r){
-    const p=r.points,first=p[0],last=p.at(-1),len=p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0),lift=(+r.layer||1)>=2||r.bridge==='viaduct'?5.6:0,ha=this.h(...first)+lift,hb=this.h(...last)+lift,w=r.half,k=this.kit(...first);let s=0;
-    for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.1)continue;const y0=ha+(hb-ha)*s/len,y1=ha+(hb-ha)*(s+l)/len,ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l;s+=l;
+    // A raised walkway between buildings meets a floor of each; any other deck
+    // starts at the path's ground and never dips into the ground under it.
+    const p=this.resample(r.points,6),first=p[0],last=p.at(-1),len=p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0),lift=(+r.layer||1)>=2||r.bridge==='viaduct'?5.6:0,
+      end=e=>{const y=this.h(...e)+lift;if(!lift)return y;const b=this.building(e[0],e[1],3);if(!b||b.base===undefined)return y;return b.base+Math.max(1,Math.round((y-b.base)/3.6))*3.6;},ha=end(first),hb=end(last),w=r.half,k=this.kit(...first),at=t=>{const i=Math.min(p.length-1,Math.round(t));return Math.max(ha+(hb-ha)*t/(p.length-1),this.h(...p[i])+(lift?2.6:.3));};let s=0;
+    for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.1)continue;const y0=i===1?ha:at(i-1),y1=i===p.length-1?hb:at(i),ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l;s+=l;
       const q=(e,y,d,o)=>[e[0]-uz*d,y+o,e[1]+ux*d];k.face([q(a,y0,-w,.12),q(b,y1,-w,.12),q(b,y1,w,.12),q(a,y0,w,.12)],isWalk(r.type)?C.paving:C.asphalt,isWalk(r.type)?PAT.paving:PAT.asphalt,[0,1,0]);k.face([q(a,y0,-w,-.45),q(b,y1,-w,-.45),q(b,y1,w,-.45),q(a,y0,w,-.45)],C.deck,PAT.concrete,[0,-1,0]);
       for(const d of [-1,1]){k.face([q(a,y0,w*d,-.45),q(b,y1,w*d,-.45),q(b,y1,w*d,.2),q(a,y0,w*d,.2)],C.deck,PAT.concrete,[-uz*d,0,ux*d]);this.rail([a[0]-uz*w*d,a[1]+ux*w*d],[b[0]-uz*w*d,b[1]+ux*w*d],y0+.12,y1+.12,k,'#8b9496',1.15,3);}
       this.decks.push({a,b,y0:y0+.12,y1:y1+.12,half:w});

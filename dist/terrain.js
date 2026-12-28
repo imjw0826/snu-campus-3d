@@ -1,4 +1,4 @@
-import { lite, releaseImage } from './device.js?v=20261225-d';
+import { lite, releaseImage } from './device.js?v=20261228-a';
 import * as THREE from 'three';
 
 // Ground model from a public DEM (see campus.terrain.source). The grid is a
@@ -40,20 +40,22 @@ export class Terrain {
     const a=h[j*c+i],b=h[j*c+i+1],cc=h[(j+1)*c+i],d=h[(j+1)*c+i+1];
     return fx>=fz?a+(b-a)*fx+(d-b)*fz:a+(cc-a)*fz+(d-cc)*fx;
   }
-  // Ground along a building outline, sampled every 3 m. The building stands on
-  // the median of that ground; its foundation reaches down to the lowest point.
+  // Ground along a building outline, sampled every 3 m. On level ground the
+  // building stands on the median; on a slope it is set into the hill towards the
+  // downhill side, like the campus buildings that open onto two levels: the
+  // uphill walls hold back the hillside and the foundation shows below.
   footing(ring){
     const samples=[];
     for(let k=1;k<ring.length;k++){
       const [ax,az]=ring[k-1],[bx,bz]=ring[k],n=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/3));
       for(let s=0;s<n;s++)samples.push(this.heightAt(ax+(bx-ax)*s/n,az+(bz-az)*s/n));
     }
-    samples.sort((p,q)=>p-q);
-    return {base:samples[Math.floor(samples.length/2)],low:samples[0],high:samples.at(-1)};
+    samples.sort((p,q)=>p-q);const low=samples[0],high=samples.at(-1),q=Math.max(.2,.5-Math.max(0,high-low-3)/30);
+    return {base:samples[Math.floor((samples.length-1)*q)],low,high};
   }
   // Grid points inside a footprint are cut down to the floor level, so the
   // hillside never shows through a roof.
-  excavate(buildings){
+  excavate(buildings,keep){
     for(const b of buildings){
       if(b.base===undefined)continue;
       const xs=b.footprint.map(p=>p[0]),zs=b.footprint.map(p=>p[1]);
@@ -61,6 +63,7 @@ export class Terrain {
       const j0=Math.max(0,Math.floor((Math.min(...zs)-this.z0)/this.step)),j1=Math.min(this.rows-1,Math.ceil((Math.max(...zs)-this.z0)/this.step));
       for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
         const p=[this.x0+i*this.step,this.z0+j*this.step],k=j*this.cols+i;
+        if(keep&&p[0]>=keep.x0&&p[0]<=keep.x1&&p[1]>=keep.z0&&p[1]<=keep.z1)continue;
         if(inside(p,b.footprint)&&this.h[k]>b.base)this.h[k]=b.base;
       }
     }

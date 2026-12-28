@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import {regions} from './native.js?v=20261225-d';
-import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261225-d';
-import {PLANTS,TUFT,leafMaterial} from './foliage.js?v=20261225-d';
-import {buildGate} from './gate.js?v=20261225-d';
-import {isWalk} from './ground.js?v=20261225-d';
-import {CARS,CAR_KINDS} from './cars.js?v=20261225-d';
-import { lite, release, releaseImage } from './device.js?v=20261225-d';
+import {regions} from './native.js?v=20261228-a';
+import {Kit,PAT,kitMaterial,inside,openRing,ringSign,ringDistance,random} from './mesh-kit.js?v=20261228-a';
+import {PLANTS,TUFT,leafMaterial} from './foliage.js?v=20261228-a';
+import {buildGate} from './gate.js?v=20261228-a';
+import {isWalk} from './ground.js?v=20261228-a';
+import {CARS,CAR_KINDS} from './cars.js?v=20261228-a';
+import { lite, release, releaseImage } from './device.js?v=20261228-a';
 
 const TREES=PLANTS;
 const shape=fn=>{const k=new Kit();fn(k);return k.geometry();};

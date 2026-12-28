@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lite } from './device.js?v=20261225-d';
+import { lite } from './device.js?v=20261228-a';
 
 // Photographed materials (Poly Haven, CC0). `surface` holds each material's
 // colour relative to its own average, so a wall keeps the colour read from its

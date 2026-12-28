@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { lite } from './device.js?v=20261225-d';
-import { CARS, CAR_KINDS } from './cars.js?v=20261225-d';
-import { kitMaterial, random } from './mesh-kit.js?v=20261225-d';
-import { isWalk } from './ground.js?v=20261225-d';
+import { lite } from './device.js?v=20261228-a';
+import { CARS, CAR_KINDS } from './cars.js?v=20261228-a';
+import { kitMaterial, random } from './mesh-kit.js?v=20261228-a';
+import { isWalk } from './ground.js?v=20261228-a';
 
 // Cars and campus buses that follow the mapped roads near the walker, keep to
 // the right and brake for whoever stands ahead. Which vehicle drives where is made up.

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {inside} from './mesh-kit.js?v=20261225-d';
-import {solidJob,solve} from './native.js?v=20261225-d';
+import {inside} from './mesh-kit.js?v=20261228-a';
+import {solidJob,solve} from './native.js?v=20261228-a';
 
 const RADIUS=.36,WALK=2.3,RUN=6.4,GRAVITY=20;
 // On-foot mode: third-person figure, collisions, stairs, decks and touch controls.

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { lite } from './device.js?v=20261225-d';
-import { pictureTexture, lampLit } from './surface.js?v=20261225-d';
-import { random } from './mesh-kit.js?v=20261225-d';
-import { isWalk } from './ground.js?v=20261225-d';
+import { lite } from './device.js?v=20261228-a';
+import { pictureTexture, lampLit } from './surface.js?v=20261228-a';
+import { random } from './mesh-kit.js?v=20261228-a';
+import { isWalk } from './ground.js?v=20261228-a';
 
 // Students on foot. Bodies and motion come from Microsoft Rocketbox (MIT, see
 // assets/people/LICENSE.txt), reduced to 23 joints. Every pose of every clip is

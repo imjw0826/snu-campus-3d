@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, PAT, openRing, ringSign, offsetRing } from './mesh-kit.js?v=20261225-d';
+import { Kit, PAT, openRing, ringSign, offsetRing } from './mesh-kit.js?v=20261228-a';
 
 // Buildings drawn side by side with street views taken from the same spot.
 // Every face is an edge of the mapped outline and keeps its true compass

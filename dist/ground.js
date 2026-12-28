@@ -1,12 +1,14 @@
-import { lite, release, releaseImage } from './device.js?v=20261225-d';
+import { lite, release, releaseImage } from './device.js?v=20261228-a';
 import * as THREE from 'three';
-import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261225-d';
-import {shapeGround} from './native.js?v=20261225-d';
+import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261228-a';
+import {shapeGround} from './native.js?v=20261228-a';
 
 // Fine 5 m grid over the campus, laid on the 10 m elevation model of terrain.js. Buildings,
 // playing fields and ponds are level pads; the ground between them is relaxed
 // back to the mapped elevation, so every road and stair meets its building.
 const X0=-800,Z0=-1400,STEP=5,NX=321,NZ=561;
+// Tunnels run under the ground; a passage through a building stays on its floor.
+export const underground=r=>r.tunnel&&r.tunnel!=='building_passage'||(+r.layer<0&&r.tunnel!=='building_passage');
 const isWalk=t=>['footway','path','steps','pedestrian','cycleway'].includes(t);
 export {isWalk};
 export function roadWidth(r){
@@ -24,9 +26,9 @@ export class Ground {
     // Pads, path profiles and the ground between them are solved in Rust (placement/src/ground.rs).
     const pack=(list,record)=>Float64Array.from(list.flatMap(l=>{const [a,b,points]=record(l);return [a,b,points.length,...points.flat()];}));
     this.courts=data.land.filter(l=>l.type==='pitch').map(l=>{const x=l.points.map(p=>p[0]),z=l.points.map(p=>p[1]);return {p:l.points,a:Math.min(...x),b:Math.max(...x),c:Math.min(...z),d:Math.max(...z)};});
-    const flat=data.land.filter(l=>l.type==='pitch'||l.type==='water'),own=data.buildings.filter(b=>!b.parent),n=NX*NZ;
+    const flat=data.land.filter(l=>l.type==='pitch'||l.type==='water'||l.type==='track'),own=data.buildings.filter(b=>!b.parent),n=NX*NZ;
     const solved=shapeGround(Float64Array.of(X0,Z0,STEP,NX,NZ),Float64Array.of(T.x0,T.z0,T.step,T.cols,T.rows),T.h,pack(flat,l=>[l.type==='water'?1:0,0,openRing(l.points)]),pack((data.parking||[]).filter(p=>p.kind==='surface'),p=>[0,0,openRing(p.points)]),
-      pack(own,b=>[b.base,0,openRing(b.footprint)]),pack(data.roads.filter(r=>!r.bridge&&r.type!=='steps'),r=>[roadWidth(r),isWalk(r.type)?1:0,r.points]));
+      pack(own,b=>[b.base,0,openRing(b.footprint)]),pack(data.roads.filter(r=>!r.bridge&&!underground(r)&&!r.area),r=>[roadWidth(r),r.type==='steps'?2:isWalk(r.type)?1:0,r.points]));
     this.h=solved.slice(0,n);flat.forEach((l,i)=>{l.level=solved[n+i];});for(const b of own)b.ground=b.base;
   }
   bounds(p,m){return [Math.min(...p.map(q=>q[0]))-m,Math.min(...p.map(q=>q[1]))-m,Math.max(...p.map(q=>q[0]))+m,Math.max(...p.map(q=>q[1]))+m];}

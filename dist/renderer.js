@@ -1,29 +1,29 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261225-d';
-import { photoModel, hasPhotoModel, addPhotoParts } from './photo-models.js?v=20261225-d';
-import { mergeBuilding } from './optimize.js?v=20261225-d';
-import { roadsideTrees } from './landscape.js?v=20261225-d';
-import { inside, ringDistance, kitMaterial, PAT } from './mesh-kit.js?v=20261225-d';
-import { Ground, FINE, GRID, isWalk, smoothWays } from './ground.js?v=20261225-d';
-import { Streets } from './streets.js?v=20261225-d';
-import { Furniture, PROPS } from './furniture.js?v=20261225-d';
-import { Walker } from './walk.js?v=20261225-d';
-import { Relief, Solids, solidJob, solveAll } from './native.js?v=20261225-d';
-import { buildTown } from './town.js?v=20261225-d';
-import { linkStreets } from './links.js?v=20261225-d';
-import { findPassages, carve } from './passages.js?v=20261225-d';
-import { lite, release } from './device.js?v=20261225-d';
-import { Terrain } from './terrain.js?v=20261225-d';
-import { Post } from './post.js?v=20261225-d';
-import { LEAF_TIME, loadLeaves } from './foliage.js?v=20261225-d';
-import { quality, setQuality, MOODS, skyDome, skyPicture, applySky, skyLight } from './look.js?v=20261225-d';
-import { SHARED, loadSurfaces } from './surface.js?v=20261225-d';
-import { People } from './people.js?v=20261225-d';
-import { buildWear } from './wear.js?v=20261225-d';
-import { Traffic } from './traffic.js?v=20261225-d';
-import { buildDetails, mappedEntrances } from './details.js?v=20261225-d';
-import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261225-d';
+import { createBuildingStructure } from './building-structures.js?v=20261228-a';
+import { photoModel, hasPhotoModel, addPhotoParts } from './photo-models.js?v=20261228-a';
+import { mergeBuilding } from './optimize.js?v=20261228-a';
+import { roadsideTrees } from './landscape.js?v=20261228-a';
+import { inside, ringDistance, kitMaterial, PAT } from './mesh-kit.js?v=20261228-a';
+import { Ground, FINE, GRID, isWalk, smoothWays } from './ground.js?v=20261228-a';
+import { Streets } from './streets.js?v=20261228-a';
+import { Furniture, PROPS } from './furniture.js?v=20261228-a';
+import { Walker } from './walk.js?v=20261228-a';
+import { Relief, Solids, solidJob, solveAll } from './native.js?v=20261228-a';
+import { buildTown } from './town.js?v=20261228-a';
+import { linkStreets } from './links.js?v=20261228-a';
+import { findPassages, carve } from './passages.js?v=20261228-a';
+import { lite, release } from './device.js?v=20261228-a';
+import { Terrain } from './terrain.js?v=20261228-a';
+import { Post } from './post.js?v=20261228-a';
+import { LEAF_TIME, loadLeaves } from './foliage.js?v=20261228-a';
+import { quality, setQuality, MOODS, skyDome, skyPicture, applySky, skyLight } from './look.js?v=20261228-a';
+import { SHARED, loadSurfaces } from './surface.js?v=20261228-a';
+import { People } from './people.js?v=20261228-a';
+import { buildWear } from './wear.js?v=20261228-a';
+import { Traffic } from './traffic.js?v=20261228-a';
+import { buildDetails, mappedEntrances } from './details.js?v=20261228-a';
+import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261228-a';
 // Neutral tone curve without its dark offset, which turned brown brick bright red:
 // colours below the shoulder reach the screen as they were read from the photos.
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 color ) {
@@ -80,8 +80,8 @@ export class CampusRenderer {
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.1;this.controls.minZoom=.45;this.controls.maxZoom=65;this.controls.maxPolarAngle=Math.PI*.46;this.controls.minPolarAngle=.015;this.controls.screenSpacePanning=true;this.applyGestures();this.controls.addEventListener('change',()=>{this.needsRender=true});
     this.hemi=new THREE.HemisphereLight('#eef4f8','#8a9478',2.1);this.scene.add(this.hemi);
     const sun=new THREE.DirectionalLight('#fff3df',2.35);sun.position.set(-1000,2000,-600);sun.castShadow=true;sun.shadow.mapSize.setScalar(lite?2048:4096);Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});sun.shadow.normalBias=1.1;sun.shadow.bias=-.0002;sun.shadow.radius=3;this.scene.add(sun);this.scene.add(sun.target);
-    // Buildings stand on the median ground along their outline; the terrain
-    // inside each outline is then cut down to that floor level.
+    // Each building stands at its own floor (see Terrain.footing); outside the
+    // walkable area the terrain inside each outline is cut down to that floor.
     this.terrain=new Terrain(data.terrain);
     for(const b of data.buildings)if(!b.parent)Object.assign(b,(({base,low})=>({base,low}))(this.terrain.footing(b.footprint)));
     for(const b of data.buildings)if(b.parent){const p=data.buildings.find(q=>q.id===b.parent);b.base=p.base;b.low=p.low;}
@@ -90,7 +90,7 @@ export class CampusRenderer {
     // Loose ends of the mapped ways are joined first, then the ground follows them.
     const linked=linkStreets(data);data.streets=smoothWays(linked.streets);this.router=linked.router;
     this.ground=new Ground({...data,roads:data.streets},this.terrain);
-    this.terrain.excavate(data.buildings.filter(b=>!b.parent));
+    this.terrain.excavate(data.buildings.filter(b=>!b.parent),FINE);
     for(const b of data.buildings)if(!b.parent)b.low=Math.min(b.base,this.ground.lowest(b.footprint));
     const built=data.buildings.filter(b=>!b.parent);this.groundLevel=built.reduce((a,b)=>a+b.base,0)/built.length;
     sun.position.y+=this.groundLevel;sun.target.position.y=this.groundLevel;
