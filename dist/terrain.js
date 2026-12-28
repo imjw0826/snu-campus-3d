@@ -86,7 +86,7 @@ export class Terrain {
     for(const l of data.land){if(l.points.length<4)continue;path(l.points);ctx.fillStyle=LAND_COLORS[l.type]||'#a6b88f';ctx.fill();
       if(l.type==='pitch'){ctx.strokeStyle='rgba(245,247,238,.85)';ctx.lineWidth=Math.max(1,sx*.5);ctx.stroke();}
       if(l.type==='parking'){ctx.strokeStyle='#b9bab6';ctx.lineWidth=Math.max(1,sx*.6);ctx.stroke();}}
-    for(const w of data.waterways||[]){line(w.points);ctx.strokeStyle='#5f8fa6';ctx.lineCap='round';ctx.lineWidth=Math.max(2,sx*(w.type==='river'?12:w.type==='canal'?8:3));ctx.stroke();}
+    for(const w of data.waterways||[]){if(w.tunnel)continue;line(w.points);ctx.strokeStyle='#5f8fa6';ctx.lineCap='round';ctx.lineWidth=Math.max(2,sx*(w.type==='river'?12:w.type==='canal'?8:3));ctx.stroke();}
     // Fine mottling so lawns and forest floor don't read as flat paint.
     let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
     for(let n=0;n<cw*ch/40;n++){ctx.fillStyle=r()<.5?'rgba(0,0,0,.05)':'rgba(255,255,255,.05)';ctx.fillRect(r()*cw,r()*ch,1+r()*2,1+r()*2);}

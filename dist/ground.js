@@ -56,7 +56,7 @@ export class Ground {
     const T=this.dem,w=(NX-1)*STEP,d=(NZ-1)*STEP,cw=2048,ch=Math.round(cw*d/w),k=cw/w,layer=()=>{const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d',{willReadFrequently:true});x.setTransform(k,0,0,k,-X0*k,-Z0*k);x.lineJoin=x.lineCap='round';return [c,x];},[cv,x]=layer();
     x.drawImage(canvas,(X0-T.x0)/T.width*canvas.width,(Z0-T.z0)/T.depth*canvas.height,w/T.width*canvas.width,d/T.depth*canvas.height,X0,Z0,w,d);
     const path=(c,p,close)=>{c.beginPath();p.forEach((q,i)=>c[i?'lineTo':'moveTo'](q[0],q[1]));if(close)c.closePath();},own=data.buildings.filter(b=>!b.parent&&!b.context);
-    x.strokeStyle='#75735f';for(const q of data.waterways||[]){x.lineWidth=q.type==='river'?15:7;path(x,q.points);x.stroke();}
+    x.strokeStyle='#75735f';for(const q of data.waterways||[]){if(q.tunnel)continue;x.lineWidth=q.type==='river'?15:7;path(x,q.points);x.stroke();}
     // forecourts: near a wall and near a road at once
     const [pc,p]=layer(),[rc,r]=layer();p.strokeStyle=p.fillStyle=r.strokeStyle='#aaa598';p.lineWidth=17;for(const b of own){path(p,b.footprint,true);p.stroke();p.fill();}
     for(const q of data.roads){if(q.bridge||q.area||['path','steps'].includes(q.type))continue;r.lineWidth=roadWidth(q)+(isWalk(q.type)?4.5:9);path(r,q.points);r.stroke();}
