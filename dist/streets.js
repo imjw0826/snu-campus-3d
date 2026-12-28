@@ -49,7 +49,7 @@ export class Streets {
     for(const l of this.data.land)if(l.type==='parking')this.terrain.drapePolygon(this.kit(...l.points[0]),l.points,.03,C.lane,PAT.asphalt);
     for(const p of this.data.parking)if(p.kind==='surface')this.parking(p);
     for(const l of this.data.land){if(l.type==='pitch')this.pitch(l);if(l.type==='water')this.pond(l);}
-    for(const w of this.data.waterways||[])this.creek(w);
+    for(const w of this.data.waterways||[])if(!w.tunnel)this.creek(w);
     for(const w of this.data.walls||[])this.wall(w);
   }
   carriageway(r){
@@ -107,7 +107,8 @@ export class Streets {
       if(l.sport==='basketball')for(const e of L?[[q[1],q[2]],[q[0],q[3]]]:[[q[0],q[1]],[q[3],q[2]]]){const c=m(...e);k.beam([c[0],y,c[1]],[c[0],y+3.4,c[1]],.16,C.rail);const g=m(c,m(a,b),.09);k.beam([c[0],y+3.3,c[1]],[g[0],y+3.3,g[1]],.1,C.rail);k.beam([g[0]+(e[1][0]-e[0][0])/16,y+3.4,g[1]+(e[1][1]-e[0][1])/16],[g[0]-(e[1][0]-e[0][0])/16,y+3.4,g[1]-(e[1][1]-e[0][1])/16],.06,C.white,0,1.05);}}}
   }
   // Open stretches of a stream: shallow water between boulders. Where a road or
-  // building stands on the mapped line the stream runs in a culvert.
+  // building stands on the mapped line the stream runs in a culvert; streams
+  // mapped as tunnel=covered are not drawn at all.
   creek(w){const pts=this.resample(w.points,1.6).filter(p=>this.terrain.inFine(p[0],p[1],8)),half=w.type==='river'?3.2:1.1,[L,R]=pts.length>1?this.sides(pts,half):[[],[]],rand=random(pts.length*13);
     for(let i=1;i<pts.length;i++){const p=pts[i],q=pts[i-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>3||this.carriage.hit(p[0],p[1],half+1)||this.walks.hit(p[0],p[1],half+.3)||this.stairs.hit(p[0],p[1],half)||this.building(p[0],p[1],half+1.5))continue;const k=this.kit(...p);this.quad(k,L[i-1],L[i],R[i],R[i-1],.04,'#5d7466',PAT.water);
       for(const e of [L[i],R[i]]){const r=.28+rand()*.5,x=e[0]+(rand()-.5)*.8,z=e[1]+(rand()-.5)*.8;k.sphere(x,this.h(x,z)+r*.1,z,r,r*.6,r*.85,['#8f8b80','#7b776c','#a09b8f'][Math.floor(rand()*3)],PAT.concrete,6,4);}}}
