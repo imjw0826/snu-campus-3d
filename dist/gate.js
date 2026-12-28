@@ -64,7 +64,7 @@ export function buildGate(data,terrain,place){
   for(const [o,q] of [[1,.12],[-1,.12],[1,.5],[-1,.5],[1,.86],[-1,.86]]){const u=o*W*q*.98,y=H*(1-q)-.7*1.35;s.box(u-.3,u+.3,y-.3,y+.3,-.58,.58,2);}
   k.beam(P(8.3,16.2,1.3),P(8.3,17.1,1.3),.05,'#8b8f8e');group.add(s.mesh());
   for(const o of [-1,1])for(const d of [-1.9,-.9,.9,1.9])for(const u of [7.6,8.5])solid(o*u,d,.55);
-  // Ground: thin dark lines, leaves, pool, emblem
+  // Ground: thin dark lines, leaves, pool (shallow water over dark granite, photo a2), emblem
   const strip=(u0,u1,d,t,color,lift=.085)=>{for(let u=u0;u<u1;u+=1.5)if(on(u,d)&&on(u+1.5,d))terrain.drape(k,[XZ(u,d-t/2),XZ(u+1.5,d-t/2),XZ(u+1.5,d+t/2),XZ(u,d+t/2)],lift,color,0);};
   const wet=(u,d)=>d<-22&&d>-41&&Math.abs(u)<4.8-(-23-d)*.27||Math.hypot(u,d+14.4)<6.2;
   for(let d=-68;d<42;d+=12.4){strip(-24,20,d,.28,'#8d8f8d');}
@@ -72,7 +72,7 @@ export function buildGate(data,terrain,place){
   const rnd=random(19),leaf=(u,d,r,q=1.3)=>{const m=8,o=[];for(let i=0;i<m;i++){const t=i/m*Math.PI*2,x=Math.cos(t)*q/2,z=Math.sin(t)*q*.17*(1-.3*Math.cos(t));o.push(XZ(u+x*Math.cos(r)-z*Math.sin(r),d+x*Math.sin(r)+z*Math.cos(r)));}if(o.every(v=>inside(...v,plaza)))terrain.drape(k,o,.09,INK,0);};
   for(let i=0;i<75;i++){const u=rnd()*40-23,d=rnd()*84-62;if(on(u,d)&&!wet(u,d)&&!(Math.abs(d)<3&&Math.abs(u)<11))leaf(u,d,rnd()*6.28,.9+rnd()*.7);}
   const poly=(q,lift,color,pat)=>{for(let i=1;i<q.length-1;i++)terrain.drape(k,[XZ(...q[0]),XZ(...q[i]),XZ(...q[i+1])],lift,color,pat);};
-  poly([[-4.35,-22.85],[4.35,-22.85],[0,-39.8]],.095,'#3a3e40',0);poly([[-4.2,-23],[4.2,-23],[0,-39.5]],.105,'#7d8182',PAT.stone);poly([[-3.7,-23.4],[3.7,-23.4],[.5,-35.9],[-.5,-35.9]],.115,'#1d2427',0);
+  poly([[-4.35,-22.85],[4.35,-22.85],[0,-39.8]],.095,'#3a3e40',0);poly([[-4.2,-23],[4.2,-23],[0,-39.5]],.105,'#7d8182',PAT.stone);poly([[-3.7,-23.4],[3.7,-23.4],[.5,-35.9],[-.5,-35.9]],.115,'#44545a',PAT.water);
   {const n=12,S=12.4,pos=[],uv=[],idx=[],nor=[];for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const u=(i/n-.5)*S,d=(j/n-.5)*S-14.4,q=XZ(u,d);pos.push(q[0],terrain.height(...q)+.095,q[1]);nor.push(0,1,0);uv.push(1-i/n,1-j/n);if(i&&j){const v=j*(n+1)+i;idx.push(v,v-1,v-n-2,v,v-n-2,v-n-1);}}
     const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(uv.map((v,i)=>i%2?1-v:1-v),2));G.setIndex(idx);
     const ink=emblem();ink.premultiplyAlpha=true;const m=new THREE.Mesh(G,new THREE.MeshStandardMaterial({map:ink,transparent:true,premultipliedAlpha:true,roughness:.8,side:THREE.DoubleSide}));m.receiveShadow=true;group.add(m);}
