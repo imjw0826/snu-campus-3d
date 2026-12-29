@@ -312,12 +312,20 @@ class Model(Mesh):
         )
         self.paths = []
         for r, l in streets:
-            if not r.get("tunnel") and n not in ("302", "10-1", "60"):
+            # The last two ways cross a footprint without a tunnel tag.
+            if (
+                not r.get("tunnel")
+                and n not in ("302", "10-1", "60")
+                and r["id"] not in ("300587511", "455018305")
+            ):
                 continue
             if l.intersects(poly) and l.intersection(poly).length > 1:
                 self.paths.append(
                     translate(l, -self.x, -self.z).buffer(3.65 if r["type"] == "service" else 2.55)
                 )
+        if b["id"] == "329398175":  # grand stair between 62 and 62-1 (world2 observed.py)
+            stair = geo.LineString([(-15.5, 145.3), (8, 160)])
+            self.paths.append(translate(stair, -self.x, -self.z).buffer(6.1, cap_style="square"))
         self.cut = geo.union_all(self.paths)
         candidates = [(main, geo.Point(project(x, z))) for x, z, main, i in doors if i == b["id"]]
         if candidates:
@@ -334,10 +342,14 @@ class Model(Mesh):
         # behind the same wall plane, with continuous basement spandrels.
         low = min(elevation(x + self.x, z + self.z) for x, z in self.p.segmentize(6).exterior.coords)
         depth = max(8, self.grade() - low + 6)
+        if self.n in ("30", "55", "57-1", "221", "85", "502", "37"):
+            from landmarks import basement
+
+            basement(self)
         if depth < 8.05:
             return
         self.vertices = [(x, -depth if y <= -6 else y, z) for x, y, z in self.vertices]
-        if self.lod or depth < 11:
+        if self.lod or depth < 11 or self.n == "62-1":
             return
         for e in edges(self.p):
             if e.w < 4:
@@ -518,7 +530,12 @@ class Model(Mesh):
                 self.trim,
                 roof,
             )
-            self.top(p, height + 0.24)
+            if n in ("931", "932"):
+                from landmarks import gable
+
+                gable(self, height + 0.24)
+            else:
+                self.top(p, height + 0.24)
         else:
             height = 4.2 if self.kind == "shed" else 3.4
             self.block(p.difference(self.cut), -8, 0, "868175")
@@ -583,6 +600,20 @@ def gate(m):
 
 def museum(m):
     m.door = m.axis.xy(-8, 0)
+    # Keep the shared grade anchor, point the lifted end toward the southern plaza.
+    m.axis = Wall(m.axis.x, m.axis.z, -m.axis.c, -m.axis.s)
+    if not m.lod:
+        for i in range(13):
+            for j in range(13):
+                m.slab(
+                    -32 + i * 1.8,
+                    0.028,
+                    -10.8 + j * 1.8,
+                    1.77,
+                    0.226,
+                    1.77,
+                    "9aa882" if i % 3 == 1 and j % 3 == 1 else "c6c4b9",
+                )
     core = m.rect(11, 0, 38, 18.6)
     m.base(core, 7)
     m.slab(-8, 2.23, -4.2, 1, 4.46, 9, white)
@@ -641,24 +672,24 @@ def museum(m):
 
 def kwanjeong(m):
     # The east reading bar projects beyond its support. Two glazed links meet 62.
-    for x, w, h in [(-42, 18, 18), (-7, 52, 13), (25, 12, 18), (58, 11, 18)]:
-        p = m.rect(x, 0, w, 12.6).difference(m.cut)
+    for x, w, h in [(-42, 18, 18), (-7, 52, 13), (25, 12, 18), (60, 7, 6)]:
+        p = m.rect(x, 0, w, 10 if h == 6 else 12.6).difference(m.cut.buffer(0.65))
         # Neutral granite prevents the integrated renderer treating these piers as glass.
-        m.block(p, -8, 0, "807d76")
+        m.block(p, -11, 0, "595853")
         if h != 13:
-            m.block(p, 0, h, "938e85")
+            m.block(p, 0, h, "65635e")
             for e in edges(p):
                 if e.w < 1.8:
                     continue
                 e.box(m, e.w / 2, h - 0.48, 0, e.w + 0.24, 0.96, 0.54, "a29b90")
                 if m.lod:
                     continue
-                for y in range(2, 18, 2):
+                for y in range(2, h, 2):
                     e.box(m, e.w / 2, y, 0.019, e.w, 0.035, 0.045, "716e68")
                 for j in range(2, int(e.w), 3):
                     e.box(m, j, h / 2, 0.022, 0.029, h, 0.05, "726e67")
                 if e.w > 8:
-                    for y in (4, 8, 12):
+                    for y in range(4, h - 1, 4):
                         e.box(m, e.w / 2, y, 0.05, e.w * 0.48, 0.39, 0.13, "494741")
                         e.box(m, e.w / 2, y + 0.21, 0.16, e.w * 0.51, 0.075, 0.36, "bcb5a5")
         else:
@@ -678,13 +709,11 @@ def kwanjeong(m):
         m.slab(x, 4.4, 6 + length / 2, 5.55, 0.35, length, white)
     # Cladding returns down the sides of the stair opening.
     apron = m.rect(22, 0, 20, 13.3)
-    return_end = m.rect(56.6, 0, 14.4, 13.3)
-    m.block(return_end, 8.3, 18.01, "456581")
-    m.slab(56.6, 8.22, 0, 14.7, 0.22, 13.72, "c0b6a4")
+    return_end = m.rect(55.2, 0, 17.2, 13.3)
+    m.block(return_end, 5.8, 18.01, "456581")
+    m.slab(55.2, 5.72, 0, 17.5, 0.22, 13.72, "c0b6a4")
     m.block(apron, 9.9, 18.02, "456581")
     m.slab(22, 9.82, 0, 20.3, 0.23, 13.71, "c0b6a4")
-    m.slab(58, 2.47, -6.56, 8.9, 5, 0.6, "45443e")
-    m.slab(58, 5.13, -7, 9.6, 0.42, 1.84, "aba499")
     if m.lod:
         return
 
@@ -697,7 +726,7 @@ def kwanjeong(m):
     panels = (
         [(e, 18.22, 8) for e in edges(bar)]
         + [(e, 10.05, 4) for e in edges(apron)]
-        + [(e, 8.38, 5) for e in edges(return_end)]
+        + [(e, 5.95, 6) for e in edges(return_end)]
     )
     for e, bottom, rows in panels:
         cols = round(e.w / 1.22)
@@ -717,12 +746,6 @@ def kwanjeong(m):
     m.slab(41, 17.82, 0, 21, 0.3, 13.47, "56585a")
     for i in range(14):
         m.slab(41, 17.64, i - 0.5 * 13, 21, 0.11, 0.08, "676965")
-    for i in range(18):
-        m.slab(40, 0.11 * (i + 1) - 3, -13.8 + i * 0.41, 14, 0.22 * (i + 1) + 6, 0.43, "989592")
-    m.slab(40, 1.87, 0.13, 14, 4.13, 13.55, "777778")
-    for u in (33, 47):
-        m.span((u, 1, -14), (u, 5, -6.6), 0.32, 0.31, "d5d2c9")
-        m.slab(u, 4.61, 0, 0.16, 1.34, 13.4, "8ea8ad")
 
 
 def engineering(m):
@@ -862,12 +885,11 @@ def halls(m):
             m.slab(-17, (j + 1) * 0.09, -16.2 + j * 0.33, 8.6, (j + 1) * 0.18, 0.35, "c0bdb5")
         for u in (-21.4, -12.6):
             m.span((u, 1, -16.3), (u, 5.55, -7.65), 0.24, 0.22, white)
-        for k in range(3):
-            s = (-1) ** k
-            m.span(
-                (-31.8, 4.65 + k * 3.8, 21 + 4 * s), (-31.8, 8.45 + k * 3.8, 21 - 4 * s), 0.42, 2.4, white
-            )
-            m.slab(-31.8, 8.4 + k * 3.8, 21 - 5 * s, 2.4, 0.45, 2.35, white)
+        m.slab(-17, 4.55, -8.23, 9.1, 0.32, 2.2, "d7d4ca")
+        m.slab(-17, 6.3, -8.22, 7.9, 3.25, 0.9, "34515b")
+        for u in (-20.8, -18.9, -17, -15.1, -13.2):
+            m.slab(u, 6.3, -8.71, 0.14, 3.25, 0.14, white)
+        m.slab(-17, 8.04, -9.3, 10, 0.36, 4, white)
         m.entry()
     elif n == "58":
         m.door = m.axis.xy(17, -41.65)
@@ -1190,6 +1212,9 @@ def build(m):
         passage(m, m.p)
     else:
         halls(m)
+    from landmarks import finish
+
+    finish(m)
     # Where the survey labels a connector inside another footprint, own it
     # on the first hall. Other bridges follow mapped pedestrian ways.
     for a, b in [("1", "2"), ("6", "7"), ("51", "52")]:
@@ -1219,6 +1244,18 @@ def build(m):
                 y = Model(records["43-1"], True).grade() + 11.4 - m.grade()
             deck = path.buffer(1.24, cap_style=3, join_style=2)
             m.block(deck, y - 0.39, y, "939b99")
+            if ident.startswith("148538628") and b:
+                for idx, bid in ((0, a), (-1, b)):
+                    poly = translate(sites[bid], -m.x, -m.z)
+                    point = geo.Point(path.coords[idx])
+                    e = min(edges(poly), key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(point))
+                    anchor = nearest_points(point, poly.exterior)[1]
+                    f = Wall(anchor.x, anchor.y, e.c, e.s)
+                    f.box(m, 0, y + 1.44, 0.93, 3, 2.9, 2.1, "394947")
+                    for u in (-1.46, 0, 1.46):
+                        f.box(m, u, y + 1.44, 2.02, 0.09, 2.9, 0.15, white)
+                    f.box(m, 0, y + 3, 1.27, 3.64, 0.26, 3, white)
+                    f.box(m, 0, y - 0.14, 1, 3.33, 0.27, 2.6, white)
             for e in edges(deck):
                 if e.w < 3:
                     continue

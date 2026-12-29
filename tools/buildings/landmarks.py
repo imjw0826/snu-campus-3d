@@ -313,29 +313,34 @@ def research(m):
 
 
 def engineering34(m):
-    m.block(m.p, -8, 5.9, "674f44")
-    m.block(m.p, 5.9, 18.3, "7c8183", "798367")
+    podium = m.p.intersection(m.rect(0, 1.45, 52, 23.1))
+    m.block(podium, -8, 5.9, "57483d")
+    m.block(m.p, 5.58, 5.9, "4c5050")
+    m.slab(10, 2.93, -11.64, 11.1, 0.34, 3.5, "968f83")
+    m.slab(20, 1.56, -11.46, 4.7, 3.15, 3.5, "414c4e")
+    m.block(m.p, 5.9, 18.3, "51595e", "798367")
     for e in edges(m.p):
         x, z = e.xy(e.w / 2)
         localx = (x - m.axis.x) * m.axis.c + (z - m.axis.z) * m.axis.s
         if abs(localx) > 24:
-            e.box(m, e.w / 2, 11.92, 0.32, e.w, 12.5, 0.72, "cbc9be")
+            e.box(m, e.w / 2, 11.92, 0.32, e.w, 12.5, 0.72, "898e8c")
             for j in range(1, int(e.w), 4):
                 e.box(m, j, 11.7, 0.74, 1, 10.8, 0.16, "4d6067")
             continue
         num = max(1, round(e.w / 5.55))
         w = e.w / num
-        e.box(m, e.w / 2, 4, 0.11, e.w, 2.5, 0.29, "354651")
+        front = (z - m.axis.z) * m.axis.c - (x - m.axis.x) * m.axis.s < -11
+        e.box(m, e.w / 2, 4, -2.68 if front else 0.11, e.w, 2.5, 0.29, "354651")
         for j in range(num):
-            e.box(m, j * w, 11.96, 0.77, 0.52, 12.51, 1.6, "c4c5bf")
+            e.box(m, j * w, 11.96, 0.77, 0.52, 12.51, 1.6, "788087")
             e.box(m, j * w, 3, 0.24, 0.48, 6, 0.68, "57483d")
             for k in range(3):
                 y = 8.02 + k * 4.01
                 e.box(m, (j + 0.5) * w, y, 0.2, w * 0.73, 2.04, 0.43, "3c505c")
                 e.box(m, (j + 0.5) * w, y, 0.45, 0.12, 2.04, 0.15, IVORY)
-                e.box(m, (j + 0.5) * w, y + 1.14, 0.58, w * 0.86, 0.25, 1.3, "a0a6a7")
+                e.box(m, (j + 0.5) * w, y + 1.14, 0.58, w * 0.86, 0.25, 1.3, "838b8e")
         for j in range(4):
-            e.box(m, e.w / 2, 5.96 + j * 4.03, 0.85, e.w + 0.25, 0.46, 1.75, "b2b5b4")
+            e.box(m, e.w / 2, 5.96 + j * 4.03, 0.85, e.w + 0.25, 0.46, 1.75, "68737b")
         rail(m, e, 18.36, 0.25, "bcbfbc")
     for x in (-12, 0, 12):
         for z in (-5, 4):
@@ -366,7 +371,16 @@ def welfare(m):
         for y in (13.7, 17.74, 21.78):
             e.box(m, e.w / 2, y, 0.11, e.w, 3.56, 0.24, "53656d")
             for j in range(bays):
-                e.box(m, j * w, y, 0.45, 0.88 if j % 4 == 0 else 0.38, 3.9, 1.03, "d8d2c6")
+                e.box(
+                    m,
+                    j * w,
+                    y,
+                    0.45,
+                    (1.52, 0.42, 0.64, 1.11, 0.36)[(j + int(y / 4)) % 5],
+                    3.9,
+                    1.03,
+                    "d8d2c6",
+                )
                 if not m.lod:
                     e.box(m, (j + 0.5) * w, y + 0.82, 0.29, w, 0.084, 0.17, IVORY)
             e.box(m, e.w / 2, y + 1.86, 0.52, e.w + 0.42, 0.49, 1.18, IVORY)
@@ -426,3 +440,358 @@ special = {
     "34": engineering34,
     "39": research,
 }
+
+
+def stairs(m, x, z, w, h, run):
+    count = max(2, round(h / 0.17))
+    for k in range(count):
+        rise = h * (k + 1) / count
+        m.slab(
+            x,
+            rise / 2 - 0.15,
+            z + (k + 0.5) * run / count,
+            w,
+            rise + 0.3,
+            abs(run) / count + 0.015,
+            "bdb8ad",
+        )
+    for s in (-1, 1):
+        m.span((x + s * w / 2, 0.85, z), (x + s * w / 2, h + 0.85, z + run), 0.11, 0.1, "77756d")
+
+
+def basement(m):
+    # A continuous lower course remains visible only on the downhill side.
+    for e in edges(m.p):
+        if e.w < 5:
+            continue
+        if not m.cut.is_empty and m.cut.intersects(geo.LineString([e.xy(0), e.xy(e.w)])):
+            continue
+        e.box(m, e.w / 2, -2.6, -0.38, e.w, 5.21, 1.04, "9c988d")
+        bays = max(1, round(e.w / 4.1))
+        for j in range(bays):
+            u = (j + 0.5) * e.w / bays
+            door = j == bays // 2 and e.w > 14
+            e.box(m, u, -1.98 if door else -1.45, 0.19, 2.72, 2.95 if door else 1.43, 0.15, "43545a")
+            if m.lod:
+                continue
+            e.box(m, u, -1.98 if door else -1.45, 0.31, 0.095, 2.94 if door else 1.43, 0.12, IVORY)
+            e.box(m, u, -0.58 if door else -2.23, 0.52, 3.08, 0.16, 1.21 if door else 0.78, "c4bbaa")
+            e.box(m, j * e.w / bays, -2.52, 0.24, 0.28, 5.04, 0.41, "aaa79d")
+        e.box(m, e.w / 2, -3.6, 0.25, e.w, 0.32, 0.51, "b9b7ad")
+
+
+def agriculture(m):
+    # The survey ring includes the yard. Two white-roofed teaching bars
+    # are linked at the ends, with an open roundel on the central paving.
+    for side in (-1, 1):
+        p = m.p.intersection(m.rect(side * 31.8, 0, 30.4, 69))
+        m.base(p, 4.45, 1.27, True)
+        m.facade(p, 4.45, 23.5, 5, "pier", "c3c0ae", "e5e3d8")
+        m.block(p.buffer(0.34, join_style=2), 23.5, 24.1, IVORY, "e5e4dc")
+        for z in (-19, 18):
+            m.slab(side * 31.8, 25.35, z, 11, 2.6, 8, "c7c8bc")
+            m.slab(side * 31.8, 26.78, z, 11.34, 0.27, 8.36, "f8f7ee")
+        for i in range(6):
+            m.slab(side * 32, 24.61, -9 + 3 * i, 6.5, 0.92, 1.9, "9a9e99")
+    m.slab(0, -3.91, -7, 35, 8, 51, "c1bbae")
+    for z in (-27, 14):
+        m.facade(m.rect(0, z, 35, 6), 4.5, 8.7, 1, "glass")
+        m.slab(0, 8.86, z, 35, 0.35, 6.55, IVORY)
+        for x in (-12, 12):
+            column(m, x, z, 4.55)
+    c = geo.Point(m.axis.xy(0, -5))
+    m.block(c.buffer(7), 0.09, 0.23, "8b9b77")
+    m.block(c.buffer(5.4).difference(c.buffer(3.7)), 0.21, 0.69, "dbd6c6")
+    m.block(c.buffer(2.64), 0.2, 0.55, "858b8b")
+    m.entry(7)
+
+
+def business(m):
+    m.block(m.p, -8, 5.5, "b3aea5")
+    low = m.p.intersection(m.rect(-4, 16, 37, 26))
+    m.block(low, 5.5, 9.6, "c0b9ad")
+    for e in edges(low):
+        for y in (2.8, 5.7, 8.94):
+            e.box(m, e.w / 2, y, 0.07, e.w + 0.1, 0.085, 0.17, "7b7973")
+    p = m.p.intersection(m.rect(-8, -13, 85, 28))
+    m.facade(p, 5.5, 24, 5, "ribbon", "c3beb5", "d8d3cc")
+    m.block(p, 24, 24.64, IVORY, ROOF)
+    tower = m.rect(14, -11, 24, 26)
+    m.block(tower, 0, 29.3, "30333b")
+    for e in edges(tower):
+        for y in range(3, 30, 3):
+            e.box(m, e.w / 2, y, 0.05, e.w, 0.082, 0.1, "53585b")
+        for j in range(2, int(e.w), 2):
+            e.box(m, j, 14.6, 0.05, 0.064, 29.2, 0.13, "464b50")
+    m.slab(22, 14.95, -18, 11, 29.9, 15, "c8c4bc")
+    m.slab(27.2, 16.3, -15, 1.46, 27.2, 1.3, "383a3a")
+    m.slab(26.7, 2.9, -6, 1.22, 5.8, 10, "486063")
+    m.slab(28.1, 5.9, -6.4, 6, 0.5, 12.4, IVORY)
+    m.entry(8)
+
+
+def engineer_house(m):
+    # SNU FIP facility1: gabled clerestory, glazing and V trusses.
+    m.base(m.p, 4.9, 2.4)
+    m.slab(0, 4.95, 0, 66, 0.45, 32.6, IVORY)
+    pt = m.axis.pt
+    for s in (-1, 1):
+        for x, X in [(-32, -8), (-8, 8), (8, 32)]:
+            m.quad(
+                pt(x, 5, s * 13),
+                pt(X, 5, s * 13),
+                pt(X, 16, 0),
+                pt(x, 16, 0),
+                "63818e" if x == -8 else "898989",
+            )
+        for x in range(-32, 33, 2):
+            m.span((x, 5, s * 13), (x, 16, 0), 0.11, 0.095, IVORY)
+        for x in range(-30, 31, 6):
+            for sign in (-1, 1):
+                m.span((x, -0.2, s * 14.1), (x + sign * 2.65, 4.9, s * 14.1), 0.36, 0.42, IVORY)
+            if abs(x) > 8:
+                m.span((x, 5.1, s * 13), (x, 8.4, s * 9.1), 0.12, 2.7, "c8d8db")
+                m.span((x, 13.1, s * 3.7), (x + 3, 16, 0), 0.35, 0.28, IVORY)
+                m.span((x + 3, 16, 0), (x + 6, 13.1, s * 3.7), 0.35, 0.28, IVORY)
+        m.slab(0, 16.1, 0, 65, 0.4, 0.52, IVORY)
+        m.quad(pt(32 * s, 5, -13), pt(32 * s, 16, 0), pt(32 * s, 5, 13), pt(32 * s, 5, 13), "435761")
+        for j in range(-11, 12, 2):
+            height = 11 * (1 - abs(j) / 13)
+            m.slab(32.06 * s, 5 + height / 2, j, 0.18, height, 0.14, IVORY)
+    m.entry(11)
+
+
+def science502(m):
+    passage = m.rect(9, 0, 9, 34)
+    m.cut = m.cut.union(passage)
+    base = m.p.difference(m.cut)
+    m.block(base, -8, 6.8, "a7a39d")
+    for e in edges(base):
+        if e.w < 9:
+            continue
+        e.box(m, e.w / 2, 3.7, 0.07, e.w * 0.79, 1.07, 0.21, "494e50")
+        for j in range(1, int(e.w), 4):
+            e.box(m, j, 3.4, 0.32, 0.48, 6.8, 0.9, "cac7c1")
+    m.facade(m.p, 6.8, 25.3, 5, "ribbon", "b06c54", "a4624d")
+    m.top(m.p, 25.3)
+    m.entry()
+
+
+def education(m):
+    from shapely.affinity import rotate, scale
+
+    x, z = m.axis.xy(0, -1)
+
+    def oval(a, b):
+        o = scale(geo.Point(x, z).buffer(1, quad_segs=6 if m.lod else 14), a, b)
+        return rotate(o, m.b["box"]["angle"], use_radians=True)
+
+    p = oval(31.5, 16.65)
+    court = oval(18.8, 6.9)
+    m.base(oval(27, 13.2).difference(court), 4.3)
+    m.block(oval(29, 15).difference(court), 4.3, 4.77, "b7b4a9", "81906a")
+    for e in list(edges(oval(26.5, 12.5)))[::4]:
+        m.block(geo.Point(e.x, e.z).buffer(0.43, quad_segs=3 if m.lod else 6), 4.45, 10.4, "c9c7c0")
+    for i in range(5):
+        m.block(
+            oval(28.3 + i * 0.78, 13.5 + i * 0.79).difference(court),
+            9 + i * 0.34,
+            9.35 + i * 0.34,
+            "bebcb4",
+        )
+    m.block(p.difference(court), 10.68, 17.6, "536066")
+    for e in edges(p.difference(court)):
+        e.box(m, 0.08, 14.2, 0.4, 0.32, 7.23, 1.15, IVORY)
+        for y in (10.85, 14.12, 17.6):
+            e.box(m, e.w / 2, y, 0.51, e.w + 0.26, 0.49, 1.21, IVORY)
+    m.entry()
+
+
+def screens(m):
+    dental = m.n == "86"
+    h = 8 if dental else 6.8
+    m.base(m.p, h, 1.45, True)
+    m.facade(m.p.buffer(-1.3), h, 20, 3, "glass", "706b61", "756954")
+    for side in (-1, 1):
+        m.slab(0, h, side * m.d / 2, m.w, 0.64, 3, IVORY)
+        for x in range(-int(m.w * 0.45), int(m.w * 0.45), 1):
+            if dental and (x < -12 or 2 < x < 13):
+                continue
+            m.slab(x, (20 + h) / 2, side * m.d / 2, 0.23, 20 - h, 1.1, "9e7957")
+    if dental:
+        m.slab(-25, 15, 0, 26, 14, 30, "d8c4ac")
+        for x in range(-35, -16, 3):
+            for s in [-1, 1]:
+                m.slab(x, 15, s * 15.05, 0.76, 10.55, 0.23, "485057")
+        m.slab(8, 15, 0, 12, 14, 30, "c9b69f")
+        m.slab(12, 21.95, 0, 52, 0.62, 30, "785a46")
+    else:
+        for x in (-23, -11, 6, 21):
+            m.span((x, -1, 10), (x + 3, 7, 10), 1.11, 1.36, "c6c3bd")
+        m.slab(0, 20.24, 0, 57, 0.58, 25, "858f6f")
+        for x in range(-26, 28, 6):
+            for z in (-10, 10):
+                m.slab(x, 22, z, 0.26, 3.6, 0.31, IVORY)
+        m.slab(0, 23.93, 0, 59, 0.5, 26, IVORY)
+    m.entry(7)
+
+
+def memorial(m):
+    m.block(m.p, -8, 14.6, "cfbcaa", ROOF)
+    for e in edges(m.p):
+        for k in range(1, 8):
+            e.box(m, e.w / 2, 2 * k, 0, e.w, 0.034, 0.09, "94887a")
+        for k in range(1, int(e.w), 2):
+            e.box(m, k, 7.3, 0, 0.039, 14.6, 0.096, "a99a8a")
+    m.slab(15, 3, -6.7, 9, 6, 1.22, "41535b")
+    m.slab(16, 6, -7.8, 10, 0.36, 3.1, BRASS)
+    for x in (9, 15):
+        m.slab(x, 3, -12, 0.3, 6, 0.3, BRASS)
+    m.slab(12, 6, -12, 6.3, 0.4, 0.43, BRASS)
+    for i, r in enumerate([1.5, 1.34, 1.26, 1.17, 1.08, 0.86, 0.58, 0.23]):
+        m.block(
+            geo.Point(m.axis.xy(12, -12)).buffer(r, quad_segs=7), 2 + i * 0.49, 2.51 + i * 0.49, "525146"
+        )
+    m.entry()
+
+
+BRASS = "514638"
+
+
+def arts(m):
+    m.block(m.p, -8, 6.1, "d8cbb6", ROOF)
+    for e in edges(m.p):
+        for j in range(3, int(e.w), 5):
+            e.box(m, j, 3.34, 0.1, 1.53, 3.74, 0.3, "3e494b")
+    m.block(m.p.intersection(m.rect(0, 6, 43, 25)), 6.1, 13.4, "995d4d", ROOF)
+    top = m.axis.pt(-4, 15, -1)
+    ring = [m.axis.pt(x, 6.2, z) for x, z in [(-14, -10), (6, -10), (6, 8), (-14, 8)]]
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        m.quad(a, b, top, top, "577681")
+        m.beam(a, top, 0.23, 0.24, IVORY)
+        for step in range(1, 5):
+            m.beam(tuple(x + (y - x) * step / 5 for x, y in zip(a, b)), top, 0.07, 0.08, "b3bdbc")
+    stairs(m, -8, -17.5, 15, 2.45, 5)
+    m.slab(-8, 3.8, -12.85, 10, 3, 0.73, "304043")
+
+
+def veterinary(m):
+    m.base(m.p, 4.3, 0.74)
+    m.facade(m.p, 4.3, 21, 5, "pier", "d1c6b0", "e4dfd2")
+    m.top(m.p, 21)
+    m.facade(m.rect(-28, 19, 8, 11), 0, 24, 6, "glass", "34777e", "537578")
+    m.facade(m.rect(-22, 6, 8.5, 26), 6, 13.4, 2, "glass", "387e82", "3c6669")
+    m.slab(-22, 5.72, 6, 9, 0.57, 26.4, IVORY)
+    for j in range(29):
+        rise = (j + 1) * 0.18
+        m.slab(-40 + j * 0.46, rise / 2, 6, 0.49, rise, 12, "b6af9f")
+    m.entry()
+
+
+def language(m):
+    m.base(m.p, 3.95, 0.35)
+    m.facade(m.p, 3.95, 16.25, 3, "brick", "995a4b", "ae806b")
+    m.top(m.p, 16.25)
+    m.facade(m.rect(-9, 1.9, 8, 3), 0, 17.6, 4, "glass", "51727a", "536566")
+    m.facade(m.rect(-1, 8.5, 16, 4.42), 7.5, 11.45, 1, "glass")
+    m.slab(-1, 7.4, 8.5, 16, 0.48, 4.65, IVORY)
+    m.entry()
+
+
+def park(m):
+    m.base(m.p, 4.1, 0.48)
+    for k, w in enumerate((113, 79, 49, 29)):
+        p = m.p.intersection(m.rect(-1, 0, w, 60))
+        m.facade(p, 4.1 + 7.4 * k, 11.5 + 7.4 * k, 2, "glass", "577a91", "374959")
+    for x in (-9, 0, 9):
+        tower = geo.Polygon([m.axis.xy(x + u, z) for u, z in [(-5, 1), (0, 9), (5, 1), (0, -6)]])
+        m.facade(tower, 0, 34.4, 9, "glass", "516d86", "354853")
+    m.span((0, 6.8, 6), (0, 4, 17), 0.37, 37, "97b5c1")
+    for x in (-16, 16):
+        column(m, x, 15, 4.53, 0.29, BRASS)
+    m.entry(10)
+
+
+def gable(m, h):
+    flip = m.d > m.w
+    w, d = sorted([m.w, m.d], reverse=True)
+
+    def pt(x, y, z):
+        return m.axis.pt(z, y, x) if flip else m.axis.pt(x, y, z)
+
+    for s in (-1, 1):
+        r = w / 2 + 0.55
+        t = s * (d / 2 + 0.73)
+        m.quad(pt(-r, h, t), pt(r, h, t), pt(r, h + 3, 0), pt(-r, h + 3, 0), "554a43")
+        m.beam(pt(-r, h, t), pt(r, h, t), 0.28, 0.32, IVORY)
+        m.quad(pt(s * r, h, -d / 2), pt(s * r, h, d / 2), pt(s * r, h + 3, 0), pt(s * r, h + 3, 0), m.wall)
+
+
+def pitched(m):
+    f = m.count
+    h = 3.8 + 3.6 * (f - 1)
+    m.block(m.p, -8, 0, "847d72")
+    m.facade(m.p, 0, h, f)
+    gable(m, h)
+    if m.n == "926":
+        for k in range(f):
+            m.slab(-16.4, 3.6 * k, 0, 3.5, 0.32, 8.3, IVORY)
+            m.slab(-18.1, 3.6 * k + 0.58, 0, 0.27, 1.3, 8.3, IVORY)
+            for i in range(19):
+                m.slab(-16.4, 3.6 * k + i * 3.6 / 19, (i - 9) * 0.36 * (-1) ** k, 2, 0.19, 0.41, IVORY)
+        for z in (-4, 4):
+            m.slab(-16.5, h / 2, z, 0.3, h, 0.36, IVORY)
+    m.entry()
+
+
+def finish(m):
+    n = m.n
+    if n in ("34", "39"):
+        if n == "34":
+            stairs(m, 10, -22, 11, 3.1, 9)
+            m.slab(10, 4.37, -10.37, 8, 2.66, 0.69, "354b55")
+            for x in range(6, 15, 2):
+                m.slab(x, 4.37, -10.77, 0.1, 2.66, 0.15, IVORY)
+        else:
+            stairs(m, -5, 56, 12, 4.35, -9)
+            m.slab(-5, 4.19, 45, 12, 0.37, 6, "b6b3a8")
+            m.slab(-5, 5.8, 42.1, 9, 3.1, 0.43, GLASS)
+    if n == "62-1":
+        m.slab(-8, 13.09, 0, 45, 0.14, 10.4, "7d865c")
+        for x in range(-44, 50, 11):
+            m.slab(x, 35, 0, 8, 0.38, 5, "667480")
+    if n in ("22", "23", "24", "30", "31", "33", "35", "55", "57-1", "221"):
+        h = 3.8 + (m.count - 1) * 3.6 + 0.24
+        m.cap(m.p, h + 0.04, "728675" if n in ("22", "23", "30", "31") else "a5a195")
+        for e in edges(m.p):
+            if e.w < 21:
+                continue
+            if n in ("24", "35", "221"):
+                for j in range(4, int(e.w) - 3, 6):
+                    m.beam(e.pt(j, h + 0.17, -6), e.pt(j, h + 1.32, -2), 0.18, 4.95, "42566a")
+                    e.box(m, j, h + 0.44, -3, 0.24, 0.94, 0.21, "888c85")
+            elif n in ("22", "30", "55"):
+                for j in range(5, int(e.w) - 5, 11):
+                    e.box(m, j, h + 0.65, -3.5, 3.6, 1.31, 2.3, "c2c6bd")
+                    e.box(m, j, h + 1.33, -3.5, 2.67, 0.14, 1.7, "757f78")
+            else:
+                e.box(m, e.w / 2, h + 0.19, -2.4, e.w - 4, 0.36, 2.46, "839261")
+
+
+special.update(
+    {
+        "200": agriculture,
+        "59": business,
+        "310": engineer_house,
+        "502": science502,
+        "12": education,
+        "14": screens,
+        "86": screens,
+        "84": memorial,
+        "74": arts,
+        "85": veterinary,
+        "137": language,
+        "940": park,
+        "926": pitched,
+    }
+)
