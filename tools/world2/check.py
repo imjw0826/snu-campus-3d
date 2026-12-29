@@ -62,5 +62,18 @@ for w in net['ways']:
         nn = q[np.isnan(h)]; k = nn[~shapely.contains_xy(SO, nn[:, 0], nn[:, 1])]
         if len(k): bad.append(('구멍', w['type'], w['id'], [round(float(v)) for v in k[0]], len(k)))
 bad.sort(key=lambda b: -b[0] if b[0] != '구멍' else -99); rep('길 위 급한 단차(0.5m 사이 32cm, 산길 55cm, 계단 75cm 초과) 지점', f'{len(bad)} / {tot}', len(bad) == 0); print(*bad[:25], sep='\n')
+# 6. 건물 밑 통로: 머리 높이와 막힘(모형 삼각형에 광선을 쏜다)
+raw = open(W + 'out/raw.bin', 'rb').read(); T = []; bad = []; nid = lambda i: i.replace('way-', '').replace('relation-', 'r'); low_ = 99
+for m in H['models']: a = np.frombuffer(raw, '<u2', m['n'] * 6, m['at']).reshape(-1, 6)[:, :3] * m['s'] + m['o']; T.append((a * ([-1, 1, -1] if m.get('ry') else [1, 1, 1]) + [m['x'], m['y'], m['z']]).reshape(-1, 3, 3))
+def hits(t, o, d): e1, e2 = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]; h = np.cross(d, e2); a = (e1 * h).sum(1); ok = abs(a) > 1e-9; f = 1 / np.where(ok, a, 1); s = o - t[:, 0]; u = f * (s * h).sum(1); q = np.cross(s, e1); v = f * (q @ d); r = f * (e2 * q).sum(1); return np.sort(r[ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (r > 0)])
+for p in H['passages']:
+    L = np.array(p['line']); ss = np.r_[0, np.cumsum(np.hypot(*np.diff(L, axis=0).T))]; pt = lambda s: np.array([np.interp(s, ss, L[:, 0]), np.interp(s, ss, L[:, 1])]); lo, hi = L.min(0) - 2, L.max(0) + 2; tr = np.concatenate([t[(t.min(1)[:, 0] < hi[0]) & (t.max(1)[:, 0] > lo[0]) & (t.min(1)[:, 2] < hi[1]) & (t.max(1)[:, 2] > lo[1])] for t in T]); q = np.array([pt(s) for s in np.arange(0, ss[-1] + .01, 1.)]); y = height(q); blk = 0; head_ = 99.
+    for k, (a, h) in enumerate(zip(q, y)):
+        if np.isnan(h): continue
+        c = hits(tr, np.array([a[0], h + .3, a[1]]), np.array([0, 1., 0])); head_ = min(head_, c[0] + .3 if len(c) else 99)
+        if k + 1 < len(q) and not np.isnan(y[k + 1]): r = hits(tr, np.array([a[0], h + 1.3, a[1]]), np.array([q[k + 1][0] - a[0], y[k + 1] - h, q[k + 1][1] - a[1]])); blk += len(r) > 0 and r[0] <= 1
+    low_ = min(low_, head_)
+    if head_ < 2.1 or blk: bad.append((p['way'], p['id'], round(float(head_), 1), int(blk)))
+rep('건물 밑 통로가 막히거나 머리 높이 2.1m 미만', f"{len(bad)} / {len(H['passages'])} (최소 {low_:.1f}m) {bad}", not bad)
 up = sorted(bury, reverse=True); print('둘레 지면 중앙값이 출입구보다 3m 넘게 높은 건물(1층 묻힘 후보):', len([b for b in up if b[0] > 3]), [(round(b[0], 1), b[1], b[2]) for b in up if b[0] > 3][:20]); dn = sorted(bury); print('3m 넘게 낮은 건물(기단 노출 후보):', len([b for b in dn if b[0] < -3]), [(round(b[0], 1), b[1], b[2]) for b in dn if b[0] < -3][:20])
 print('실패 항목', fail); sys.exit(fail > 0)

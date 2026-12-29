@@ -38,12 +38,12 @@ THREE.ShaderLib.physical.fragmentShader = THREE.ShaderLib.standard.fragmentShade
 const L = { asphalt: 0, side: 1, slab: 2, brick: 3, block: 4, grass: 5, forest: 6, sand: 7, stone: 8, concrete: 9, gravel: 10 };
 const T = {
   road: [L.asphalt, 3.4, [.092, .093, .096], 1, 0, .8, 1], park: [L.asphalt, 3.4, [.105, .106, .108], 1, 0, .8, 1],
-  side: [L.side, 1.5, [.30, .285, .262], 1, 0, .9, 0], ped: [L.slab, 2.1, [.41, .40, .375], .9, 0, .7, 0], foot: [L.brick, 1.7, [.285, .235, .20], 1, 0, 1, 0],
+  side: [L.side, 1.5, [.30, .285, .262], 1, 0, .9, 0], ped: [L.slab, 2.1, [.49, .48, .455], .9, 0, .7, 0], foot: [L.brick, 1.7, [.285, .235, .20], 1, 0, 1, 0],
   stair: [L.concrete, 2.6, [.40, .39, .36], 1, 0, .8, 0], riser: [L.concrete, 2.6, [.30, .29, .27], 1, 0, .8, 0], kerb: [L.concrete, 1.4, [.42, .41, .39], 1, 0, .6, 0],
   paved: [L.block, 1.6, [.27, .262, .245], 1, 0, .9, 0], grass: [L.grass, 3.2, [.082, .122, .034], 1, 0, 1, 1], wood: [L.forest, 3.6, [.088, .086, .040], 1, 0, 1, 1],
   trail: [L.sand, 3, [.29, .23, .155], 1, 0, 1, 1], sand: [L.sand, 3.2, [.46, .37, .26], 1, 0, .8, 1], sandcourt: [L.sand, 3.2, [.40, .29, .19], 1, 0, .5, 1],
   tartan: [L.asphalt, 1.2, [.32, .092, .058], 1, 0, .6, 0], turf: [L.grass, 1.6, [.048, .135, .036], 1, 0, .6, 0], court: [L.asphalt, 1.2, [.055, .16, .105], 1, 0, .4, 0],
-  wall: [L.stone, 2.2, [.30, .285, .26], 1, 0, 1.2, 0], retain: [L.stone, 2.2, [.30, .285, .26], 1, 0, 1.2, 0], water: [L.grass, 9, [.018, .034, .026], .12, 0, 0, 1], stream: [L.gravel, 3, [.20, .195, .18], .8, 0, 1, 1],
+  wall: [L.stone, 2.2, [.30, .285, .26], 1, 0, 1.2, 0], retain: [L.stone, 2.2, [.30, .285, .26], 1, 0, 1.2, 0], water: [L.grass, 9, [.040, .068, .040], .16, 0, 0, 1], stream: [L.gravel, 3, [.20, .195, .18], .8, 0, 1, 1],
   white: [L.asphalt, 2.3, [.62, .62, .60], 1, 0, .4, 0], yellow: [L.asphalt, 2.3, [.62, .36, .045], 1, 0, .4, 0], metal: [L.concrete, 1, [.50, .51, .52], .5, .75, 0, 0], dark: [L.concrete, 1, [.07, .078, .078], .6, .3, 0, 0],
   deck: [L.concrete, 2.6, [.42, .41, .385], 1, 0, .6, 0], wood_deck: [L.concrete, 1.3, [.24, .15, .085], .9, 0, .5, 0], lamp: [L.concrete, 1, [.85, .84, .8], .4, 0, 0, 0], far: [L.forest, 26, [.045, .074, .024], 1, 0, 1, 1], fartown: [L.block, 30, [.30, .30, .29], 1, 0, .3, 1],
   green: [L.asphalt, 2, [.08, .25, .12], 1, 0, .4, 0], redpave: [L.block, 1.6, [.34, .12, .075], 1, 0, .9, 0], guard: [L.concrete, 1, [.5, .5, .5], .6, .5, 0, 0],
@@ -73,7 +73,7 @@ al = al / .32; float far_ = smoothstep( 60., 420., dist ); al = mix( al, vec3( d
   col = mix( vec3( .150, .152, .128 ) * ( .7 + .6 * h21( floor( vW.xz / 22. ) ) ), ta.rgb * ( .72 + .6 * n2 ) * ( .75 + .5 * n1 ), smoothstep( .25, .6, vAO ) );
 #endif
 if ( ci == ${code.grass} ) { col = mix( col, ta.rgb * vec3( 1.75, 1.32, 1.35 ) * al, smoothstep( .45, .85, n1 * .6 + n2 * .4 ) * .55 ); col *= .82 + .36 * n3; }
-else if ( ci == ${code.wood} ) { col = mix( col, vec3( .075, .105, .034 ) * al, smoothstep( .35, .65, n2 * .5 + n1 * .5 ) * .75 ); }
+else if ( ci == ${code.wood} ) { col = mix( col, vec3( .078, .108, .036 ) * al, .35 + .5 * smoothstep( .35, .65, n2 * .5 + n1 * .5 ) ); }
 else if ( ci == ${code.road} || ci == ${code.park} ) { col *= .84 + .2 * n1 + .16 * n2; }
 else if ( ci == ${code.retain} || ci == ${code.wall} ) { col *= .72 + .45 * n2; float streak = vn( vec2( uv.x * 1.7, uv.y * .12 ) ); col *= .8 + .3 * streak; }
 else col *= .88 + .24 * n2 * ( .5 + n1 );
@@ -85,7 +85,7 @@ if ( isWater ) { vec2 q = vW.xz * 1.3; b = .035 * vec2( vn( q + uTime * .35 ) - 
 vec3 w = normalize( wN + T1 * b.x + B1 * b.y ); normal = normalize( ( viewMatrix * vec4( w, 0. ) ).xyz ); }`)
       .replace('#include <aomap_fragment>', `
 #ifndef FARLAND
-float ao = mix( vAO, 1., .08 ); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao * ao; reflectedLight.directDiffuse *= mix( .82, 1., ao );
+float ao = mix( vAO, 1., .08 ); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= isWater ? .22 : ao * ao; reflectedLight.directDiffuse *= mix( .82, 1., ao );
 #endif`);
     if (opt.far) s.fragmentShader = '#define FARLAND\n' + s.fragmentShader;
   };

@@ -311,7 +311,12 @@ class Model(Mesh):
         )
         self.paths = []
         for r, l in streets:
-            if not r.get("tunnel") and n not in ("302", "10-1", "60"):
+            # The last two ways cross a footprint without a tunnel tag.
+            if (
+                not r.get("tunnel")
+                and n not in ("302", "10-1", "60")
+                and r["id"] not in ("300587511", "455018305")
+            ):
                 continue
             if l.intersects(poly) and l.intersection(poly).length > 1:
                 self.paths.append(

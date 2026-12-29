@@ -83,7 +83,8 @@ stair = unary_union([line(w, 'flat') for w in steps]).difference(unary_union([so
 side = unary_union([line(w) for w in ground_ways if w['t'].get('footway') == 'sidewalk'])
 both = unary_union([road, side]); fill = level(both, both.buffer(1.8).buffer(-1.8), .9).difference(road)  # 차도와 보도 사이 좁은 틈은 보도로
 side = unary_union([side, fill.intersection(side.buffer(4.2))])
-ped = unary_union([line(w) for w in ground_ways if w['type'] in ('pedestrian',)] + [area(lambda t, e: t.get('area') == 'yes' and t.get('highway') in ('pedestrian', 'footway') and t.get('layer', '0') != '1')] + [Polygon(p) for p in PLAZA])
+yard = unary_union([Polygon(p) for p in PLAZA] + [area(lambda t, e: t.get('area') == 'yes' and t.get('highway') in ('pedestrian', 'footway') and t.get('layer', '0') != '1')]); ped = unary_union([yard] + [line(w) for w in ground_ways if w['type'] in ('pedestrian',)])
+side = side.difference(yard)  # 광장 안에는 보도 띠를 그리지 않는다
 foot = unary_union([line(w) for w in ground_ways if w['type'] in ('footway', 'cycleway') and w['t'].get('footway') not in ('sidewalk', 'crossing')])
 trail = unary_union([line(w) for w in ground_ways if w['type'] in ('path', 'track')])
 no = unary_union([solid, road])
@@ -125,8 +126,8 @@ camp = Polygon([f(p) for p in campus()[0]['boundary'][0]]).buffer(0) if (f := ca
 built = unary_union([bu, road, side, ped]); town = vec(nd2 < .30)
 paved = unary_union([unary_union([bu, cor]).buffer(2.6).buffer(-2.6), vec((nd2 < .36) & (ch2 < 3)).buffer(-2).buffer(2)]).intersection(built.buffer(45))
 wood = unary_union([area(lambda t, e: t.get('natural') == 'wood' or t.get('landuse') == 'forest'), vec(ch2 > 4.5)])
-layers['paved'] = clean(paved.difference(occupied), .15); occupied = unary_union([occupied, layers['paved']])
-layers['wood'] = clean(wood.difference(occupied), .25)
+paved = unary_union([paved] + [Polygon(h) for q in polys(paved) for h in q.interiors if Polygon(h).area < 90]); layers['paved'] = clean(paved.difference(occupied), .15); occupied = unary_union([occupied, layers['paved']])
+wood = wood.buffer(-2).buffer(2); layers['wood'] = unary_union([q for q in polys(clean(wood.difference(occupied), .25)) if q.area > 500])
 log('layers', {k: round(v.area) for k, v in layers.items()})
 # ---- 3b. 보도 높이 ----
 cross = [LineString(w['c']) for w in ground_ways if w['t'].get('footway') == 'crossing']
@@ -193,6 +194,10 @@ F2 = np.where(keepv, G1, lap_fix);
 G2 = relax(np.where(np.isnan(F2), 0, 0) + G1, F2, cutx, cutz, np.full((nz, nx), 1e-3), 1.0)
 # relax는 G1에서의 편차를 풀므로, 띠 안에서는 절대 높이를 라플라스로 다시 푼다
 G2 = relax(np.zeros_like(G1), F2, cutx, cutz, np.full((nz, nx), 1e-5), 1.0); log('terraced')
+# 포장 마당으로 읽혔지만 비탈인 곳은 잔디 비탈로 본다
+sl_ = gaussian_filter((np.hypot(*np.gradient(gaussian_filter(G2, .8), GS)) > .24).astype(float), 1.8); hill = Polygon()
+for q in sorted([Polygon(np.c_[X0 + (q[:, 1] - 1) * GS, Z0 + (q[:, 0] - 1) * GS]).buffer(0) for q in find_contours(np.pad(sl_, 1), .5) if len(q) > 8], key=lambda q: -q.area): hill = hill.symmetric_difference(q)
+hill = unary_union([q for q in polys(hill.simplify(.35)) if q.area > 25]); layers['paved'] = clean(layers['paved'].difference(hill), .1); log('paved slopes to grass', round(hill.area))
 np.savez(W + 'ground.npz', G=G2.astype('f4'), G1=G1.astype('f4'), step=GS)
 pickle.dump(dict(layers=layers, walls=wl, solid=solid, passages=[(w['id'], b['id'], list(g.coords), w['w'], w['type']) for w, b, g in passages], water=WLEV, camp=camp), open(W + 'layers.pkl', 'wb'))
 # ---- 5. 평면 분할 ----

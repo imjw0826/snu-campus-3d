@@ -16,7 +16,7 @@ def model(m, y):
         for p in j['meshes'][nd['mesh']]['primitives']: I = acc(p['indices']).ravel(); Ps.append((acc(p['attributes']['POSITION']) * sc + tr)[I]); Cs.append(acc(p['attributes']['COLOR_0'])[I])
     P, C = np.concatenate(Ps), np.concatenate(Cs); o = np.floor(P.min(0)); s = .005 if (P - o).max() < 320 else .01; a = np.zeros((len(P), 6), '<u2'); a[:, :3] = np.round((P - o) / s); q = a.view('u1').reshape(-1, 12); q[:, 8:12] = C; at = blob.tell(); blob.write(q.tobytes())
     return dict(id=m['id'], file=m['file'], name=m['name'], x=m['origin']['x'], y=round(y, 2), z=m['origin']['z'], o=o.tolist(), s=s, n=len(P), at=at, min=P.min(0).round(1).tolist(), max=P.max(0).round(1).tolist())
-head = dict(models=[], code=code, region=[X0, X1, Z0, Z1], tiles=[], paint=[], temp=[], buildings=[]); blob = open(R + 'raw.bin', 'wb')
+WIDTH = {}; exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read()); head = dict(models=[], code=code, region=[X0, X1, Z0, Z1], tiles=[], paint=[], temp=[], buildings=[]); blob = open(R + 'raw.bin', 'wb')
 def put(P, C, N, A, k, lst, scale):
     cut = np.flatnonzero(np.diff(k)) + 1
     for s, e in zip(np.r_[0, cut], np.r_[cut, len(k)]):
@@ -37,6 +37,7 @@ for n, b in enumerate(net['buildings']):
     elif b['id'] in ent: e = sorted(ent[b['id']])[0][1:]
     else: q = nearest_points(p.exterior, cor)[0]; e = (q.x, q.y)
     ring = np.array(p.exterior.coords)[:-1]; q = p.exterior.interpolate(p.exterior.project(Point(e))); d = np.array([q.x - cen.x, q.y - cen.y]); out = p.buffer(1.6).exterior; o = out.interpolate(out.project(q)); y = float(gf(o.x, o.y)[0])
+    if b['id'] in LEVEL: y = LEVEL[b['id']][0]
     per = p.buffer(1.4).exterior; gy = gf(*np.array([per.interpolate(s).coords[0] for s in np.arange(0, per.length, 2)]).T)
     head['buildings'].append(dict(id=b['id'], name=b['name'], number=b['number'], parent=b['parent'], h=round(b['h'], 1), y=round(y, 2), c=[round(cen.x, 2), round(cen.y, 2)], e=[round(e[0], 2), round(e[1], 2)], g=[round(float(gy.min()), 1), round(float(gy.max()), 1)], ring=[[round(float(a), 2), round(float(q), 2)] for a, q in ring], file=man[b['id']]['file'] if b['id'] in man else None))
     if b['id'] not in man: continue
@@ -50,7 +51,7 @@ for n, b in enumerate(net['buildings']):
 def orient(P, N):  # 감는 방향을 법선에 맞춘다
     P = P.reshape(-1, 3, 3); N = N.reshape(-1, 3, 3); bad = (np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) * N[:, 0]).sum(1) < 0; P[bad] = P[bad][:, [0, 2, 1]]; return P.reshape(-1, 3), N.reshape(-1, 3)
 print('not placed yet', list(man)); PT = PT or None
-for i, m in list(man.items()): y = float(np.median(gf(m['origin']['x'] + np.arange(-8, 9, 4.), np.full(5, m['origin']['z'])))); head['models'].append(model(m, y))
+for i, m in list(man.items()): y = float(np.median(gf(m['origin']['x'] + np.arange(-8, 9, 4.), np.full(5, m['origin']['z'])))); t = model(m, y); t['ry'] = 180 if i == 'gate' else 0; head['models'].append(t)  # 정문 기둥은 찻길(서쪽) 쪽이다
 if PT: P, N = orient(np.array(PT, 'f4'), np.array(NT, 'f4'));
 if PT: put(P, np.array(CT_), N, np.array(AT), np.array(KT), head['temp'], .005)
 F = np.load(R + 'far.npz'); head['far'] = []

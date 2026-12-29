@@ -174,7 +174,16 @@ for a, dist in zip(i.T, d):
     t = np.clip(SL[a[1]].project(Point(q[:2])) / max(SL[a[1]].length, .01), 0, 1)
     if abs(q[2] - ((1 - t) * hb[sgm[0]] + t * hb[sgm[1]])) > 3: continue
     eq([(sgm[0], 1 - t), (sgm[1], t)], q[2], 6); used += 1
-owner = {}
+room = []  # 건물 밑 통로의 바닥은 건물 바닥과 천장 아래 2.5m 사이에 둔다
+for b in TOP:
+    if b['id'] not in LEVEL: continue
+    lo, c_ = LEVEL[b['id']]; pg = b['poly'].buffer(2.5)
+    for w in ways:
+        if w['bridge'] or (w['id'] == 481915891 and b['id'] != '482207537'): continue
+        L_ = LineString(w['c']).intersection(b['poly'])
+        if L_.is_empty or L_.length < 1.4: continue
+        room += [(a, lo, lo + c_ - 2.5) for a in w['s'] if pg.contains(Point(pts[a])) and abs(hb[a] - lo) < 5.6]
+room = list(set(room)); print('passage nodes', len(room)); owner = {}
 for wi, w in enumerate(ways):
     for a in w['s']: owner.setdefault(a, wi)
 tied = 0; pi, si = stree.query(shapely.points(pts), predicate='dwithin', distance=14.0)
@@ -182,7 +191,7 @@ dist = shapely.distance(shapely.points(pts[pi]), SL[si]); best = {}
 for a, s, d in zip(pi, si, dist):
     w = ways[sw[s]]; r = 0 if not w['walk'] else 1 if w['type'] == 'pedestrian' else 2 if w['type'] in ('footway', 'cycleway') else 3
     if a in seg[s] or free[a] or r > 2 or r > kind[a] or (r == kind[a] and (owner[a] == sw[s] or ways[owner[a]]['type'] == 'steps')) or w['type'] == 'steps' or abs(hb[a] - hb[seg[s][0]]) > 4: continue
-    if d < (w['w'] / 2 + .3 if r < kind[a] else (w['w'] + ways[owner[a]]['w']) * .42) and (a not in best or d < best[a][1]): best[a] = (s, d)
+    if d < (w['w'] / 2 + (1.4 if kind[a] == 3 else .3) if r < kind[a] else (w['w'] + ways[owner[a]]['w']) * .42) and (a not in best or d < best[a][1]): best[a] = (s, d)
 side = set(a for w in ways if w['t'].get('footway') == 'sidewalk' for a in w['s'])
 for a, s, d in sorted(zip(pi, si, dist), key=lambda q: q[2]):  # 차도 옆 보도는 차도와 나란히 간다
     w = ways[sw[s]]
@@ -200,6 +209,8 @@ for it in range(6):
         for a, b in zip(w['s'], w['s'][1:]):
             l = np.hypot(*(pts[b] - pts[a])); g = (h[b] - h[a]) / l if l > .3 else 0
             if abs(g) > lim: A2.append([(b, 1 / l), (a, -1 / l)]); R2.append(np.sign(g) * lim * .97); W2.append(25 * (it + 1)); over += 1
+    for a, lo, hi in room:
+        if not lo - .02 < h[a] < hi + .02: A2.append([(a, 1)]); R2.append(min(max(h[a], lo + .02), hi - .02)); W2.append(400 * (it + 1)); over += 1
     print('iter', it, 'over limit', over)
     if not A2 or it == 5: break
     k0 = A.shape[0]; r = [k for k, q in enumerate(A2) for _ in q]; A = sp.vstack([A, sp.csr_matrix(([b for q in A2 for _, b in q], (r, [a for q in A2 for a, _ in q])), (len(A2), n))]).tocsr(); rhs = np.r_[rhs, R2]; wt = np.r_[wt, W2]

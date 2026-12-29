@@ -28,6 +28,9 @@ for a, b in zip(i, j):
 S = np.array([[*e['p'][0], float(e['r']['HEIGHT']), 25.] for k in ('dem1P', 'dem2P') for e in N[k]])
 S = S[(S[:, 0] > x0) & (S[:, 0] < x1) & (S[:, 1] > z0) & (S[:, 1] < z1)]
 S = S[np.unique(np.round(S[:, :3], 0), axis=0, return_index=True)[1]]
+# 항공사진에 없는 옛 공사 구덩이 값은 쓰지 않는다(정문 앞 지하도로): (x0, x1, z0, z1, 이 높이 아래)
+for a0, a1, b0_, b1, top in [(-392, -262, -885, -768, 54)]:
+    C, S = [q[~((q[:, 0] > a0) & (q[:, 0] < a1) & (q[:, 1] > b0_) & (q[:, 1] < b1) & (q[:, 2] < top))] for q in (C, S)]
 D = np.concatenate([C, S]); print('contour pts', len(C), 'moved', moved, 'spots', len(S))
 def solve(step, D, thin, screen, eps):
     nx, nz = int((x1 - x0) / step) + 1, int((z1 - z0) / step) + 1; n = nx * nz
