@@ -7,6 +7,7 @@ from math import atan2, cos, pi, radians, sin
 from pathlib import Path
 
 import shapely as geo
+from landmarks import special
 from mesh import Mesh, Wall, edges, parts
 from shapely.affinity import translate
 from shapely.ops import nearest_points
@@ -638,39 +639,33 @@ def museum(m):
         m.slab(-8.2, 2, z, 0.48, 4.2, 2.5, white)
 
 
-def library(m):
-    p = m.p
-    # The flanking bays are carried by piers, the central pedestrian crossing remains open.
-    core = p.intersection(m.rect(-1, 0, 86, 70))
-    m.base(core, 5.4, 2.4, True)
-    for x, z in [(-49, 1), (47, -4)]:
-        for offset in (-9, 0, 9):
-            if not m.cut.intersects(geo.Point(m.axis.xy(x, z + offset)).buffer(0.9)):
-                m.slab(x, -1, z + offset, 1.1, 13, 1.1, stone)
-    m.facade(p, 5.4, 26.9, 5)
-    m.block(p.buffer(0.65, join_style=2), 26.9, 27.95, "d4d0c2", roof)
-    m.top(p, 27.95, False)
-    for x in (-22, 20):
-        m.slab(x, 29.66, 1, 21, 3.5, 18, "dedfd7")
-        m.slab(x, 31.5, 1, 21.6, 0.24, 18.55, "eeeeea")
-        if not m.lod:
-            for j in range(7):
-                m.slab(x, 28.7 + j * 0.28, -8.1, 14, 0.14, 0.21, "828984")
-    m.slab(-12, 4.5, -38, 18, 0.7, 10, "d2cfbf")
-    m.slab(-12, -1.8, -41.4, 1.36, 12, 1.36, stone)
-    m.entry(13)
-
-
 def kwanjeong(m):
     # The east reading bar projects beyond its support. Two glazed links meet 62.
     for x, w, h in [(-42, 18, 18), (-7, 52, 13), (25, 12, 18), (58, 11, 18)]:
         p = m.rect(x, 0, w, 12.6).difference(m.cut)
-        m.block(p, -8, h, "525861")
+        # Neutral granite prevents the integrated renderer treating these piers as glass.
+        m.block(p, -8, 0, "807d76")
+        if h != 13:
+            m.block(p, 0, h, "938e85")
+            for e in edges(p):
+                if e.w < 1.8:
+                    continue
+                e.box(m, e.w / 2, h - 0.48, 0, e.w + 0.24, 0.96, 0.54, "a29b90")
+                if m.lod:
+                    continue
+                for y in range(2, 18, 2):
+                    e.box(m, e.w / 2, y, 0.019, e.w, 0.035, 0.045, "716e68")
+                for j in range(2, int(e.w), 3):
+                    e.box(m, j, h / 2, 0.022, 0.029, h, 0.05, "726e67")
+                if e.w > 8:
+                    for y in (4, 8, 12):
+                        e.box(m, e.w / 2, y, 0.05, e.w * 0.48, 0.39, 0.13, "494741")
+                        e.box(m, e.w / 2, y + 0.21, 0.16, e.w * 0.51, 0.075, 0.36, "bcb5a5")
+        else:
+            m.block(p, 0, 2, "89877f")
+            m.block(p, 12.7, 13, "b6b0a3")
         if h == 13:
             m.facade(p, 2, 12.7, 3, "glass", "697982", dark)
-        if not m.lod:
-            for j in range(6):
-                m.slab(x, 4 + j * 1.8, -6.38, w * 0.72, 0.15, 0.17, "333e45")
     bar = m.rect(0, 0, 127.6, 13.3)
     m.block(bar, 18, 34.5, "345777", "9d9f9c")
     m.slab(0, 17.91, 0, 127.8, 0.25, 13.6, "beb6a6")
@@ -681,26 +676,40 @@ def kwanjeong(m):
         length = ray.interpolate(0).distance(dest) + 1
         m.facade(m.rect(x, 6 + length / 2, 5, length), 4.4, 8.55, 1, "glass")
         m.slab(x, 4.4, 6 + length / 2, 5.55, 0.35, length, white)
+    # Cladding returns down the sides of the stair opening.
+    apron = m.rect(22, 0, 20, 13.3)
+    return_end = m.rect(56.6, 0, 14.4, 13.3)
+    m.block(return_end, 8.3, 18.01, "456581")
+    m.slab(56.6, 8.22, 0, 14.7, 0.22, 13.72, "c0b6a4")
+    m.block(apron, 9.9, 18.02, "456581")
+    m.slab(22, 9.82, 0, 20.3, 0.23, 13.71, "c0b6a4")
+    m.slab(58, 2.47, -6.56, 8.9, 5, 0.6, "45443e")
+    m.slab(58, 5.13, -7, 9.6, 0.42, 1.84, "aba499")
     if m.lod:
         return
 
     def fold(color):
         mesh = Mesh()
-        mesh.box(0, 0.5, 0.18, 0.62, 0.84, 0.35, color)
-        mesh.box(0.26, 0.5, 0.42, 0.12, 0.84, 0.18, "a18f72")
+        mesh.box(0, 0.5, 0.18, 0.77, 0.86, 0.35, color)
+        mesh.box(0.34, 0.5, 0.42, 0.12, 0.84, 0.18, "a18f72")
         return mesh
 
-    for e in edges(bar):
+    panels = (
+        [(e, 18.22, 8) for e in edges(bar)]
+        + [(e, 10.05, 4) for e in edges(apron)]
+        + [(e, 8.38, 5) for e in edges(return_end)]
+    )
+    for e, bottom, rows in panels:
         cols = round(e.w / 1.22)
         for i in range(cols):
-            for j in range(8):
+            for j in range(rows):
                 c = ["d5c9ae", "bdaa8a", "e1d6bd"][(i + j) % 3]
                 m.instance(
                     c,
                     lambda c=c: fold(c),
                     e,
                     (i + 0.5) * e.w / cols,
-                    18.22 + 1.94 * j + (i % 2) * 0.98,
+                    bottom + 1.94 * j + (i % 2) * 0.98,
                     0.01,
                     e.w / cols,
                     1.69,
@@ -1031,7 +1040,7 @@ def halls(m):
         m.slab(10.55, 7.22, 4, 2.42, 0.35, 9, "322f2c")
     else:
         h = m.ordinary()
-        if n in ("1", "2", "3", "5", "6", "7", "22", "23", "25", "27"):
+        if n in ("5", "6", "7", "22", "23", "25", "27"):
             for e in edges(p):
                 if e.w < 15:
                     continue
@@ -1039,20 +1048,13 @@ def halls(m):
                 if not m.lod:
                     for j in range(0, int(e.w), 3):
                         e.box(m, j, h + 0.81, 0, 0.064, 0.85, 0.064, dark)
-            if n in ("1", "2", "3", "5", "6", "7"):
+            if n in ("5", "6", "7"):
                 for e in edges(p):
                     if e.w < 6:
                         continue
                     e.box(m, e.w / 2, h + 0.08, 0, e.w + 0.85, 0.38, 2.48, white)
                     for j in range(max(1, round(e.w / 7))):
                         e.box(m, j * e.w / max(1, round(e.w / 7)), h / 2, 0.29, 0.41, h, 0.62, white)
-            if n == "1":
-                m.slab(-28.25, 8.58, 8.25, 5.65, 17.16, 5.74, "5a9290")
-                for j in range(5):
-                    m.slab(-28.25, 3.7 * j, 8.25, 5.86, 0.32, 5.94, white)
-                for y in (4, 7.6):
-                    m.slab(31.25, y, 2, 3.25, 0.33, 9.3, white)
-                    m.slab(32.79, y + 0.57, 2, 0.21, 1.1, 9.3, white)
         if n in ("921", "922", "923", "924", "925", "926"):
             for e in edges(p):
                 if e.w < 6:
@@ -1164,9 +1166,6 @@ def halls(m):
                             0.25,
                             ["699b96", "91b7b4", "3d7676"][j % 3],
                         )
-        if n == "70":
-            drum = geo.Point(m.axis.xy(-31, 8)).buffer(10, quad_segs=14)
-            m.block(drum, -7, h + 3.2, "cdbba9", roof)
         if n in ("45", "46", "47"):
             from math import sqrt
 
@@ -1181,8 +1180,8 @@ def build(m):
         gate(m)
     elif n == "151":
         museum(m)
-    elif n == "62":
-        library(m)
+    elif n in special:
+        special[n](m)
     elif n == "62-1":
         kwanjeong(m)
     elif n in ("301", "302"):
