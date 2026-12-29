@@ -1,7 +1,7 @@
-import { lite, release, releaseImage } from './device.js?v=20261225-d';
+import { lite, release, releaseImage } from './device.js?v=20261229-a';
 import * as THREE from 'three';
-import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261225-d';
-import {shapeGround} from './native.js?v=20261225-d';
+import {Kit,patterned,inside,openRing,ringDistance} from './mesh-kit.js?v=20261229-a';
+import {shapeGround} from './native.js?v=20261229-a';
 
 // Fine 5 m grid over the campus, laid on the 10 m elevation model of terrain.js. Buildings,
 // playing fields and ponds are level pads; the ground between them is relaxed
@@ -28,6 +28,21 @@ export class Ground {
     const solved=shapeGround(Float64Array.of(X0,Z0,STEP,NX,NZ),Float64Array.of(T.x0,T.z0,T.step,T.cols,T.rows),T.h,pack(flat,l=>[l.type==='water'?1:0,0,openRing(l.points)]),pack((data.parking||[]).filter(p=>p.kind==='surface'),p=>[0,0,openRing(p.points)]),
       pack(own,b=>[b.base,0,openRing(b.footprint)]),pack(data.roads.filter(r=>!r.bridge&&r.type!=='steps'),r=>[roadWidth(r),isWalk(r.type)?1:0,r.points]));
     this.h=solved.slice(0,n);flat.forEach((l,i)=>{l.level=solved[n+i];});for(const b of own)b.ground=b.base;
+    // The 10 m DEM misses the library terrace and the short paved apron
+    // under 301's canopy. Grade the shared walking/render grid before the
+    // collision workers receive it. Distances in the facade frame are estimates.
+    for(const b of own)if(b.number==='62'||b.number==='301'){
+      const library=b.number==='62',{angle,center:[x,z]}=b.box,c=Math.cos(angle),s=Math.sin(angle);
+      const clamp=t=>Math.max(0,Math.min(1,t));
+      for(let i=Math.floor((x-X0-85)/STEP);i<=(x-X0+85)/STEP;i++)
+        for(let j=Math.floor((z-Z0-85)/STEP);j<=(z-Z0+85)/STEP;j++){
+          const dx=X0+i*STEP-x,dz=Z0+j*STEP-z,u=Math.abs(dx*c+dz*s+(library?0:44)),d=dx*s-dz*c;
+          if(d<(library?35:20))continue;
+          const blend=library?clamp((24-u)/8)*clamp((68-d)/6):clamp((18-u)/7)*clamp((36-d)/7);
+          const target=b.base-(library?Math.max(0,d-44)*.4:0),index=j*NX+i;
+          this.h[index]+=(target-this.h[index])*blend;
+        }
+    }
   }
   bounds(p,m){return [Math.min(...p.map(q=>q[0]))-m,Math.min(...p.map(q=>q[1]))-m,Math.max(...p.map(q=>q[0]))+m,Math.max(...p.map(q=>q[1]))+m];}
   heightAt(x,z){return this.height(x,z);}

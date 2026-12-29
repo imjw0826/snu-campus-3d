@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Kit, PAT, ringSign, random } from './mesh-kit.js?v=20261225-d';
-import { lite, releaseImage } from './device.js?v=20261225-d';
-import { isWalk } from './ground.js?v=20261225-d';
+import { Kit, PAT, ringSign, random } from './mesh-kit.js?v=20261229-a';
+import { lite, releaseImage } from './device.js?v=20261229-a';
+import { isWalk } from './ground.js?v=20261229-a';
 
 // Things OpenStreetMap records at an exact place: entrances (with or without a
 // step), shops, notice boards, trail posts, barriers, toll booths, city bike docks,

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import {Kit,PAT,inside,random} from './mesh-kit.js?v=20261225-d';
-import {lampLit} from './surface.js?v=20261225-d';
-import {roadWidth} from './ground.js?v=20261225-d';
-import {releaseImage} from './device.js?v=20261225-d';
+import {Kit,PAT,inside,random} from './mesh-kit.js?v=20261229-a';
+import {lampLit} from './surface.js?v=20261229-a';
+import {roadWidth} from './ground.js?v=20261229-a';
+import {releaseImage} from './device.js?v=20261229-a';
 
 // 정문 광장, built from the photos in research/reference/gate. Sizes are read
 // off photos and aerial views, so they are estimates.
@@ -64,9 +64,26 @@ export function buildGate(data,terrain,place){
   for(const [o,q] of [[1,.12],[-1,.12],[1,.5],[-1,.5],[1,.86],[-1,.86]]){const u=o*W*q*.98,y=H*(1-q)-.7*1.35;s.box(u-.3,u+.3,y-.3,y+.3,-.58,.58,2);}
   k.beam(P(8.3,16.2,1.3),P(8.3,17.1,1.3),.05,'#8b8f8e');group.add(s.mesh());
   for(const o of [-1,1])for(const d of [-1.9,-.9,.9,1.9])for(const u of [7.6,8.5])solid(o*u,d,.55);
+  // Concealed amber strips in the folded channels, estimated from a1.jpg.
+  for(const side of [-1,1]){
+    for(const hand of [-1,1]){
+      const groove=t=>P(hand*(W*(1-t)-.43*sin),H*t-.43*cos,side*1.37);
+      k.beam(groove(.087),groove(.94),.055,'#e1c098',PAT.lamp);
+    }
+    for(const [x,y,w] of [[6.61,15.11,1.96],[9.27,13.21,.5],[9.27,11.46,.5]])
+      k.beam(P(x-w/2,y,side*.98),P(x+w/2,y,side*.98),.085,'#e5ca9f',PAT.lamp);
+  }
   // Ground: thin dark lines, leaves, pool, emblem
   const strip=(u0,u1,d,t,color,lift=.085)=>{for(let u=u0;u<u1;u+=1.5)if(on(u,d)&&on(u+1.5,d))terrain.drape(k,[XZ(u,d-t/2),XZ(u+1.5,d-t/2),XZ(u+1.5,d+t/2),XZ(u,d+t/2)],lift,color,0);};
   const wet=(u,d)=>d<-22&&d>-41&&Math.abs(u)<4.8-(-23-d)*.27||Math.hypot(u,d+14.4)<6.2;
+  for(const side of [-1,1])for(let d=4;d<40;d+=1.2){
+    const u=side*5.85;
+    if(!on(u,d)||!on(u,d+1.2)||(side>0&&d>22&&d<35))continue;
+    for(const [w,ink,lift] of [[.32,'#757771',.10],[.17,'#363d3c',.106]])
+      terrain.drape(k,[XZ(u-w/2,d),XZ(u+w/2,d),XZ(u+w/2,d+1.18),XZ(u-w/2,d+1.18)],lift,ink,0);
+    if(Math.round((d-4)/1.2)%4===0)
+      terrain.drape(k,[XZ(u-.07,d),XZ(u+.07,d),XZ(u+.07,d+.45),XZ(u-.07,d+.45)],.112,'#e8dabe',PAT.lamp);
+  }
   for(let d=-68;d<42;d+=12.4){strip(-24,20,d,.28,'#8d8f8d');}
   for(let d=-9;d<13;d+=2.2)for(const [u0,u1] of [[-15,-3],[4,14]])strip(u0,u1,d,.14,'#a3a4a1');
   const rnd=random(19),leaf=(u,d,r,q=1.3)=>{const m=8,o=[];for(let i=0;i<m;i++){const t=i/m*Math.PI*2,x=Math.cos(t)*q/2,z=Math.sin(t)*q*.17*(1-.3*Math.cos(t));o.push(XZ(u+x*Math.cos(r)-z*Math.sin(r),d+x*Math.sin(r)+z*Math.cos(r)));}if(o.every(v=>inside(...v,plaza)))terrain.drape(k,o,.09,INK,0);};

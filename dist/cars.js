@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, PAT } from './mesh-kit.js?v=20261225-d';
+import { Kit, PAT } from './mesh-kit.js?v=20261229-a';
 
 // Car bodies as smooth skins over closely spaced cross-sections: wheel arches cut
 // into the sides, a separate glasshouse, spoked wheels and lamps. The nose points

@@ -1,7 +1,7 @@
-import { inside, ringDistance } from './mesh-kit.js?v=20261225-d';
-import { isWalk, roadWidth } from './ground.js?v=20261225-d';
+import { inside, ringDistance } from './mesh-kit.js?v=20261229-a';
+import { isWalk, roadWidth } from './ground.js?v=20261229-a';
 
-import { lite } from './device.js?v=20261225-d';
+import { lite } from './device.js?v=20261229-a';
 
 const SCALE = lite ? 1 : 1.6, X0 = -800, Z0 = -1400, W = 1600, H = 2800;
 // Overlay for on-foot mode: where am I, a round map, key hints and touch controls.

@@ -1,29 +1,29 @@
 import * as THREE from 'three';
 import { OrbitControls } from './assets/OrbitControls.js';
-import { createBuildingStructure } from './building-structures.js?v=20261225-d';
-import { photoModel, hasPhotoModel, addPhotoParts } from './photo-models.js?v=20261225-d';
-import { mergeBuilding } from './optimize.js?v=20261225-d';
-import { roadsideTrees } from './landscape.js?v=20261225-d';
-import { inside, ringDistance, kitMaterial, PAT } from './mesh-kit.js?v=20261225-d';
-import { Ground, FINE, GRID, isWalk, smoothWays } from './ground.js?v=20261225-d';
-import { Streets } from './streets.js?v=20261225-d';
-import { Furniture, PROPS } from './furniture.js?v=20261225-d';
-import { Walker } from './walk.js?v=20261225-d';
-import { Relief, Solids, solidJob, solveAll } from './native.js?v=20261225-d';
-import { buildTown } from './town.js?v=20261225-d';
-import { linkStreets } from './links.js?v=20261225-d';
-import { findPassages, carve } from './passages.js?v=20261225-d';
-import { lite, release } from './device.js?v=20261225-d';
-import { Terrain } from './terrain.js?v=20261225-d';
-import { Post } from './post.js?v=20261225-d';
-import { LEAF_TIME, loadLeaves } from './foliage.js?v=20261225-d';
-import { quality, setQuality, MOODS, skyDome, skyPicture, applySky, skyLight } from './look.js?v=20261225-d';
-import { SHARED, loadSurfaces } from './surface.js?v=20261225-d';
-import { People } from './people.js?v=20261225-d';
-import { buildWear } from './wear.js?v=20261225-d';
-import { Traffic } from './traffic.js?v=20261225-d';
-import { buildDetails, mappedEntrances } from './details.js?v=20261225-d';
-import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261225-d';
+import { createBuildingStructure } from './building-structures.js?v=20261229-a';
+import { photoModel, hasPhotoModel, addPhotoParts } from './photo-models.js?v=20261229-a';
+import { mergeBuilding } from './optimize.js?v=20261229-a';
+import { roadsideTrees } from './landscape.js?v=20261229-a';
+import { inside, ringDistance, kitMaterial, PAT } from './mesh-kit.js?v=20261229-a';
+import { Ground, FINE, GRID, isWalk, smoothWays } from './ground.js?v=20261229-a';
+import { Streets } from './streets.js?v=20261229-a';
+import { Furniture, PROPS } from './furniture.js?v=20261229-a';
+import { Walker } from './walk.js?v=20261229-a';
+import { Relief, Solids, solidJob, solveAll } from './native.js?v=20261229-a';
+import { buildTown } from './town.js?v=20261229-a';
+import { linkStreets } from './links.js?v=20261229-a';
+import { findPassages, carve } from './passages.js?v=20261229-a';
+import { lite, release } from './device.js?v=20261229-a';
+import { Terrain } from './terrain.js?v=20261229-a';
+import { Post } from './post.js?v=20261229-a';
+import { LEAF_TIME, loadLeaves } from './foliage.js?v=20261229-a';
+import { quality, setQuality, MOODS, skyDome, skyPicture, applySky, skyLight } from './look.js?v=20261229-a';
+import { SHARED, loadSurfaces } from './surface.js?v=20261229-a';
+import { People } from './people.js?v=20261229-a';
+import { buildWear } from './wear.js?v=20261229-a';
+import { Traffic } from './traffic.js?v=20261229-a';
+import { buildDetails, mappedEntrances } from './details.js?v=20261229-a';
+import { genericBuilding, planting, trees, offsetLine, dashes, nearestSegment } from './scenery.js?v=20261229-a';
 // Neutral tone curve without its dark offset, which turned brown brick bright red:
 // colours below the shoulder reach the screen as they were read from the photos.
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 color ) {
@@ -369,14 +369,16 @@ export class CampusRenderer {
   zoom(factor){this.camera.zoom=THREE.MathUtils.clamp(this.camera.zoom*factor,.45,65);this.camera.updateProjectionMatrix();this.controls.update();this.needsRender=true;this.animation=null}
   north(){const d=this.camera.position.distanceTo(this.controls.target);this.camera.position.copy(this.controls.target).add(this.view==='2d'?new THREE.Vector3(0,d,.01):new THREE.Vector3(0,d*.8,d*.65));this.controls.update();this.needsRender=true}
   resize(){const w=this.container.clientWidth,h=this.container.clientHeight;if(!w||!h)return;if(this.walker){this.walker.camera.aspect=w/h;this.walker.camera.updateProjectionMatrix();}const aspect=w/h;this.frustum=2450;this.camera.left=-this.frustum*aspect/2;this.camera.right=this.frustum*aspect/2;this.camera.top=this.frustum/2;this.camera.bottom=-this.frustum/2;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h);this.needsRender=true;const mobile=window.innerWidth<=760;if(this.lastMobile!==undefined&&this.lastMobile!==mobile){const b=this.data.buildings.find(b=>b.id===this.selected);if(b){if(this.isolated)this.facade(b,this.facadeSide);else this.focus(b,true);}else this.reset(this.scope);}this.lastMobile=mobile;}
+  // Where a visit starts: outside the main gate, facing it. The last number is the camera's turn.
+  gateFront(){const g=this.props.gateAt,x=g.x-g.uz*34,z=g.z+g.ux*34,campus=[-330,-560],flip=Math.hypot(x-campus[0],z-campus[1])<Math.hypot(g.x*2-x-campus[0],g.z*2-z-campus[1]),px=flip?g.x*2-x:x,pz=flip?g.z*2-z:z;return [px,pz,Math.atan2(px-g.x,pz-g.z)];}
   startWalk(b,onTick,cinema=false){
     if(this.walking)this.walker.leave();
     if(b?.parent)b=this.data.buildings.find(p=>p.id===b.parent);if(b&&!this.ground.inFine(...b.center,30))b=null;
     this.isolate(null);if(this.view==='2d')this.setView('3d');this.detailed=true;this.updateMode();this.select(null);this.animation=null;this.walking=true;this.controls.enabled=false;this.onTick=onTick;
-    const door=b&&this.doors.get(b),g=this.props.gateAt;
+    const door=b&&this.doors.get(b);
     if(door)this.walker.enter(door.x+door.nx*9,door.z+door.nz*9,Math.atan2(door.nx,door.nz));
-    else{const x=g.x-g.uz*34,z=g.z+g.ux*34,campus=[-330,-560],flip=Math.hypot(x-campus[0],z-campus[1])<Math.hypot(g.x*2-x-campus[0],g.z*2-z-campus[1]),px=flip?g.x*2-x:x,pz=flip?g.z*2-z:z;this.walker.enter(px,pz,Math.atan2(px-g.x,pz-g.z));}
-    this.walker.cinema=cinema;this.sky.visible=this.people.group.visible=this.wear.group.visible=this.traffic.group.visible=this.details.group.visible=true;this.lastWalk=0;this.lampsAt=null;this.people.filled=this.traffic.filled=false;this.mapTrees.visible=false;this.daylight();this.prepare();this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    else this.walker.enter(...this.gateFront());
+    this.walker.cinema=cinema;this.paused=false;this.sky.visible=this.people.group.visible=this.wear.group.visible=this.traffic.group.visible=this.details.group.visible=true;this.lastWalk=0;this.lampsAt=null;this.people.filled=this.traffic.filled=false;this.mapTrees.visible=false;this.daylight();this.prepare();this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
     const c=this.sun.shadow.camera,reach=this.hq&&!lite?130:95;Object.assign(c,{left:-reach,right:reach,top:reach,bottom:-reach,near:20,far:700});c.updateProjectionMatrix();this.sun.shadow.normalBias=.09;for(const {el} of this.labelElements)el.hidden=true;this.scatterAt=null;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;if(lite)this.lighten(true);
   }
   stopWalk(){
@@ -410,7 +412,7 @@ export class CampusRenderer {
   // Pictures that only the walking view needs: sky, materials and people.
   prepare(){
     const mood=this.mood;loadSurfaces(this.renderer).then(()=>{this.needsRender=true;});this.people.load();loadLeaves();
-    return skyPicture(mood).then(t=>{if(this.mood!==mood)return;SHARED.kSkyMap.value=t;this.skyReady=mood;if(this.walking)this.daylight();}).catch(()=>{});
+    return skyPicture(mood).then(t=>{if(this.mood!==mood)return;SHARED.kSkyMap.value=t;this.skyReady=mood;if(this.walking){this.daylight();this.needsRender=true;}}).catch(()=>{});
   }
   // The scene as it stands, as a picture file.
   snapshot(done){this.walkFrame();this.renderer.domElement.toBlob(b=>b&&done(b),'image/jpeg',.93);}
@@ -441,7 +443,7 @@ export class CampusRenderer {
   }
   walkFrame(){
     const w=this.walker,now=performance.now();w.update(now);LEAF_TIME.value=SHARED.kTime.value=now/1000%3600;const p=w.pos,step=2;this.sun.target.position.set(Math.round(p.x/step)*step,Math.round(p.y/step)*step,Math.round(p.z/step)*step);this.sun.target.updateMatrixWorld();this.sun.position.copy(this.sun.target.position).add(this.walkSun);
-    this.sky.position.copy(w.camera.position);const dt=Math.min(.05,(now-(this.lastWalk||now))/1000);this.lastWalk=now;this.people.update(dt,w.camera);this.traffic.update(dt,p);if(!this.lampsAt||this.lampsAt.distanceTo(p)>4){this.lampsAt=p.clone();this.lightLamps(p);this.wear.update(p);}this.details.update(p,now/1000,SHARED.kSkyAt.value.z);if(!this.scatterAt||this.scatterAt.distanceTo(p)>15){this.scatterAt=p.clone();this.props.scatter.update(p);this.thin(p);if(lite)this.nearby(p);}
+    this.sky.position.copy(w.camera.position);const dt=Math.min(.05,(now-(this.lastWalk||now))/1000);this.lastWalk=now;this.people.update(dt,w.camera);if(this.traffic.group.visible)this.traffic.update(dt,p);if(!this.lampsAt||this.lampsAt.distanceTo(p)>4){this.lampsAt=p.clone();this.lightLamps(p);this.wear.update(p);}this.details.update(p,now/1000,SHARED.kSkyAt.value.z);if(!this.scatterAt||this.scatterAt.distanceTo(p)>15){this.scatterAt=p.clone();this.props.scatter.update(p);this.thin(p);if(lite)this.nearby(p);}
     if(!this.lawnAt||this.lawnAt.distanceTo(p)>3){this.lawnAt=p.clone();this.props.lawn(p);}
     this.tick=(this.tick||0)+1;if(this.tick%(lite?3:2)===0)this.renderer.shadowMap.needsUpdate=true;if(lite)this.steady(performance.now());
     this.draw(w.camera,true);this.onTick?.(w);
@@ -450,7 +452,8 @@ export class CampusRenderer {
     // No document.hidden guard: requestAnimationFrame is already throttled in a
     // background tab, and some embedded hosts report a visible page as hidden,
     // which used to leave the canvas permanently blank.
-    if(this.walking){this.walkFrame();return;}
+    // A paused game keeps its last picture until something about it changes.
+    if(this.walking){if(this.paused&&!this.needsRender)return;this.needsRender=false;this.walkFrame();return;}
     if(!this.needsRender&&!this.animation)return;
     if(this.animation){const a=this.animation;const t=Math.min((performance.now()-a.start)/650,1),e=1-Math.pow(1-t,3);this.controls.target.lerpVectors(a.fromTarget,a.toTarget,e);this.camera.position.copy(this.controls.target).add(a.offset);this.camera.zoom=THREE.MathUtils.lerp(a.fromZoom,a.toZoom,e);this.camera.updateProjectionMatrix();if(t===1)this.animation=null;this.needsRender=true;}
     this.controls.update();if(!this.needsRender)return;
