@@ -1,7 +1,7 @@
 // The one place for the game's name, its words and the features it switches on.
 export const NAME = '관악 오픈월드';
 // Each entry is a folder under dist/features/ whose index.js exports create<Name>(ctx).
-export const FEATURES = [];
+export const FEATURES = ['vehicles', 'map', 'missions', 'animals'];
 export const PACE = { walk: 2.2, run: 6.2 };
 export const CREDITS = [
   ['지도', 'OpenStreetMap contributors', 'ODbL', 'https://www.openstreetmap.org/copyright'],

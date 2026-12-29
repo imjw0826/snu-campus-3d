@@ -1,12 +1,12 @@
-import { lite } from '../device.js?v=20261225-d';
-import { FEATURES } from './config.js';
-import { createEvents } from './events.js';
-import { createInput } from './input.js';
-import { createWorld } from './world.js';
-import { FollowCamera } from './camera.js';
-import { Player } from './player.js';
-import { Character, loadCharacter } from './character.js';
-import { Hud } from './hud.js';
+import { lite } from '../device.js?v=20261229-a';
+import { FEATURES } from './config.js?v=20261229-a';
+import { createEvents } from './events.js?v=20261229-a';
+import { createInput } from './input.js?v=20261229-a';
+import { createWorld } from './world.js?v=20261229-a';
+import { FollowCamera } from './camera.js?v=20261229-a';
+import { Player } from './player.js?v=20261229-a';
+import { Character, loadCharacter } from './character.js?v=20261229-a';
+import { Hud } from './hud.js?v=20261229-a';
 
 const KEY = 'gwanak:settings', query = new URLSearchParams(location.search);
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -17,7 +17,7 @@ const factory = name => 'create' + name.split('-').map(s => s[0].toUpperCase() +
 let parts;
 // Fetched while the campus is being built, so the start button answers at once.
 export const loadGame = () => parts ||= (async () => {
-  const [character, ...modules] = await Promise.all([loadCharacter(), ...wanted().map(name => import(`../features/${name}/index.js`).then(m => ({ name, make: m[factory(name)] }), e => { console.warn(`기능 ${name}을(를) 불러오지 못했습니다.`, e); return null; }))]);
+  const [character, ...modules] = await Promise.all([loadCharacter(), ...wanted().map(name => import(`../features/${name}/index.js?v=20261229-a`).then(m => ({ name, make: m[factory(name)] }), e => { console.warn(`기능 ${name}을(를) 불러오지 못했습니다.`, e); return null; }))]);
   return { character, modules: modules.filter(m => m && (m.make || console.warn(`기능 ${m.name}에 ${factory(m.name)}이(가) 없습니다.`))) };
 })().catch(e => { parts = null; throw e; });
 
@@ -28,7 +28,7 @@ export class Game {
     document.body.classList.add('is-playing'); root.hidden = false; viewer.startWalk(null, null); const walker = viewer.walker; walker.driver = dt => this.frame(dt);
     this.world = createWorld(viewer); this.camera = new FollowCamera(walker, this.settings);
     this.hud = new Hud(root, this); this.input = createInput(viewer.renderer.domElement, this.hud.stick, touch => this.hud.setTouch(touch)); this.input.pad(root.querySelector('[data-pad=jump]'), 'jump');
-    this.player = new Player(walker, new Character(character), this.events); this.player.moved = h => this.camera.behind(h); viewer.scene.add(this.player.object); this.camera.behind(this.player.heading);
+    this.player = new Player(walker, new Character(character), this.events); this.player.moved = h => this.camera.behind(h); viewer.scene.add(this.player.object); this.camera.behind(this.player.heading); this.events.on('player:ride', () => this.hud.riding(true)); this.events.on('player:leave', () => this.hud.riding(false));
     this.ctx = { scene: viewer.scene, camera: walker.camera, renderer: viewer.renderer, lite, player: this.player, world: this.world, input: this.input, hud: this.hud.api, events: this.events };
     const on = (t, type, fn) => t.addEventListener(type, fn, { signal: this.off.signal });
     on(window, 'keydown', e => { if (e.key === 'Escape' && !e.repeat && !e.isComposing) { e.preventDefault(); this.paused ? this.resume() : this.pause(); } });
@@ -38,7 +38,7 @@ export class Game {
     this.hud.setTouch(this.input.touch); this.input.active = true; this.input.lock(); if (query.has('debug')) { this.meter = { at: performance.now(), n: 0, slow: 0 }; this.hud.fps.hidden = false; window.game = this; }
   }
   async join(modules) {
-    for (const { name, make } of modules) try { const part = await make(this.ctx); if (this.gone) { part?.dispose?.(); continue; } this.features.push({ name, part, faults: 0 }); } catch (e) { console.error(`기능 ${name}을(를) 시작하지 못했습니다.`, e); }
+    for (const { name, make } of modules) try { const part = await make(this.ctx); if (this.gone) { part?.dispose?.(); continue; } this.features.push({ name, part, faults: 0 }); if (name === 'vehicles') this.viewer.traffic.group.visible = false; } catch (e) { console.error(`기능 ${name}을(를) 시작하지 못했습니다.`, e); }
     this.hud.welcome(); this.events.emit('game:start');
   }
   frame(dt) {

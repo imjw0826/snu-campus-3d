@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { lite, release } from './device.js?v=20261225-d';
-import { SURFACE_GLSL, attach } from './surface.js?v=20261225-d';
+import { lite, release } from './device.js?v=20261229-a';
+import { SURFACE_GLSL, attach } from './surface.js?v=20261229-a';
 
 // Surface patterns are drawn in the shader from world position, so brick courses,
 // panel joints and paving stay at true scale on every building without textures.

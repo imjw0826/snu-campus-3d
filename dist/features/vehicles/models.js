@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Kit, PAT, kitMaterial } from '../../mesh-kit.js?v=20261225-d';
-import { CARS } from '../../cars.js?v=20261225-d';
+import { Kit, PAT, kitMaterial } from '../../mesh-kit.js?v=20261229-a';
+import { CARS } from '../../cars.js?v=20261229-a';
 
 const black = '#212a31',
   alloy = '#bbcccf',

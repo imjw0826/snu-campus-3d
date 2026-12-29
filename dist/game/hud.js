@@ -1,7 +1,7 @@
-import { NAME, CREDITS } from './config.js';
+import { NAME, CREDITS } from './config.js?v=20261229-a';
 
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const ICON = { pause: 'M9 5v14M15 5v14', jump: 'M12 20V6M6 11.5 12 5.5l6 6', day: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM12 2.5v2M12 19.5v2M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2.5 12h2M19.5 12h2M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5' };
+const ICON = { pause: 'M9 5v14M15 5v14', jump: 'M12 20V6M6 11.5 12 5.5l6 6', brake: 'M7 7h10v10H7z', day: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM12 2.5v2M12 19.5v2M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2.5 12h2M19.5 12h2M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5' };
 const el = (tag, name, html = '') => { const e = document.createElement(tag); if (name) e.className = name; e.innerHTML = html; return e; };
 const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
 const TIMES = [['day', '낮'], ['sunset', '노을'], ['night', '밤']];
@@ -38,10 +38,13 @@ export class Hud {
     this.root.querySelector('.g-pads').prepend(b); this.game.input.pad(b, action); return { element: b, remove: () => b.remove() };
   }
   tab(o) { const t = { order: 50, ...o }; this.tabs.push(t); this.tabs.sort((a, b) => a.order - b.order); if (this.open) this.rail(); return { remove: () => { this.tabs = this.tabs.filter(x => x !== t); if (this.current === t) this.select(this.tabs[0].id); else if (this.open) this.rail(); } }; }
-  welcome() {
+  // On a vehicle the jump button is the brake.
+  riding(on) { const b = this.root.querySelector('[data-pad=jump]'); b.innerHTML = svg(on ? ICON.brake : ICON.jump); b.setAttribute('aria-label', on ? '브레이크' : '점프'); if (on || this.hinting) this.welcome(on); }
+  welcome(ride = !!this.game.player.seat) {
     clearTimeout(this.hinting); const touch = this.game.input.touch;
-    this.hint.innerHTML = touch ? '<span>왼쪽을 끌어 이동</span><span>끝까지 밀면 달리기</span><span>오른쪽을 끌어 둘러보기</span>' : '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>이동</span><span>마우스 둘러보기</span><span><kbd>Shift</kbd>달리기</span><span><kbd>Space</kbd>점프</span><span><kbd>Esc</kbd>메뉴</span>';
-    this.hint.classList.add('is-on'); this.hinting = setTimeout(() => { this.hint.classList.remove('is-on'); this.hinting = 0; }, 11000);
+    if (ride) this.hint.innerHTML = touch ? '<span>왼쪽을 끌어 운전</span><span>네모 버튼 브레이크</span>' : '<span><kbd>W</kbd><kbd>S</kbd>앞뒤</span><span><kbd>A</kbd><kbd>D</kbd>방향</span><span><kbd>Space</kbd>브레이크</span><span><kbd>E</kbd>내리기</span>';
+    else this.hint.innerHTML = touch ? '<span>왼쪽을 끌어 이동</span><span>끝까지 밀면 달리기</span><span>오른쪽을 끌어 둘러보기</span>' : '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>이동</span><span>마우스 둘러보기</span><span><kbd>Shift</kbd>달리기</span><span><kbd>Space</kbd>점프</span><span><kbd>Esc</kbd>메뉴</span>';
+    this.hint.classList.add('is-on'); this.hinting = setTimeout(() => { this.hint.classList.remove('is-on'); this.hinting = 0; }, ride ? 6000 : 11000);
   }
   update(input) {
     let best = null; for (const p of this.prompts) if (p.visible && (!best || p.distance < best.distance)) best = p;
@@ -63,7 +66,7 @@ export class Hud {
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
   controls(root) {
-    const rows = this.game.input.touch ? [['왼쪽 화면 끌기', '이동. 끝까지 밀면 달리기'], ['오른쪽 화면 끌기', '둘러보기'], ['화살표 버튼', '점프'], ['가운데 아래 버튼', '타기, 말 걸기']] : [['W A S D', '이동'], ['Shift', '달리기'], ['Space', '점프'], ['E', '타기, 말 걸기'], ['마우스', '둘러보기'], ['휠', '가까이, 멀리'], ['V', '시점 바꾸기'], ['Esc', '메뉴']];
+    const rows = this.game.input.touch ? [['왼쪽 화면 끌기', '이동. 끝까지 밀면 달리기'], ['오른쪽 화면 끌기', '둘러보기'], ['화살표 버튼', '점프. 탈것에서는 브레이크'], ['가운데 아래 버튼', '타기, 말 걸기']] : [['W A S D', '이동'], ['Shift', '달리기'], ['Space', '점프. 탈것에서는 브레이크'], ['E', '타기, 말 걸기'], ['마우스', '둘러보기'], ['휠', '가까이, 멀리'], ['V', '시점 바꾸기'], ['Esc', '메뉴']];
     root.append(el('h2', '', '조작법'), el('dl', 'g-rows', rows.map(([k, v]) => `<div><dt>${this.game.input.touch ? k : k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</dt><dd>${v}</dd></div>`).join('')));
   }
   settings(root) {

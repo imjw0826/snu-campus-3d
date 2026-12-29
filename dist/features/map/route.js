@@ -41,8 +41,8 @@ export class RouteGraph {
   }
   // The shortest walk on a 1.2 m grid round walls, trees, water and ledges, until `done` names an end.
   // Cells sit at fixed places and are looked at once, so later searches are quick.
-  grid(world, x, z, done, budget = 7000, S = 1.2, room = .45) {
-    const R = 60, N = R * 2 + 1, cost = new Float32Array(N * N).fill(Infinity), from = new Int32Array(N * N).fill(-1), heap = new Heap(), mid = R * N + R, ci = Math.round(x / S) - R, cj = Math.round(z / S) - R, [known, tight] = (this.looked ||= {})[S] ||= [new Map(), new Map()];
+  grid(world, x, z, done, budget = 7000, S = 1.2, room = .45, R = 60) {
+    const N = R * 2 + 1, cost = new Float32Array(N * N).fill(Infinity), from = new Int32Array(N * N).fill(-1), heap = new Heap(), mid = R * N + R, ci = Math.round(x / S) - R, cj = Math.round(z / S) - R, [known, tight] = (this.looked ||= {})[S] ||= [new Map(), new Map()];
     // Squeezing along a wall costs more than the middle of a passage.
     const squeeze = (i, j) => { const k = (ci + i + 4096) * 16384 + cj + j + 4096; let t = tight.get(k); if (t === undefined) tight.set(k, t = world.collides((ci + i) * S, (cj + j) * S, 1) ? 2.5 : 0); return t; };
     const high = (i, j) => { const k = (ci + i + 4096) * 16384 + cj + j + 4096; let h = known.get(k); if (h === undefined) { const px = (ci + i) * S, pz = (cj + j) * S; known.set(k, h = world.collides(px, pz, room) ? NaN : world.heightAt(px, pz)); } return h; };
@@ -53,8 +53,8 @@ export class RouteGraph {
   }
   // From a door or a lawn to the first way.
   approach(world, x, z) {
-    const near = this.nearest(x, z, 160); if (!near || near.d < 6) return null;
-    return this.grid(world, x, z, (px, pz) => { const way = this.nearest(px, pz, 1.4); return way && [way.x, way.z]; });
+    const near = this.nearest(x, z, 160); if (!near || near.d < 6 && clearLine(world, [x, z], [near.x, near.z], .36)) return null; const there = (px, pz) => { const way = this.nearest(px, pz, 1.4); return way && [way.x, way.z]; };
+    return this.grid(world, x, z, there) || this.grid(world, x, z, there, 5000, .6, .36) || this.grid(world, x, z, there, 26000, 1.2, .45, 110);
   }
   // Where a mapped way is built over, only that stretch is walked round.
   mend(world, points, shut) {
@@ -68,7 +68,9 @@ export class RouteGraph {
   // The whole way for someone on foot, doors and lawns included.
   walk(world, sx, sz, gx, gz) {
     if (Math.hypot(sx - gx, sz - gz) < 30 && clearLine(world, [sx, sz], [gx, gz])) return [[sx, sz], [gx, gz]];
-    const a = this.approach(world, sx, sz)?.reverse() || [[sx, sz]], key = gx + ',' + gz; if (this.door?.key !== key) this.door = { key, line: this.approach(world, gx, gz) || [[gx, gz]] }; const b = this.door.line;
+    const a = this.approach(world, sx, sz)?.reverse() || [[sx, sz]], key = gx + ',' + gz; if (this.door?.key !== key) { let line = this.approach(world, gx, gz); const way = !line && this.nearest(gx, gz, 160);
+      // A door on a closed terrace cannot be walked to: the way ends on the street nearest to it.
+      if (!line) line = way && way.d > 1 && !clearLine(world, [way.x, way.z], [gx, gz], .36) ? [[way.x, way.z]] : [[gx, gz]]; this.door = { key, line }; } const b = this.door.line;
     // A stretch with no way round it is closed, and the search looks elsewhere.
     for (let go = 0; ; go++) { const shut = [], line = this.mend(world, tidy([...a, ...this.find(...a.at(-1), ...b[0]), ...b]), shut); let closed = 0; for (const [x, z] of shut) { const s = this.nearest(x, z, 1.5)?.seg, way = s && this.links[s.a].find(l => l.to === s.b)?.way; if (way && !way.shut) { way.shut = true; closed++; } } if (!closed || go > 2) return line; }
   }

@@ -55,3 +55,7 @@
 .mi-room footer{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
 .mi-dots{display:flex;gap:7px}.mi-dots i{width:10px;height:10px;border-radius:50%;background:color-mix(in srgb,currentColor 25%,transparent)}.mi-dots .is-on{background:var(--primary,#80d36c)}
 @media(max-height:480px){.mi-seats button{min-height:40px}.mi-seats small{display:none}.mi-room p{margin-bottom:8px}}
+
+/* A question has the bottom of the screen to itself; on a low screen its answers stand side by side. */
+.g-foot:has(.mi-ask)>:is(.g-prompt,.g-hint,.g-toasts){display:none}
+@media(max-height:480px){.mi-ask{grid-template-columns:repeat(3,1fr);width:min(560px,calc(100vw - 32px));padding:12px}.mi-ask p{grid-column:1/-1;margin-bottom:0}.g-foot:has(.mi-ask){z-index:1;max-width:none}}

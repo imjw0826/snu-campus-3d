@@ -1,4 +1,4 @@
-import { sculpt, paint } from './sculpt.js';
+import { sculpt, paint } from './sculpt.js?v=20261229-a';
 
 // Three neighbours of Gwanak: street cats, magpies and red squirrels, in metres,
 // facing +z. Every part is modelled around its own joint.

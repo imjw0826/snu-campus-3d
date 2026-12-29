@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { freeSpot, insideRing, josa, sound, standAt, store } from '../shared/kit.js';
-import { COATS, catShapes, dressCat, dressMagpie, dressSquirrel, magpieShapes, squirrelShapes } from './species.js';
+import { freeSpot, insideRing, josa, sound, standAt, store } from '../shared/kit.js?v=20261229-a';
+import { COATS, catShapes, dressCat, dressMagpie, dressSquirrel, magpieShapes, squirrelShapes } from './species.js?v=20261229-a';
 
 // Cats who live at fixed places, magpies and red squirrels who turn up nearby.
 // Walk up slowly and greet them; run at them and they leave (or, once too often, come back for you).

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Beacon, clock, escapeHtml, freeSpot, icon, metres, node, sound, standAt, store, stylesheet } from '../shared/kit.js';
-import { STORIES } from './story.js';
-import { readingRoom } from './seats.js';
+import { Beacon, clock, escapeHtml, freeSpot, icon, metres, node, sound, standAt, store, stylesheet } from '../shared/kit.js?v=20261229-a';
+import { STORIES } from './story.js?v=20261229-a';
+import { readingRoom } from './seats.js?v=20261229-a';
 
 // Story missions. They speak to the map and the animals only through events:
 // route:request / route:cancel, map:mark / map:unmark, animal:call, and they
@@ -10,7 +10,7 @@ const CHECK = 'M5 12.5l4.5 4.5L19 7.5', FLAG = 'M6 21V4m0 1h11l-2.5 4L17 13H6', 
 
 export function createMissions(ctx) {
   const { world, player, hud, events, scene } = ctx, off = [], saved = store('missions', { done: {} });
-  stylesheet(new URL('./missions.css', import.meta.url));
+  stylesheet(new URL('./missions.css?v=20261229-a', import.meta.url));
   const group = new THREE.Group(); group.name = 'missions'; scene.add(group);
   const missions = STORIES.map(s => ({ ...s, spot: standAt(world, s.at) })).filter(m => m.spot), animals = new Map();
   let run = null, talk = null, panel = null, soon = null;

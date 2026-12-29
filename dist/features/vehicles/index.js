@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { streets } from './roads.js';
-import { models } from './models.js';
-import { motor } from './sound.js';
+import { streets } from './roads.js?v=20261229-a';
+import { models } from './models.js?v=20261229-a';
+import { motor } from './sound.js?v=20261229-a';
 
 // Width radius, half length, maximum speed, acceleration, steering, camera distance and height.
 const types = {
@@ -97,6 +97,20 @@ export function createVehicles({ scene, world, player, input, hud, events, lite 
     return false;
   }
 
+  // A parked vehicle must be able to pull out: straight ahead, nothing in the way and no steep step.
+  function wayOut(v, x, z, yaw) {
+    const step = 0.2;
+    let h = world.heightAt(x, z);
+    for (let t = step; t < v.half + 6; t += step) {
+      const nx = x + sin(yaw) * t,
+        nz = z + cos(yaw) * t,
+        y = world.heightAt(nx, nz);
+      if (abs(y - h) > 0.18 || blocked(v, nx, nz, yaw)) return false;
+      h = y;
+    }
+    return true;
+  }
+
   // Place a small rental bay alongside the closest street, testing both verges.
   const road = map.nearest(p.x, p.z, true);
   function park(kind, along) {
@@ -115,13 +129,16 @@ export function createVehicles({ scene, world, player, input, hud, events, lite 
       }
     }
     const side = road && (p.x - road.x) * cos(yaw) - (p.z - road.z) * sin(yaw) < 0 ? -1 : 1;
-    for (const shift of [0, 3, -3, 7, -7, 12, -12, 18, -18])
+    for (const shift of [0, 3, -3, 7, -7, 12, -12, 18, -18, 25, -25, 33, -33, 42, -42])
       for (const sign of [side, -side]) {
         const lateral = sign * ((road?.e.half || 2) + radius + 0.28);
         const x = (road?.x ?? p.x) + cos(yaw) * lateral + sin(yaw) * (along + shift);
         const z = (road?.z ?? p.z) - sin(yaw) * lateral + cos(yaw) * (along + shift);
         const angle = yaw - sign * (kind === 'bus' ? 0.38 : kind === 'car' ? 0.49 : 0.79);
-        if (hypot(x - p.x, z - p.z) < radius + 0.5 || blocked({ radius, half }, x, z, angle)) continue;
+        const body = { radius, half };
+        if (fleet.some((o) => distance(o, x, z) < half + 1.6)) continue;
+        if (hypot(x - p.x, z - p.z) < radius + 0.5 || blocked(body, x, z, angle) || !wayOut(body, x, z, angle))
+          continue;
         add(kind, { x, z, yaw: angle });
         return;
       }
@@ -192,7 +209,7 @@ export function createVehicles({ scene, world, player, input, hud, events, lite 
       nz = v.z + cos(yaw) * v.v * dt;
     if (
       abs(world.heightAt(nx, nz) - world.heightAt(v.x, v.z)) > 0.22 + abs(v.v) * dt * 0.44 ||
-      blocked(v, nx, nz, yaw)
+      (blocked(v, nx, nz, yaw) && !blocked(v, v.x, v.z, v.yaw))
     ) {
       v.v = 0;
       return;

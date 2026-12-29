@@ -1,4 +1,4 @@
-import { icon, node, sound } from '../shared/kit.js';
+import { icon, node, sound } from '../shared/kit.js?v=20261229-a';
 
 // The reading room, shown inside the pause menu: a seat opens for a moment; take it before the others do.
 const SEAT = 'M8 4h8l-1 8H9L8 4ZM7 12h10v3H7zM8 15v5M16 15v5', PERSON = 'M12 4a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 12 4ZM5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5', NEED = 3;

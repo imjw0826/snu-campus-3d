@@ -1,11 +1,11 @@
-import { campus as data, profiles, photos } from './data/map-data.js?v=20261225-d';
-import { CampusRenderer } from './renderer.js?v=20261225-d';
-import { WalkHud } from './walk-hud.js?v=20261225-d';
-import { lite } from './device.js?v=20261225-d';
-import { quality } from './look.js?v=20261225-d';
-import { loadNative } from './native.js?v=20261225-d';
-import { loadGame, Game } from './game/main.js';
-import { estimatedModels, modelKey } from './building-structures.js?v=20261225-d';
+import { campus as data, profiles, photos } from './data/map-data.js?v=20261229-a';
+import { CampusRenderer } from './renderer.js?v=20261229-a';
+import { WalkHud } from './walk-hud.js?v=20261229-a';
+import { lite } from './device.js?v=20261229-a';
+import { quality } from './look.js?v=20261229-a';
+import { loadNative } from './native.js?v=20261229-a';
+import { loadGame, Game } from './game/main.js?v=20261229-a';
+import { estimatedModels, modelKey } from './building-structures.js?v=20261229-a';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);

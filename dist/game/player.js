@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PACE } from './config.js';
+import { PACE } from './config.js?v=20261229-a';
 
 const GRAVITY = 20, JUMP = 6.6, SEAT = { pose: 'sit', seat: [0, 0, 0], view: { distance: 7, height: 1.9, fov: 64 } };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), AHEAD = new THREE.Vector3(), SPOT = new THREE.Vector3(), LAST = new THREE.Vector3();

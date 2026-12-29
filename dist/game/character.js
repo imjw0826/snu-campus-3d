@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pictureTexture, lampLit } from '../surface.js?v=20261225-d';
+import { pictureTexture, lampLit } from '../surface.js?v=20261229-a';
 
 // The student you play. Body and walking come from Microsoft Rocketbox (MIT);
 // the outfit (assets/hero.webp), the backpack and all other poses are our own.
@@ -21,7 +21,7 @@ async function unpack(url) {
   return head[0] === 0x1f && head[1] === 0x8b ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
 }
 let files;
-export const loadCharacter = () => files ||= Promise.all([unpack(new URL('./assets/hero.bin.gz', import.meta.url)), pictureTexture(new URL('./assets/hero.webp', import.meta.url))]).catch(e => { files = null; throw e; });
+export const loadCharacter = () => files ||= Promise.all([unpack(new URL('./assets/hero.bin.gz?v=20261229-a', import.meta.url)), pictureTexture(new URL('./assets/hero.webp?v=20261229-a', import.meta.url))]).catch(e => { files = null; throw e; });
 
 export class Character {
   constructor([buffer, picture]) {

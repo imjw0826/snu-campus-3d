@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Kit, PAT, random } from './mesh-kit.js?v=20261225-d';
-import { lite } from './device.js?v=20261225-d';
-import { SURFACE_GLSL, attach, lampLit } from './surface.js?v=20261225-d';
+import { Kit, PAT, random } from './mesh-kit.js?v=20261229-a';
+import { lite } from './device.js?v=20261229-a';
+import { SURFACE_GLSL, attach, lampLit } from './surface.js?v=20261229-a';
 
 // Leaves are cut-out cards: one sheet holds a spray of each leaf type, put
 // together from photographed leaves and twigs (Poly Haven, CC0), and crowns are

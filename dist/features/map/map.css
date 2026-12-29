@@ -28,6 +28,7 @@
 .gm-goal strong{font-size:18px;font-weight:600;letter-spacing:-.02em}
 .gm-goal span{font-size:13px;color:var(--muted-foreground,#697066);font-variant-numeric:tabular-nums}
 .gm-goal p{margin:6px 0 0;font-size:14px;line-height:1.55;word-break:keep-all;text-wrap:pretty}
+.g-sheet .gm-goal p{color:inherit}
 .gm-goal>div{display:flex;gap:8px;margin-top:12px}
 .gm-goal button{height:42px;padding:0 20px;border:0;border-radius:999px;font-size:14px;font-weight:600;transition:transform var(--duration-quick,150ms) ease}
 .gm-goal button:active{transform:scale(.97)}

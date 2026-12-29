@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Beacon, clock, escapeHtml, icon, insideRing, metres, node, reduced, standAt, store, stylesheet, sound } from '../shared/kit.js';
-import { AREA, Chart, trace } from './draw.js';
-import { Line, RouteGraph } from './route.js';
-import { KINDS, SPOTS } from './spots.js';
+import { Beacon, clock, escapeHtml, icon, insideRing, metres, node, reduced, standAt, store, stylesheet, sound } from '../shared/kit.js?v=20261229-a';
+import { AREA, Chart, trace } from './draw.js?v=20261229-a';
+import { Line, RouteGraph } from './route.js?v=20261229-a';
+import { KINDS, SPOTS } from './spots.js?v=20261229-a';
 
 // Minimap, full map with search and guidance, and the collection of visited places.
 //
@@ -16,8 +16,8 @@ const MARKS = { mission: '#e8912d', goal: '#e8912d', item: '#e8912d', animal: '#
 
 export async function createMap(ctx) {
   const { world, player, hud, events, scene, input } = ctx, lite = !!ctx.lite, off = [];
-  stylesheet(new URL('./map.css', import.meta.url));
-  const land = world.land || (await import('../../data/map-data.js?v=20261225-d')).campus.land;
+  stylesheet(new URL('./map.css?v=20261229-a', import.meta.url));
+  const land = world.land || (await import('../../data/map-data.js?v=20261229-a')).campus.land;
   const chart = new Chart(world, land), saved = store('places', { seen: {} }), marks = new Map(), codex = new Map();
   const spots = SPOTS.map(s => { const p = standAt(world, s.at); return p && { ...s, x: p.x, z: p.z, building: p.building }; }).filter(Boolean);
   let graph = null, route = null, along = 0, stray = 0, wait = 0, look = 0, mini = 0, tick = 0, open = null; const eye = new THREE.Vector3();
@@ -28,7 +28,7 @@ export async function createMap(ctx) {
   chevrons.count = 0; chevrons.frustumCulled = false; chevrons.renderOrder = 5; const beacon = new Beacon(LINE); group.add(chevrons, beacon.group);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), at = {}, heights = new Map();
   const riding = () => player.mode === 'ride';
-  function plan() { graph ||= new RouteGraph(world.roads, world); const p = player.position; route.line = new Line(riding() ? graph.find(p.x, p.z, route.x, route.z, true) : graph.walk(world, p.x, p.z, route.x, route.z)); route.riding = riding(); along = stray = 0; heights.clear(); }
+  function plan() { graph ||= new RouteGraph(world.roads, world); const p = player.position; route.line = new Line(riding() ? graph.find(p.x, p.z, route.x, route.z, true) : graph.walk(world, p.x, p.z, route.x, route.z)); route.riding = riding(); if (!route.riding) { const [x, z] = route.line.points.at(-1); if (Math.hypot(x - route.x, z - route.z) > 3) { Object.assign(route, { x, z, name: `${route.name} 근처` }); beacon.put(world, x, z); } } along = stray = 0; heights.clear(); }
   function guide(goal) {
     route = { name: '고른 위치', radius: 9, ...goal }; plan(); beacon.put(world, route.x, route.z); events.emit('route:set', { x: route.x, z: route.z, name: route.name, length: route.line.length }); open?.refresh();
   }
