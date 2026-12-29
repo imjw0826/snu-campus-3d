@@ -1,0 +1,187 @@
+"""OSM 길 → 이어진 도로망과 노드 높이. 표고면·표고점·경사 태그·계단 단수로 최적화한다."""
+from common import *
+import scipy.sparse as sp, scipy.sparse.linalg as sl, pickle, collections
+from scipy.ndimage import map_coordinates
+from scipy.spatial import cKDTree
+from shapely.geometry import LineString, Polygon, Point, box
+from shapely.ops import unary_union
+from shapely import STRtree, prepare
+import shapely
+E = osm(); dem = np.load(W + 'dem.npz'); H = dem['H']; ST = float(dem['step']); dx, dz = float(dem['x0']), float(dem['z0'])
+def base(p): p = np.atleast_2d(p); return map_coordinates(H, [(p[:, 1] - dz) / ST, (p[:, 0] - dx) / ST], order=1, mode='nearest')
+c, f, _ = campus()
+BLD = [dict(id=b['id'], number=b.get('number'), name=b['name'], parent=b.get('parent'), h=b['height'], poly=Polygon([f(p) for p in b['footprint']], [[f(p) for p in h] for h in b.get('holes', [])]).buffer(0)) for b in c['buildings']]
+TOP = [b for b in BLD if not b['parent']]
+WALK = {'footway', 'path', 'steps', 'pedestrian', 'cycleway', 'track'}
+def lanes(t):
+    try: return int(t.get('lanes', 0))
+    except ValueError: return 0
+WIDTH = {}  # 사진·항공사진을 눈으로 보고 고친 폭: way id → m
+exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read())
+def width(e):
+    t = e['tags']; h = t['highway']; n = lanes(t)
+    if e['id'] in WIDTH: return WIDTH[e['id']]
+    if t.get('width'):
+        try: return max(1.6, float(t['width'].split()[0]))
+        except ValueError: pass
+    if h == 'steps': return 3.0
+    if h == 'path': return 1.7
+    if h == 'footway': return 2.6 if t.get('footway') in ('sidewalk', 'crossing') else 2.6
+    if h == 'pedestrian': return 6.0
+    if h in ('cycleway', 'track'): return 3.0
+    if n: return n * 3.15 + .6
+    return {'service': {'parking_aisle': 5.5, 'driveway': 4.5}.get(t.get('service'), 6.0), 'residential': 6.0, 'living_street': 5.0, 'unclassified': 6.0, 'tertiary': 7.0, 'secondary': 13, 'primary': 13, 'trunk': 10, 'construction': 6}.get(h, 6.5 if h.endswith('_link') else 6.0)
+region = box(X0 - 40, Z0 - 40, X1 + 40, Z1 + 40)
+ways = []
+for e in E:
+    t = e.get('tags', {})
+    if e['type'] != 'way' or 'highway' not in t or 'p' not in e or t.get('indoor') == 'yes' or e['id'] in DROP: continue
+    if t.get('area') == 'yes' and e['nodes'][0] == e['nodes'][-1]: continue
+    h = t['highway']
+    if h in ('construction', 'proposed', 'elevator', 'platform'): continue
+    if t.get('tunnel') == 'yes' and h not in WALK and (h.startswith('trunk') or t.get('layer', '0') in ('-1', '-2', '-3')) and e['id'] not in KEEP: continue  # 지하 고속도로
+    if not LineString(e['p']).intersects(region): continue
+    ways.append(dict(id=e['id'], type=h, t=t, nodes=list(e['nodes']), p=[tuple(q) for q in e['p']], w=width(e), walk=h in WALK, bridge=t.get('bridge') not in (None, 'no') and e['id'] not in GROUNDED, passage=t.get('tunnel') == 'building_passage' or t.get('covered') == 'yes' or e['id'] in PASSAGE))
+for i, (pts, w, typ, extra) in enumerate(ADD): ways.append(dict(id=-1000 - i, type=typ, t=dict(highway=typ, **extra), nodes=[None] * len(pts), p=[tuple(map(float, q)) for q in pts], w=w, walk=typ in WALK, bridge=bool(extra.get('bridge')), passage=bool(extra.get('passage'))))
+# --- 노드 정리: 추가한 길의 끝은 가장 가까운 기존 노드에 붙인다
+nid = {}; 
+for w in ways:
+    for n, p in zip(w['nodes'], w['p']):
+        if n is not None: nid[n] = p
+fresh = -1
+if any(None in w['nodes'] for w in ways):
+    ks = list(nid); tr = cKDTree([nid[k] for k in ks])
+    for w in ways:
+        for i, n in enumerate(w['nodes']):
+            if n is None:
+                d, j = tr.query(w['p'][i])
+                if d < 2.5: w['nodes'][i] = ks[j]; w['p'][i] = nid[ks[j]]
+                else: fresh -= 1; w['nodes'][i] = fresh; nid[fresh] = w['p'][i]
+# --- 끊긴 끝 잇기: 막다른 보행로 끝이 다른 길에서 가까우면(건물 사이를 지나지 않고) 연결선을 넣는다
+deg = collections.Counter(n for w in ways for n in w['nodes']); 
+btree = STRtree([b['poly'] for b in TOP])
+lines = [LineString(w['p']) for w in ways]; ltree = STRtree(lines); joined = 0
+for wi, w in list(enumerate(ways)):
+    for end in (0, -1):
+        n = w['nodes'][end]; p = w['p'][end]
+        if deg[n] != 1 or not (X0 < p[0] < X1 and Z0 < p[1] < Z1) or w['bridge']: continue
+        P = Point(p); best = None
+        for j in ltree.query(P.buffer(9)):
+            if j == wi or ways[j]['bridge']: continue
+            L = lines[j]; d = L.distance(P)
+            if d < 9 and (best is None or d < best[0]):
+                q = L.interpolate(L.project(P)); s = LineString([p, (q.x, q.y)])
+                if any(TOP[b]['poly'].intersection(s).length > .3 for b in btree.query(s)): continue
+                best = (d, j, (q.x, q.y))
+        if best and best[0] > .05:
+            d, j, q = best; v = ways[j]
+            k = min(range(len(v['p'])), key=lambda i: math.dist(v['p'][i], q))
+            if math.dist(v['p'][k], q) < 1.2: m, q = v['nodes'][k], v['p'][k]
+            else:
+                s = lines[j].project(Point(q)); acc = 0
+                for k in range(1, len(v['p'])):
+                    acc += math.dist(v['p'][k - 1], v['p'][k])
+                    if acc >= s: break
+                fresh -= 1; m = fresh; nid[m] = q; v['nodes'].insert(k, m); v['p'].insert(k, q)
+            if w['type'] != 'steps' and math.dist(p, q) < 9:
+                (w['nodes'].append(m), w['p'].append(q)) if end == -1 else (w['nodes'].insert(0, m), w['p'].insert(0, q)); deg[m] += 1; deg[n] += 1; lines[wi] = LineString(w['p'])
+            else: ways.append(dict(id=-5000 - joined, type='footway', t={'highway': 'footway'}, nodes=[n, m], p=[p, q], w=min(w['w'], 2.6), walk=True, bridge=False, passage=False)); deg[n] += 1; deg[m] += 1; lines.append(LineString([p, q]))
+            joined += 1
+print('ways', len(ways), 'joined ends', joined)
+# --- 곡선화: 차도의 꺾인 점을 노드를 지나는 centripetal Catmull-Rom으로 잇는다
+def curve(P, on, step=3.0):
+    P = np.array(P, float); out = [tuple(P[0])]; idx = [0]
+    for i in range(len(P) - 1):
+        a, b = P[i], P[i + 1]; L = np.hypot(*(b - a)); n = max(1, int(math.ceil(L / step)))
+        ta = P[i - 1] if i and on else 2 * a - b; tb = P[i + 2] if i + 2 < len(P) and on else 2 * b - a
+        def ang(u, v): u, v = u / (np.hypot(*u) + 1e-9), v / (np.hypot(*v) + 1e-9); return u @ v
+        ma = (b - ta) / (np.hypot(*(b - ta)) + 1e-9) * L if on and ang(a - ta, b - a) > .5 else b - a; mb = (tb - a) / (np.hypot(*(tb - a)) + 1e-9) * L if on and ang(b - a, tb - b) > .5 else b - a
+        for k in range(1, n + 1):
+            s = k / n; q = (2 * s**3 - 3 * s**2 + 1) * a + (s**3 - 2 * s**2 + s) * ma + (3 * s**2 - 2 * s**3) * b + (s**3 - s**2) * mb if on else a + (b - a) * s
+            out.append((float(q[0]), float(q[1])))
+        idx.append(len(out) - 1)
+    return out, idx
+S = {}; pts = []; 
+def sid(key, p):
+    if key not in S: S[key] = len(pts); pts.append(p)
+    return S[key]
+for w in ways:
+    q, idx = curve(w['p'], not w['bridge'] and w['type'] not in ('steps',)); at = dict(zip(idx, w['nodes']))
+    w['s'] = [sid(('n', at[i]) if i in at else ('w', w['id'], i), p) for i, p in enumerate(q)]; w['c'] = q
+pts = np.array(pts); n = len(pts); hb = base(pts); print('samples', n)
+# --- 차도 면(평면)과 보행로가 겹치는 표본은 차도 높이에 묶는다
+seg, sw = [], []
+for wi, w in enumerate(ways):
+    if w['bridge']: continue
+    for a, b in zip(w['s'], w['s'][1:]): seg.append((a, b)); sw.append(wi)
+seg = np.array(seg); sw = np.array(sw); SL = shapely.linestrings(np.stack([pts[seg[:, 0]], pts[seg[:, 1]]], 1)); stree = STRtree(SL)
+rowsA, rhs, wt = [], [], []
+def eq(terms, r, wgt): rowsA.append(terms); rhs.append(r); wt.append(wgt)
+grad = np.hypot(*np.gradient(H, ST)); gr = map_coordinates(grad, [(pts[:, 1] - dz) / ST, (pts[:, 0] - dx) / ST], order=1, mode='nearest')
+free = np.zeros(n, bool); kind = np.full(n, 9)
+for w in ways:
+    r = 9 if w['bridge'] else 0 if not w['walk'] else 1 if w['type'] == 'pedestrian' else 2 if w['type'] in ('footway', 'cycleway') else 3
+    for a in w['s']: kind[a] = min(kind[a], r)
+    if w['bridge'] or w['t'].get('tunnel') == 'yes':
+        for a in w['s'][1:-1]: free[a] = True
+inb = np.zeros(n, bool); i, j = btree.query(shapely.points(pts), predicate='within'); inb[i] = True
+for a in range(n):
+    if free[a]: continue
+    eq([(a, 1)], hb[a], (.02 if inb[a] else .12 / (1 + 6 * gr[a])) * (1.5 if kind[a] == 0 else 1))
+for w in ways:
+    s = w['s']; stiff = {0: 6, 1: 4, 2: 2.5, 3: 1.2}[0 if not w['walk'] else 1 if w['type'] == 'pedestrian' else 2 if w['type'] in ('footway', 'cycleway') else 3]
+    if w['type'] == 'steps' or w['bridge']: stiff = 8
+    for a, b, d in zip(s, s[1:], s[2:]):
+        l1, l2 = np.hypot(*(pts[b] - pts[a])), np.hypot(*(pts[d] - pts[b]))
+        if l1 > .05 and l2 > .05: m = (l1 + l2) / 2; eq([(a, 3 / l1), (b, -3 / l1 - 3 / l2), (d, 3 / l2)], 0, stiff * 3 / m if m > 1 else stiff)
+    for a, b in zip(s, s[1:]): 
+        l = max(.3, np.hypot(*(pts[b] - pts[a]))); eq([(a, 1 / l), (b, -1 / l)], 0, .15 if w['type'] != 'steps' else .02)
+    inc = w['t'].get('incline', '')
+    try: g = float(inc.strip('%')) / (100 if '%' in inc else 1)
+    except ValueError: g = None
+    if g and abs(g) <= .3:  # 진행 방향 부호가 표고면과 어긋난 태그는 버린다
+        L = LineString(w['c']).length; rise = hb[s[-1]] - hb[s[0]]
+        if L > 8 and rise * g > 0 and abs(abs(rise / L) - abs(g)) < .06:
+            for a, b in zip(s, s[1:]):
+                l = np.hypot(*(pts[b] - pts[a]))
+                if l > .3: eq([(b, 1 / l), (a, -1 / l)], g, 1.2)
+    if w['type'] == 'steps' and w['t'].get('step_count', '').isdigit():
+        k = int(w['t']['step_count']) * .155; sg = np.sign(hb[s[-1]] - hb[s[0]]) or 1; eq([(s[-1], 1), (s[0], -1)], sg * k, .8)
+# 표고점(도로 위 측량값)
+sp_ = dem['spots']; i, d = stree.query_nearest(shapely.points(sp_[:, :2]), return_distance=True, all_matches=False); used = 0
+for a, dist in zip(i.T, d):
+    q = sp_[a[0]]; sgm = seg[a[1]]
+    if dist > 5 or ways[sw[a[1]]]['type'] == 'steps': continue
+    t = np.clip(SL[a[1]].project(Point(q[:2])) / max(SL[a[1]].length, .01), 0, 1)
+    if abs(q[2] - ((1 - t) * hb[sgm[0]] + t * hb[sgm[1]])) > 3: continue
+    eq([(sgm[0], 1 - t), (sgm[1], t)], q[2], 6); used += 1
+tied = 0; pi, si = stree.query(shapely.points(pts), predicate='dwithin', distance=9.0)
+dist = shapely.distance(shapely.points(pts[pi]), SL[si]); best = {}
+for a, s, d in zip(pi, si, dist):
+    w = ways[sw[s]]; r = 0 if not w['walk'] else 1 if w['type'] == 'pedestrian' else 2 if w['type'] in ('footway', 'cycleway') else 3
+    if a in seg[s] or free[a] or r >= kind[a] or r > 1: continue
+    side = r == 0 and any(ways[q]['t'].get('footway') == 'sidewalk' for q in own[a]) if False else False
+    if d < w['w'] / 2 + .3 and (a not in best or d < best[a][1]): best[a] = (s, d)
+side = set(a for w in ways if w['t'].get('footway') == 'sidewalk' for a in w['s'])
+for a, s, d in zip(pi, si, dist):  # 차도 옆 보도는 차도와 나란히 간다
+    w = ways[sw[s]]
+    if a in side and a not in best and not w['walk'] and d < w['w'] / 2 + 4.5 and not free[a] and abs(hb[a] - hb[seg[s][0]]) < 2.5: best[a] = (s, d + 100)
+for a, (s, d) in best.items():
+    u, v = seg[s]; t = np.clip(SL[s].project(Point(pts[a])) / max(SL[s].length, .01), 0, 1); eq([(a, 1), (u, t - 1), (v, -t)], 0, 5 if d < 100 else 2.5); tied += 1
+r = [k for k, q in enumerate(rowsA) for _ in q]; cidx = [a for q in rowsA for a, _ in q]; v = [b for q in rowsA for _, b in q]
+A = sp.csr_matrix((v, (r, cidx)), (len(rowsA), n)); wt = np.array(wt); rhs = np.array(rhs, float); extra = []
+for it in range(6):
+    WD = sp.diags(wt**2 if False else wt); K = (A.T @ WD @ A + sp.identity(n) * 1e-7).tocsc(); h = sl.spsolve(K, A.T @ (WD @ rhs))
+    # 경사 한도: 차도 17%, 보행로 22%를 넘으면 그 구간을 한도로 당긴다
+    A2, R2, W2 = [], [], []; over = 0
+    for w in ways:
+        lim = .165 if not w['walk'] else .16 if w['type'] == 'pedestrian' else .2 if w['type'] in ('footway', 'cycleway') else .75 if w['type'] == 'steps' else .55
+        for a, b in zip(w['s'], w['s'][1:]):
+            l = np.hypot(*(pts[b] - pts[a])); g = (h[b] - h[a]) / l if l > .3 else 0
+            if abs(g) > lim: A2.append([(b, 1 / l), (a, -1 / l)]); R2.append(np.sign(g) * lim * .97); W2.append(25 * (it + 1)); over += 1
+    print('iter', it, 'over limit', over)
+    if not A2 or it == 5: break
+    k0 = A.shape[0]; r = [k for k, q in enumerate(A2) for _ in q]; A = sp.vstack([A, sp.csr_matrix(([b for q in A2 for _, b in q], (r, [a for q in A2 for a, _ in q])), (len(A2), n))]).tocsr(); rhs = np.r_[rhs, R2]; wt = np.r_[wt, W2]
+print('spots used', used, 'tied', tied, 'road-dem |d| median/95%', np.median(np.abs(h - hb)[kind == 0]), np.percentile(np.abs(h - hb)[kind == 0], 95))
+for w in ways: w['h'] = [float(h[a]) for a in w['s']]
+pickle.dump(dict(ways=ways, pts=pts, h=h, buildings=BLD), open(W + 'net.pkl', 'wb'))
