@@ -1,0 +1,799 @@
+"""Local X/Z coordinates refer to the survey box of each hall, in metres."""
+
+import shapely as geo
+from mesh import Mesh, edges
+
+IVORY = "dedbd0"
+ROOF = "898a80"
+GLASS = "506f76"
+
+
+def rail(m, e, y, d, metal=IVORY):
+    e.box(m, e.w / 2, y + 1, d, e.w + 0.08, 0.145, 0.13, metal)
+    if m.lod:
+        return
+    e.box(m, e.w / 2, y + 0.46, d, e.w, 0.046, 0.05, metal)
+    count = max(1, round(e.w / 1.62))
+    for j in range(count):
+        e.box(m, j * e.w / count, y + 0.5, d, 0.096, 1, 0.11, metal)
+
+
+def column(m, x, z, h, r=0.52, col="c2bfb1"):
+    m.block(geo.Point(m.axis.xy(x, z)).buffer(r, quad_segs=3 if m.lod else 6), -8, h, col)
+
+
+def window_bay():
+    # Deep, weathered concrete reveals of the library.
+    a = Mesh()
+    frame = "a18e75"
+    a.box(0, 0.48, 0.055, 0.95, 0.56, 0.1, "40585a")
+    a.box(0, 0.5, 0.127, 0.027, 0.56, 0.08, "473f33")
+    a.box(0, 0.64, 0.125, 0.95, 0.025, 0.07, "756b5c")
+    a.box(-0.48, 0.5, 0.49, 0.065, 1, 0.98, frame)
+    a.box(-0.44, 0.5, 0.29, 0.052, 0.53, 0.55, "847969")
+    a.box(0, 0.25, 0.33, 0.93, 0.076, 0.65, "787367")
+    a.box(0, 0.79, 0.35, 0.94, 0.07, 0.69, "736858")
+    for s in (-1, 1):
+        a.box(s * 0.225, 0.506, 0.114, 0.407, 0.393, 0.019, "70938b" if s < 0 else "668783")
+    return a
+
+
+def library(m):
+    p = m.p
+    # Cantilever the full stack over a dark recessed base. Keep the mapped crossing clear.
+    m.base(p.intersection(m.rect(-1, 0, 84, 65)), 7.1, 2.5)
+    for e in edges(p):
+        if e.w < 6:
+            continue
+        bays = max(1, round(e.w / 8))
+        for j in range(bays):
+            u = (j + 0.5) * e.w / bays
+            if m.cut.distance(geo.Point(e.xy(u, -2.15))) > 0.95:
+                e.box(m, u, -0.35, -2.15, 1.28, 15, 1.32, "a39682")
+    m.block(p, 7.1, 26.45, "877868", ROOF)
+    for e in edges(p):
+        n = max(1, round(e.w / 3.17))
+        for k in range(4):
+            y = 7.1 + k * 4.82
+            e.box(m, e.w / 2, y + 1.05, 0.49, e.w + 0.13, 2.03, 1.18, "a28e77")
+            e.box(m, e.w / 2, y + 2.03, 0.6, e.w + 0.21, 0.17, 1.36, "bba88e")
+            if m.lod:
+                e.box(m, e.w / 2, y + 3.27, 0.09, e.w, 2.27, 0.16, "516764")
+            else:
+                for j in range(n):
+                    m.instance(
+                        "library",
+                        window_bay,
+                        e,
+                        (j + 0.5) * e.w / n,
+                        y + 0.92,
+                        0.01,
+                        e.w / n,
+                        4.83,
+                    )
+                    e.box(m, j * e.w / n, y + 1.03, 1.09, 0.024, 1.83, 0.03, "897e70")
+        e.box(m, e.w / 2, 26.51, 0.48, e.w + 0.15, 2.1, 1.21, "b09e88")
+        e.box(m, e.w / 2, 27.64, 0.53, e.w + 0.25, 0.19, 1.41, "d0c1aa")
+    m.cap(p, 27.58, ROOF)
+    for x in (-22, 20):
+        m.slab(x, 29, 1, 21, 3.1, 18, "d4d1c6")
+        m.slab(x, 30.62, 1, 21.6, 0.2, 18.5, IVORY)
+    for x, z in [(-45, 17), (43, -14)]:
+        m.slab(x, 18, z, 5.5, 20.4, 6, "908373")
+        for k in range(4):
+            m.slab(x, 10.2 + 4.8 * k, z + 3.08, 2.8, 2, 0.2, "484640")
+    m.slab(-12, 5.65, -37, 18, 0.83, 12, "bcae98")
+    m.slab(-12, -1.28, -41.4, 1.36, 13.1, 1.36, "a99c8a")
+    m.entry(13)
+
+
+def humanities(m):
+    p = m.p
+    n = m.n
+    wall = "806c5f" if n not in ("36", "37") else "805c50"
+    h = 15.6 if n not in ("36", "37") else 18.9
+    count = 4 if n not in ("36", "37") else 5
+    m.block(p.difference(m.cut), -8, 3.85, wall)
+    m.block(p, 3.85, h, wall, ROOF)
+    for e in edges(p):
+        if e.w < 3:
+            continue
+        if e.w < 15:
+            e.box(m, 0.24, h / 2, 0.37, 0.47, h, 0.74, IVORY)
+            for k in range(count):
+                e.box(m, e.w / 2, k * h / count, 0.22, e.w, 0.43, 0.56, IVORY)
+            if n == "36":
+                for k in range(count):
+                    e.box(m, e.w * 0.53, k * h / count + 2.15, 0.15, e.w * 0.52, 1.56, 0.32, GLASS)
+            continue
+        bays = max(1, round(e.w / 6.45))
+        w = e.w / bays
+        for j in range(bays + 1):
+            u = w * j
+            bottom = 3.85 if m.cut.distance(geo.Point(e.xy(u))) < 0.65 else 0
+            e.box(m, u, (h + bottom) / 2, 0.33, 0.45, h - bottom, 0.75, IVORY)
+            if n in ("36", "37") and not m.lod:
+                m.beam(e.pt(u, h - 1.45, 0.37), e.pt(u, h, 1.31), 0.39, 0.44, IVORY)
+        for k in range(count):
+            y = k * h / count
+            if k or not m.cut.intersects(geo.LineString([e.xy(0), e.xy(e.w)])):
+                e.box(m, e.w / 2, y + 0.17, 0.38, e.w + 0.23, 0.51, 0.87, IVORY)
+            for j in range(bays):
+                if k == 0 and m.cut.intersects(geo.LineString([e.xy(j * w), e.xy((j + 1) * w)])):
+                    continue
+                u = (j + 0.5) * w
+                width = w * (0.66 if k == count - 1 and n != "36" else 0.88)
+                height = 1.14 if k == count - 1 and n != "36" else 1.76
+                e.box(m, u, y + 2.36, 0.09, width, height, 0.15, "455e63")
+                if m.lod:
+                    continue
+                for t in (-0.5, -0.25, 0, 0.25, 0.5):
+                    e.box(m, u + t * width, y + 2.36, 0.2, 0.075, height, 0.1, "b0ada1")
+                e.box(m, u, y + 2.36 - height / 2, 0.23, width + 0.15, 0.12, 0.47, "b1aa9b")
+    m.block(p.buffer(1.45, join_style=2), h, h + 0.52, IVORY, ROOF)
+    for e in edges(p.buffer(0.82, join_style=2)):
+        rail(m, e, h + 0.52, 0)
+    if n == "1":
+        m.slab(-28, 8.58, 8.25, 5.65, 17.16, 5.74, "5a9290")
+        for j in range(5):
+            m.slab(-28, 3.7 * j, 8.25, 5.86, 0.32, 5.94, IVORY)
+        for y in (4, 7.9):
+            m.slab(31.25, y, 2, 3.25, 0.33, 8.8, IVORY)
+            m.slab(32.79, y + 0.57, 2, 0.21, 1.1, 8.8, IVORY)
+    if n == "37":
+        m.slab(-38.83, 9.48, 0, 0.94, 19, 26.4, "cecabe")
+        m.slab(-39.42, 9.46, -3, 0.27, 18.86, 15, "745548")
+        for y in (3.8, 7.6, 11.4, 15.2):
+            m.slab(-39.62, y, -3, 0.47, 0.52, 15, IVORY)
+            m.slab(-39.7, y - 1.64, -2.7, 0.19, 1.65, 9.7, GLASS)
+        m.slab(35.45, 10.8, 11.45, 7.42, 21.6, 5.22, IVORY)
+        for i in range(6):
+            m.slab(0, 10.2 + i * 0.16, 13.85, 77, 0.09, 1.29, "544d47")
+    if n == "36":
+        # Projecting white stair head and cut-back lower corner.
+        m.slab(-29.2, 9.8, 7, 4.3, 19.6, 8.3, "d9d9d5")
+        m.slab(-28.7, 16.5, 10, 5.4, 6, 11, IVORY)
+        for j in range(5):
+            m.slab(-31.43, 2.1 + j * 3.78, 6.7, 0.19, 1.54, 3.65, "415053")
+        m.span((-31.3, 13.6, 15.5), (-31.3, 10.9, 10.9), 0.28, 0.22, "aaa69a")
+    m.entry()
+
+
+def archive(m):
+    # The raised reading pavilion sits on a planted one-storey archive podium.
+    m.block(m.p, -8, 4.5, "716f68", "98988a")
+    for e in edges(m.p):
+        e.box(m, e.w / 2, 4.82, 0, e.w, 0.68, 0.42, "6e6d65")
+        rail(m, e, 5.14, 0, "605f55")
+        if e.w > 16:
+            e.box(m, e.w / 2, 1.73, 0.15, e.w * 0.86, 2.98, 0.25, "39474a")
+            for i in range(2, int(e.w) - 1, 3):
+                e.box(m, i, 1.75, 0.34, 0.18, 3.5, 0.3, "97968b")
+    m.slab(15, 3.46, -29.6, 34, 0.76, 4.4, "797671")
+    m.slab(32, 3.74, 4, 9, 0.56, 25, "797671")
+    m.slab(-20, 6.4, 16, 23, 4, 21, "938d82")
+    m.slab(-20, 8.52, 16, 24, 0.37, 22, "5c5c55")
+    for x in (-27, -21, -15):
+        m.slab(x, 8.88, 16, 3.6, 0.55, 15, "799997")
+    m.slab(6, 7.7, 0, 20, 6.4, 24, "525854")
+    for x in (-6, 6, 18):
+        for z in (-17, -7, 7, 17):
+            column(m, x, z, 11, 0.88, "c1bdae")
+    for y, h, w, d, col in [
+        (10.2, 1.8, 33, 45, "635f59"),
+        (11.1, 1.35, 32, 44, "36484b"),
+        (12.36, 1.28, 33, 45, "746e65"),
+        (14.3, 2.7, 31, 43, "38474b"),
+    ]:
+        p = m.rect(6, 0, w - 4, d - 4).buffer(2, quad_segs=6)
+        m.block(p, y - h / 2, y + h / 2, col)
+        if y == 14.3:
+            for e in edges(p):
+                for i in range(int(e.w)):
+                    e.box(m, i, 14.3, 0.12, 0.12, 2.7, 0.26, "9a8f7c")
+    for j in range(3):
+        m.slab(6, 15.8 + j * 0.36, 0, 34 + 2 * j, 0.39, 46 + 2 * j, "625f56")
+
+    # Hipped roof with both cambered rafters and swept corner eaves.
+    def roofpoint(s, t, v):
+        x, z = s * 21, t * 27
+        ridge = 6 * t
+        return m.axis.pt(
+            6 + x * (1 - v),
+            17.25 + 5.4 * v * v + 1.65 * (abs(s * t) ** 4) * (1 - v) ** 3,
+            z * (1 - v) + ridge * v,
+        )
+
+    for side in range(4):
+
+        def pt(u, v, side=side):
+            s, t = [(u, -1), (1, u), (-u, 1), (-1, -u)][side]
+            return roofpoint(s, t, v)
+
+        steps = 12 if m.lod else 42
+        for i in range(steps):
+            a, b = 2 * i / steps - 1, 2 * (i + 1) / steps - 1
+            for j in range(6):
+                u, v = j / 6, (j + 1) / 6
+                m.quad(pt(a, u), pt(b, u), pt(b, v), pt(a, v), "565754" if i % 2 else "595b58")
+            m.beam(pt(a, 0), pt(b, 0), 0.85, 0.56, "484946")
+            if not m.lod:
+                for j in range(6):
+                    m.beam(pt(a, j / 6), pt(a, (j + 1) / 6), 0.075, 0.095, "74736c")
+        for j in range(6):
+            m.beam(pt(1, j / 6), pt(1, (j + 1) / 6), 0.37, 0.42, "454944")
+    m.slab(6, 22.7, 0, 0.52, 0.51, 12.8, "444743")
+    for x, z, w, d in [(7, -24, 34, 5), (27, 3, 5, 32), (-18, -6, 12, 15)]:
+        m.slab(x, 4.74, z, w, 0.47, d, "737e51")
+
+
+def shutters():
+    a = Mesh()
+    a.box(0, 0.5, 0, 1, 1, 0.12, "866746")
+    for i in range(15):
+        y = (i + 0.15) / 15
+        a.quad(
+            (-0.5, y, 0.075), (0.5, y, 0.075), (0.5, y + 0.043, 0.165), (-0.5, y + 0.043, 0.165), "c19d6e"
+        )
+    for s in (-1, 1):
+        a.box(0.479 * s, 0.5, 0.12, 0.042, 1, 0.18, "a5875d")
+    return a
+
+
+def research(m):
+    p = m.p
+    foot = (
+        p.buffer(-1.75, join_style=2)
+        .difference(m.rect(11, -39, 39, 18))
+        .difference(m.rect(-14, 40, 36, 17))
+    )
+    m.base(foot, 7.35)
+    m.block(p, 7.35, 26.8, "8c887e", ROOF)
+    for x in (-22, -8, 7, 23):
+        for z in (-43, -35):
+            column(m, x, z, 7.6, 0.59)
+    for x in (-25, -16, -7, 2):
+        for z in (34, 44):
+            column(m, x, z, 7.6, 0.59)
+    # The front deck opens around the stair, which stays under the overhang.
+    m.slab(-12, 4.35, 36.4, 34, 0.57, 5.8, "aaa499")
+    for x, w in ((-17.5, 23), (3, 4)):
+        m.slab(x, 4.35, 42.9, w, 0.57, 7.2, "aaa499")
+        m.slab(x, 4.73, 45, w, 0.23, 2.7, "738554")
+    m.slab(9, 4.28, -38, 42, 0.58, 17, "b5aea2")
+    m.slab(10, 4.63, -44, 39, 0.18, 3, "809569")
+    for e in edges(p):
+        x, z = e.xy(e.w / 2)
+        a = m.axis
+        u, v = (x - a.x) * a.c + (z - a.z) * a.s, (z - a.z) * a.c - (x - a.x) * a.s
+        if e.w < 3:
+            continue
+        if (u > 26 and v < -30) or (u < -26 and v > 30):
+            e.box(m, e.w / 2, 17.05, 0.23, e.w, 19.4, 0.55, "98744d")
+            if not m.lod:
+                for j in range(round(e.w / 0.23)):
+                    e.box(m, 0.115 + j * 0.23, 17.05, 0.61, 0.095, 19.4, 0.21, "b69b74")
+            for y in (7.55, 26.65):
+                e.box(m, e.w / 2, y, 0.63, e.w + 0.82, 0.58, 1.4, IVORY)
+            for j in (0, e.w):
+                e.box(m, j, 17, 0.66, 0.52, 19.7, 1.4, IVORY)
+            continue
+        bays = max(1, round(e.w / 3.75))
+        w = e.w / bays
+        outside = abs(v) > 44 or abs(u) > 25
+        if m.lod:
+            for k in range(5):
+                y = 7.35 + 3.89 * k
+                m.quad(
+                    e.pt(0, y + 0.45, 0.1),
+                    e.pt(e.w, y + 0.45, 0.1),
+                    e.pt(e.w, y + 3.75, 0.1),
+                    e.pt(0, y + 3.75, 0.1),
+                    "627478",
+                )
+            if outside:
+                for j in range(bays):
+                    e.box(m, (j + 0.32) * w, 17, 0.35, w * 0.35, 19.3, 0.42, "aa8659")
+            continue
+        for k in range(5):
+            y = 7.35 + 3.89 * k
+            e.box(m, e.w / 2, y + 0.18, 0.64, e.w + 0.12, 0.4, 1.63, "d7cebb")
+            e.box(m, e.w / 2, y + 2, 0.12, e.w, 3.52, 0.21, "58717a")
+            if outside:
+                rail(m, e, y + 0.36, 1.36, "918677")
+            for j in range(bays):
+                e.box(m, j * w, y + 2, 0.58, 0.21, 3.49, 1.17, "bab4a7")
+                if outside:
+                    center = (j + 0.31 + 0.36 * ((j + k) % 2)) * w
+                    m.instance("shutter", shutters, e, center, y + 0.39, 1.08, w * 0.43, 3.39)
+                e.box(m, (j + 0.5) * w, y + 2, 0.29, 0.09, 3.4, 0.19, "c2c0b9")
+                e.box(m, (j + 0.5) * w, y + 2.96, 0.29, w, 0.075, 0.19, IVORY)
+        e.box(m, e.w / 2, 26.98, 0.5, e.w + 0.2, 0.77, 1.92, IVORY)
+    for z in (-29, -1, 27):
+        m.slab(15, 13.7, z, 4.5, 27.4, 5, "ccc6b7")
+        m.slab(17.35, 14, z, 0.24, 24, 2, GLASS)
+
+
+def engineering34(m):
+    podium = m.p.intersection(m.rect(0, 1.45, 52, 23.1))
+    m.block(podium, -8, 5.9, "57483d")
+    m.block(m.p, 5.58, 5.9, "4c5050")
+    m.slab(10, 2.93, -11.64, 11.1, 0.34, 3.5, "968f83")
+    m.slab(20, 1.56, -11.46, 4.7, 3.15, 3.5, "414c4e")
+    m.block(m.p, 5.9, 18.3, "51595e", "798367")
+    for e in edges(m.p):
+        x, z = e.xy(e.w / 2)
+        localx = (x - m.axis.x) * m.axis.c + (z - m.axis.z) * m.axis.s
+        if abs(localx) > 24:
+            e.box(m, e.w / 2, 11.92, 0.32, e.w, 12.5, 0.72, "898e8c")
+            for j in range(1, int(e.w), 4):
+                e.box(m, j, 11.7, 0.74, 1, 10.8, 0.16, "4d6067")
+            continue
+        num = max(1, round(e.w / 5.55))
+        w = e.w / num
+        front = (z - m.axis.z) * m.axis.c - (x - m.axis.x) * m.axis.s < -11
+        e.box(m, e.w / 2, 4, -2.68 if front else 0.11, e.w, 2.5, 0.29, "354651")
+        for j in range(num):
+            e.box(m, j * w, 11.96, 0.77, 0.52, 12.51, 1.6, "788087")
+            e.box(m, j * w, 3, 0.24, 0.48, 6, 0.68, "57483d")
+            for k in range(3):
+                y = 8.02 + k * 4.01
+                e.box(m, (j + 0.5) * w, y, 0.2, w * 0.73, 2.04, 0.43, "3c505c")
+                e.box(m, (j + 0.5) * w, y, 0.45, 0.12, 2.04, 0.15, IVORY)
+                e.box(m, (j + 0.5) * w, y + 1.14, 0.58, w * 0.86, 0.25, 1.3, "838b8e")
+        for j in range(4):
+            e.box(m, e.w / 2, 5.96 + j * 4.03, 0.85, e.w + 0.25, 0.46, 1.75, "68737b")
+        rail(m, e, 18.36, 0.25, "bcbfbc")
+    for x in (-12, 0, 12):
+        for z in (-5, 4):
+            for s in (-4, 4):
+                m.slab(x + s, 19, z, 0.15, 1.8, 0.16, "666b6a")
+            m.span((x, 18.8, z - 2), (x, 20.13, z + 2), 0.14, 9.6, "394d5d")
+    m.slab(21.8, 10, 10, 5.1, 20, 4.6, "e2dfd4")
+    m.entry()
+
+
+def welfare(m):
+    p = m.p
+    m.block(p, -8, 4.8, "b47d62")
+    m.block(p, 4.8, 11.6, "d1bead", ROOF)
+    tower = p.intersection(m.rect(1, 6.2, 51, 21.5))
+    m.block(tower, 11.6, 23.8, "c9bfb0", ROOF)
+    for e in edges(p):
+        if e.w < 4:
+            continue
+        for y in (6.88, 9.68):
+            e.box(m, e.w / 2, y, 0.12, e.w * 0.82, 1.05, 0.31, "525554")
+        e.box(m, e.w / 2, 11.75, 0.04, e.w + 0.18, 0.36, 0.63, "bbab98")
+    for e in edges(tower):
+        if e.w < 2:
+            continue
+        bays = max(1, round(e.w / 2.55))
+        w = e.w / bays
+        for y in (13.7, 17.74, 21.78):
+            e.box(m, e.w / 2, y, 0.11, e.w, 3.56, 0.24, "53656d")
+            for j in range(bays):
+                e.box(
+                    m,
+                    j * w,
+                    y,
+                    0.45,
+                    (1.52, 0.42, 0.64, 1.11, 0.36)[(j + int(y / 4)) % 5],
+                    3.9,
+                    1.03,
+                    "d8d2c6",
+                )
+                if not m.lod:
+                    e.box(m, (j + 0.5) * w, y + 0.82, 0.29, w, 0.084, 0.17, IVORY)
+            e.box(m, e.w / 2, y + 1.86, 0.52, e.w + 0.42, 0.49, 1.18, IVORY)
+    m.slab(0, 24.22, 6.1, 49.5, 0.79, 22.6, "d9d0bf")
+    m.slab(4, 25.47, 6, 15, 2.04, 9, "b1a79a")
+    m.slab(-21.5, 6, -11, 7.3, 12.1, 11.65, "ba8267")
+    m.slab(17, 3, -16.95, 12, 6, 0.46, "45545a")
+    m.entry(8)
+
+
+def museum70(m):
+    stone = "d2beb0"
+    m.block(m.p, -8, 5.45, stone, ROOF)
+    # Forecourt looking east: a glazed slot between a blind wall and the drum.
+    m.slab(-35.61, 2.47, -6.3, 0.55, 4.96, 16.5, "344049")
+    for z in range(-14, 3, 2):
+        m.slab(-36, 2.26, z, 0.38, 4.51, 0.16, "ada499")
+    m.slab(-36.87, 5.05, -6.5, 4.65, 1.13, 17.2, stone)
+    m.slab(-36.9, 5.79, -6.5, 4.87, 0.4, 17.44, "4f4038")
+    m.slab(-27.1, 5.39, -22, 17, 2.8, 15.6, stone)
+    m.slab(-3, 7.3, -21, 32, 4.4, 17.2, "bcad9e")
+    m.slab(-2, 6.71, 15, 40, 3.4, 23, "c5b1a3")
+    drum = geo.Point(m.axis.xy(-35.35, 9.02)).buffer(8.16, quad_segs=16)
+    m.block(drum, 0, 14.35, stone)
+    m.block(drum.buffer(0.25), 14.35, 14.77, "544b44")
+    for k in range(12):
+        x = -35 + k * 4.25
+        h = 8.7 + 5.65 * (1 - k / 12) ** 2
+        tip = 8.7 + 5.65 * (1 - (k + 1) / 12) ** 2
+        end = x + 4.25
+        pt = m.axis.pt
+        for z in (0.9, 17.1):
+            m.quad(pt(x, 5, z), pt(end, 5, z), pt(end, tip, z), pt(x, h, z), stone)
+        m.quad(pt(x, h, 0.9), pt(x, h, 17.1), pt(end, tip, 17.1), pt(end, tip, 0.9), stone)
+        m.span((x, h + 0.15, 9), (end, tip + 0.15, 9), 0.32, 16.5, "514944")
+        m.span((x, h + 0.68, 10), (end, tip + 0.68, 10), 0.88, 4, "55656b")
+        if not m.lod:
+            for y in range(2, int(h), 2):
+                m.slab(x + 2.13, y, 0.86, 4.26, 0.025, 0.1, "ae9c92")
+    m.slab(16, 7.07, 9, 0.1, 3.66, 16.2, stone)
+    if not m.lod:
+        for k in range(1, 9):
+            m.block(drum.buffer(0.033), k * 1.6, k * 1.6 + 0.026, "ab9a90")
+    m.slab(17, 6, -20, 15, 1.1, 9, "8d9796")
+
+
+special = {
+    "1": humanities,
+    "2": humanities,
+    "3": humanities,
+    "36": humanities,
+    "37": humanities,
+    "62": library,
+    "103": archive,
+    "70": museum70,
+    "75": welfare,
+    "34": engineering34,
+    "39": research,
+}
+
+
+def stairs(m, x, z, w, h, run):
+    count = max(2, round(h / 0.17))
+    for k in range(count):
+        rise = h * (k + 1) / count
+        m.slab(
+            x,
+            rise / 2 - 0.15,
+            z + (k + 0.5) * run / count,
+            w,
+            rise + 0.3,
+            abs(run) / count + 0.015,
+            "bdb8ad",
+        )
+    for s in (-1, 1):
+        m.span((x + s * w / 2, 0.85, z), (x + s * w / 2, h + 0.85, z + run), 0.11, 0.1, "77756d")
+
+
+def basement(m):
+    # A continuous lower course remains visible only on the downhill side.
+    for e in edges(m.p):
+        if e.w < 5:
+            continue
+        if not m.cut.is_empty and m.cut.intersects(geo.LineString([e.xy(0), e.xy(e.w)])):
+            continue
+        e.box(m, e.w / 2, -2.6, -0.38, e.w, 5.21, 1.04, "9c988d")
+        bays = max(1, round(e.w / 4.1))
+        for j in range(bays):
+            u = (j + 0.5) * e.w / bays
+            door = j == bays // 2 and e.w > 14
+            e.box(m, u, -1.98 if door else -1.45, 0.19, 2.72, 2.95 if door else 1.43, 0.15, "43545a")
+            if m.lod:
+                continue
+            e.box(m, u, -1.98 if door else -1.45, 0.31, 0.095, 2.94 if door else 1.43, 0.12, IVORY)
+            e.box(m, u, -0.58 if door else -2.23, 0.52, 3.08, 0.16, 1.21 if door else 0.78, "c4bbaa")
+            e.box(m, j * e.w / bays, -2.52, 0.24, 0.28, 5.04, 0.41, "aaa79d")
+        e.box(m, e.w / 2, -3.6, 0.25, e.w, 0.32, 0.51, "b9b7ad")
+
+
+def agriculture(m):
+    # The survey ring includes the yard. Two white-roofed teaching bars
+    # are linked at the ends, with an open roundel on the central paving.
+    for side in (-1, 1):
+        p = m.p.intersection(m.rect(side * 31.8, 0, 30.4, 69))
+        m.base(p, 4.45, 1.27, True)
+        m.facade(p, 4.45, 23.5, 5, "pier", "c3c0ae", "e5e3d8")
+        m.block(p.buffer(0.34, join_style=2), 23.5, 24.1, IVORY, "e5e4dc")
+        for z in (-19, 18):
+            m.slab(side * 31.8, 25.35, z, 11, 2.6, 8, "c7c8bc")
+            m.slab(side * 31.8, 26.78, z, 11.34, 0.27, 8.36, "f8f7ee")
+        for i in range(6):
+            m.slab(side * 32, 24.61, -9 + 3 * i, 6.5, 0.92, 1.9, "9a9e99")
+    m.slab(0, -3.91, -7, 35, 8, 51, "c1bbae")
+    for z in (-27, 14):
+        m.facade(m.rect(0, z, 35, 6), 4.5, 8.7, 1, "glass")
+        m.slab(0, 8.86, z, 35, 0.35, 6.55, IVORY)
+        for x in (-12, 12):
+            column(m, x, z, 4.55)
+    c = geo.Point(m.axis.xy(0, -5))
+    m.block(c.buffer(7), 0.09, 0.23, "8b9b77")
+    m.block(c.buffer(5.4).difference(c.buffer(3.7)), 0.21, 0.69, "dbd6c6")
+    m.block(c.buffer(2.64), 0.2, 0.55, "858b8b")
+    m.entry(7)
+
+
+def business(m):
+    m.block(m.p, -8, 5.5, "b3aea5")
+    low = m.p.intersection(m.rect(-4, 16, 37, 26))
+    m.block(low, 5.5, 9.6, "c0b9ad")
+    for e in edges(low):
+        for y in (2.8, 5.7, 8.94):
+            e.box(m, e.w / 2, y, 0.07, e.w + 0.1, 0.085, 0.17, "7b7973")
+    p = m.p.intersection(m.rect(-8, -13, 85, 28))
+    m.facade(p, 5.5, 24, 5, "ribbon", "c3beb5", "d8d3cc")
+    m.block(p, 24, 24.64, IVORY, ROOF)
+    tower = m.rect(14, -11, 24, 26)
+    m.block(tower, 0, 29.3, "30333b")
+    for e in edges(tower):
+        for y in range(3, 30, 3):
+            e.box(m, e.w / 2, y, 0.05, e.w, 0.082, 0.1, "53585b")
+        for j in range(2, int(e.w), 2):
+            e.box(m, j, 14.6, 0.05, 0.064, 29.2, 0.13, "464b50")
+    m.slab(22, 14.95, -18, 11, 29.9, 15, "c8c4bc")
+    m.slab(27.2, 16.3, -15, 1.46, 27.2, 1.3, "383a3a")
+    m.slab(26.7, 2.9, -6, 1.22, 5.8, 10, "486063")
+    m.slab(28.1, 5.9, -6.4, 6, 0.5, 12.4, IVORY)
+    m.entry(8)
+
+
+def engineer_house(m):
+    # SNU FIP facility1: gabled clerestory, glazing and V trusses.
+    m.base(m.p, 4.9, 2.4)
+    m.slab(0, 4.95, 0, 66, 0.45, 32.6, IVORY)
+    pt = m.axis.pt
+    for s in (-1, 1):
+        for x, X in [(-32, -8), (-8, 8), (8, 32)]:
+            m.quad(
+                pt(x, 5, s * 13),
+                pt(X, 5, s * 13),
+                pt(X, 16, 0),
+                pt(x, 16, 0),
+                "63818e" if x == -8 else "898989",
+            )
+        for x in range(-32, 33, 2):
+            m.span((x, 5, s * 13), (x, 16, 0), 0.11, 0.095, IVORY)
+        for x in range(-30, 31, 6):
+            for sign in (-1, 1):
+                m.span((x, -0.2, s * 14.1), (x + sign * 2.65, 4.9, s * 14.1), 0.36, 0.42, IVORY)
+            if abs(x) > 8:
+                m.span((x, 5.1, s * 13), (x, 8.4, s * 9.1), 0.12, 2.7, "c8d8db")
+                m.span((x, 13.1, s * 3.7), (x + 3, 16, 0), 0.35, 0.28, IVORY)
+                m.span((x + 3, 16, 0), (x + 6, 13.1, s * 3.7), 0.35, 0.28, IVORY)
+        m.slab(0, 16.1, 0, 65, 0.4, 0.52, IVORY)
+        m.quad(pt(32 * s, 5, -13), pt(32 * s, 16, 0), pt(32 * s, 5, 13), pt(32 * s, 5, 13), "435761")
+        for j in range(-11, 12, 2):
+            height = 11 * (1 - abs(j) / 13)
+            m.slab(32.06 * s, 5 + height / 2, j, 0.18, height, 0.14, IVORY)
+    m.entry(11)
+
+
+def science502(m):
+    passage = m.rect(9, 0, 9, 34)
+    m.cut = m.cut.union(passage)
+    base = m.p.difference(m.cut)
+    m.block(base, -8, 6.8, "a7a39d")
+    for e in edges(base):
+        if e.w < 9:
+            continue
+        e.box(m, e.w / 2, 3.7, 0.07, e.w * 0.79, 1.07, 0.21, "494e50")
+        for j in range(1, int(e.w), 4):
+            e.box(m, j, 3.4, 0.32, 0.48, 6.8, 0.9, "cac7c1")
+    m.facade(m.p, 6.8, 25.3, 5, "ribbon", "b06c54", "a4624d")
+    m.top(m.p, 25.3)
+    m.entry()
+
+
+def education(m):
+    from shapely.affinity import rotate, scale
+
+    x, z = m.axis.xy(0, -1)
+
+    def oval(a, b):
+        o = scale(geo.Point(x, z).buffer(1, quad_segs=6 if m.lod else 14), a, b)
+        return rotate(o, m.b["box"]["angle"], use_radians=True)
+
+    p = oval(31.5, 16.65)
+    court = oval(18.8, 6.9)
+    m.base(oval(27, 13.2).difference(court), 4.3)
+    m.block(oval(29, 15).difference(court), 4.3, 4.77, "b7b4a9", "81906a")
+    for e in list(edges(oval(26.5, 12.5)))[::4]:
+        m.block(geo.Point(e.x, e.z).buffer(0.43, quad_segs=3 if m.lod else 6), 4.45, 10.4, "c9c7c0")
+    for i in range(5):
+        m.block(
+            oval(28.3 + i * 0.78, 13.5 + i * 0.79).difference(court),
+            9 + i * 0.34,
+            9.35 + i * 0.34,
+            "bebcb4",
+        )
+    m.block(p.difference(court), 10.68, 17.6, "536066")
+    for e in edges(p.difference(court)):
+        e.box(m, 0.08, 14.2, 0.4, 0.32, 7.23, 1.15, IVORY)
+        for y in (10.85, 14.12, 17.6):
+            e.box(m, e.w / 2, y, 0.51, e.w + 0.26, 0.49, 1.21, IVORY)
+    m.entry()
+
+
+def screens(m):
+    dental = m.n == "86"
+    h = 8 if dental else 6.8
+    m.base(m.p, h, 1.45, True)
+    m.facade(m.p.buffer(-1.3), h, 20, 3, "glass", "706b61", "756954")
+    for side in (-1, 1):
+        m.slab(0, h, side * m.d / 2, m.w, 0.64, 3, IVORY)
+        for x in range(-int(m.w * 0.45), int(m.w * 0.45), 1):
+            if dental and (x < -12 or 2 < x < 13):
+                continue
+            m.slab(x, (20 + h) / 2, side * m.d / 2, 0.23, 20 - h, 1.1, "9e7957")
+    if dental:
+        m.slab(-25, 15, 0, 26, 14, 30, "d8c4ac")
+        for x in range(-35, -16, 3):
+            for s in [-1, 1]:
+                m.slab(x, 15, s * 15.05, 0.76, 10.55, 0.23, "485057")
+        m.slab(8, 15, 0, 12, 14, 30, "c9b69f")
+        m.slab(12, 21.95, 0, 52, 0.62, 30, "785a46")
+    else:
+        for x in (-23, -11, 6, 21):
+            m.span((x, -1, 10), (x + 3, 7, 10), 1.11, 1.36, "c6c3bd")
+        m.slab(0, 20.24, 0, 57, 0.58, 25, "858f6f")
+        for x in range(-26, 28, 6):
+            for z in (-10, 10):
+                m.slab(x, 22, z, 0.26, 3.6, 0.31, IVORY)
+        m.slab(0, 23.93, 0, 59, 0.5, 26, IVORY)
+    m.entry(7)
+
+
+def memorial(m):
+    m.block(m.p, -8, 14.6, "cfbcaa", ROOF)
+    for e in edges(m.p):
+        for k in range(1, 8):
+            e.box(m, e.w / 2, 2 * k, 0, e.w, 0.034, 0.09, "94887a")
+        for k in range(1, int(e.w), 2):
+            e.box(m, k, 7.3, 0, 0.039, 14.6, 0.096, "a99a8a")
+    m.slab(15, 3, -6.7, 9, 6, 1.22, "41535b")
+    m.slab(16, 6, -7.8, 10, 0.36, 3.1, BRASS)
+    for x in (9, 15):
+        m.slab(x, 3, -12, 0.3, 6, 0.3, BRASS)
+    m.slab(12, 6, -12, 6.3, 0.4, 0.43, BRASS)
+    for i, r in enumerate([1.5, 1.34, 1.26, 1.17, 1.08, 0.86, 0.58, 0.23]):
+        m.block(
+            geo.Point(m.axis.xy(12, -12)).buffer(r, quad_segs=7), 2 + i * 0.49, 2.51 + i * 0.49, "525146"
+        )
+    m.entry()
+
+
+BRASS = "514638"
+
+
+def arts(m):
+    m.block(m.p, -8, 6.1, "d8cbb6", ROOF)
+    for e in edges(m.p):
+        for j in range(3, int(e.w), 5):
+            e.box(m, j, 3.34, 0.1, 1.53, 3.74, 0.3, "3e494b")
+    m.block(m.p.intersection(m.rect(0, 6, 43, 25)), 6.1, 13.4, "995d4d", ROOF)
+    top = m.axis.pt(-4, 15, -1)
+    ring = [m.axis.pt(x, 6.2, z) for x, z in [(-14, -10), (6, -10), (6, 8), (-14, 8)]]
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        m.quad(a, b, top, top, "577681")
+        m.beam(a, top, 0.23, 0.24, IVORY)
+        for step in range(1, 5):
+            m.beam(tuple(x + (y - x) * step / 5 for x, y in zip(a, b)), top, 0.07, 0.08, "b3bdbc")
+    stairs(m, -8, -17.5, 15, 2.45, 5)
+    m.slab(-8, 3.8, -12.85, 10, 3, 0.73, "304043")
+
+
+def veterinary(m):
+    m.base(m.p, 4.3, 0.74)
+    m.facade(m.p, 4.3, 21, 5, "pier", "d1c6b0", "e4dfd2")
+    m.top(m.p, 21)
+    m.facade(m.rect(-28, 19, 8, 11), 0, 24, 6, "glass", "34777e", "537578")
+    m.facade(m.rect(-22, 6, 8.5, 26), 6, 13.4, 2, "glass", "387e82", "3c6669")
+    m.slab(-22, 5.72, 6, 9, 0.57, 26.4, IVORY)
+    for j in range(29):
+        rise = (j + 1) * 0.18
+        m.slab(-40 + j * 0.46, rise / 2, 6, 0.49, rise, 12, "b6af9f")
+    m.entry()
+
+
+def language(m):
+    m.base(m.p, 3.95, 0.35)
+    m.facade(m.p, 3.95, 16.25, 3, "brick", "995a4b", "ae806b")
+    m.top(m.p, 16.25)
+    m.facade(m.rect(-9, 1.9, 8, 3), 0, 17.6, 4, "glass", "51727a", "536566")
+    m.facade(m.rect(-1, 8.5, 16, 4.42), 7.5, 11.45, 1, "glass")
+    m.slab(-1, 7.4, 8.5, 16, 0.48, 4.65, IVORY)
+    m.entry()
+
+
+def park(m):
+    m.base(m.p, 4.1, 0.48)
+    for k, w in enumerate((113, 79, 49, 29)):
+        p = m.p.intersection(m.rect(-1, 0, w, 60))
+        m.facade(p, 4.1 + 7.4 * k, 11.5 + 7.4 * k, 2, "glass", "577a91", "374959")
+    for x in (-9, 0, 9):
+        tower = geo.Polygon([m.axis.xy(x + u, z) for u, z in [(-5, 1), (0, 9), (5, 1), (0, -6)]])
+        m.facade(tower, 0, 34.4, 9, "glass", "516d86", "354853")
+    m.span((0, 6.8, 6), (0, 4, 17), 0.37, 37, "97b5c1")
+    for x in (-16, 16):
+        column(m, x, 15, 4.53, 0.29, BRASS)
+    m.entry(10)
+
+
+def gable(m, h):
+    flip = m.d > m.w
+    w, d = sorted([m.w, m.d], reverse=True)
+
+    def pt(x, y, z):
+        return m.axis.pt(z, y, x) if flip else m.axis.pt(x, y, z)
+
+    for s in (-1, 1):
+        r = w / 2 + 0.55
+        t = s * (d / 2 + 0.73)
+        m.quad(pt(-r, h, t), pt(r, h, t), pt(r, h + 3, 0), pt(-r, h + 3, 0), "554a43")
+        m.beam(pt(-r, h, t), pt(r, h, t), 0.28, 0.32, IVORY)
+        m.quad(pt(s * r, h, -d / 2), pt(s * r, h, d / 2), pt(s * r, h + 3, 0), pt(s * r, h + 3, 0), m.wall)
+
+
+def pitched(m):
+    f = m.count
+    h = 3.8 + 3.6 * (f - 1)
+    m.block(m.p, -8, 0, "847d72")
+    m.facade(m.p, 0, h, f)
+    gable(m, h)
+    if m.n == "926":
+        for k in range(f):
+            m.slab(-16.4, 3.6 * k, 0, 3.5, 0.32, 8.3, IVORY)
+            m.slab(-18.1, 3.6 * k + 0.58, 0, 0.27, 1.3, 8.3, IVORY)
+            for i in range(19):
+                m.slab(-16.4, 3.6 * k + i * 3.6 / 19, (i - 9) * 0.36 * (-1) ** k, 2, 0.19, 0.41, IVORY)
+        for z in (-4, 4):
+            m.slab(-16.5, h / 2, z, 0.3, h, 0.36, IVORY)
+    m.entry()
+
+
+def finish(m):
+    n = m.n
+    if n in ("34", "39"):
+        if n == "34":
+            stairs(m, 10, -22, 11, 3.1, 9)
+            m.slab(10, 4.37, -10.37, 8, 2.66, 0.69, "354b55")
+            for x in range(6, 15, 2):
+                m.slab(x, 4.37, -10.77, 0.1, 2.66, 0.15, IVORY)
+        else:
+            # Set back between the piers: the road runs right along this face.
+            stairs(m, -2.5, 48.3, 6.8, 4.63, -9)
+            m.slab(-2.5, 6, 31.7, 9, 2.8, 0.43, GLASS)
+    if n == "62-1":
+        m.slab(-8, 13.09, 0, 45, 0.14, 10.4, "7d865c")
+        for x in range(-44, 50, 11):
+            m.slab(x, 35, 0, 8, 0.38, 5, "667480")
+    if n in ("22", "23", "24", "30", "31", "33", "35", "55", "57-1", "221"):
+        h = 3.8 + (m.count - 1) * 3.6 + 0.24
+        m.cap(m.p, h + 0.04, "728675" if n in ("22", "23", "30", "31") else "a5a195")
+        for e in edges(m.p):
+            if e.w < 21:
+                continue
+            if n in ("24", "35", "221"):
+                for j in range(4, int(e.w) - 3, 6):
+                    m.beam(e.pt(j, h + 0.17, -6), e.pt(j, h + 1.32, -2), 0.18, 4.95, "42566a")
+                    e.box(m, j, h + 0.44, -3, 0.24, 0.94, 0.21, "888c85")
+            elif n in ("22", "30", "55"):
+                for j in range(5, int(e.w) - 5, 11):
+                    e.box(m, j, h + 0.65, -3.5, 3.6, 1.31, 2.3, "c2c6bd")
+                    e.box(m, j, h + 1.33, -3.5, 2.67, 0.14, 1.7, "757f78")
+            else:
+                e.box(m, e.w / 2, h + 0.19, -2.4, e.w - 4, 0.36, 2.46, "839261")
+
+
+special.update(
+    {
+        "200": agriculture,
+        "59": business,
+        "310": engineer_house,
+        "502": science502,
+        "12": education,
+        "14": screens,
+        "86": screens,
+        "84": memorial,
+        "74": arts,
+        "85": veterinary,
+        "137": language,
+        "940": park,
+        "926": pitched,
+    }
+)

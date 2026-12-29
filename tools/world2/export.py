@@ -42,7 +42,7 @@ for n, b in enumerate(net['buildings']):
     head['buildings'].append(dict(id=b['id'], name=b['name'], number=b['number'], parent=b['parent'], h=round(b['h'], 1), y=round(y, 2), c=[round(cen.x, 2), round(cen.y, 2)], e=[round(e[0], 2), round(e[1], 2)], g=[round(float(gy.min()), 1), round(float(gy.max()), 1)], ring=[[round(float(a), 2), round(float(q), 2)] for a, q in ring], file=man[b['id']]['file'] if b['id'] in man else None))
     if b['id'] not in man: continue
     m = man.pop(b['id']); t = model(m, y); head['models'].append(t); foot = y + t['min'][1]
-    if gy.min() < y - 2.3 and b['id'] not in LEVEL and b['id'] not in {q[1] for q in LD['passages']}:  # 한 층 가까이 드러난 기단에는 창을 낸다(추정)
+    if gy.min() < y - 2.3 and b['id'] not in LEVEL and str(b['number']) not in ('30', '55', '57-1', '221', '85', '502', '37') and b['id'] not in {q[1] for q in LD['passages']}:  # 한 층 가까이 드러난 기단에는 창을 낸다(추정). 모형에 아래층이 있는 동은 뺀다
         a = np.array(shapely.geometry.polygon.orient(p, 1).exterior.coords)
         for u, v in zip(a, a[1:]):
             l = np.hypot(*(v - u))
@@ -61,6 +61,27 @@ for n, b in enumerate(net['buildings']):
         q_ = ((v - u)[1] / l, 0, -(v - u)[0] / l); A, B, C_, D = (u[0], lo, u[1]), (v[0], lo, v[1]), (v[0], hi, v[1]), (u[0], hi, u[1]); PT += [A, B, C_, A, C_, D]; NT += [q_] * 6; CT_ += [code['retain']] * 6; AT += [.85] * 6; KT += [n] * 6
 def orient(P, N):  # 감는 방향을 법선에 맞춘다
     P = P.reshape(-1, 3, 3); N = N.reshape(-1, 3, 3); bad = (np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) * N[:, 0]).sum(1) < 0; P[bad] = P[bad][:, [0, 2, 1]]; return P.reshape(-1, 3), N.reshape(-1, 3)
+# 건물 밑 바닥: 땅 메시는 건물 자리가 뚫려 있어 필로티나 다리 밑으로 하늘이 비친다. 둘레 땅 높이를 이은 바닥으로 막는다
+MS = np.load(W + 'mesh.npz'); MV, MT = MS['V'], MS['tri']; E = np.sort(np.concatenate([MT[:, [0, 1]], MT[:, [1, 2]], MT[:, [2, 0]]]), 1); E, cn = np.unique(E, axis=0, return_counts=True); E = E[cn == 1]
+VT = shapely.STRtree(shapely.points(MV[:, :2])); on = np.unique(E); isb = np.zeros(len(MV), bool); isb[on] = 1; nf = 0; fl = {}
+cell = lambda p: 1000 + int((p.centroid.x + 1000) // 200) * 100 + int((p.centroid.y + 1600) // 200)
+for n, p in enumerate(sorted(getattr(LD['solid'], 'geoms', [LD['solid']]), key=cell)):
+    hv = {}; rings = []
+    for r in [p.exterior] + list(p.interiors):
+        i = VT.query(r, 'dwithin', .01); i = i[isb[i]]
+        if len(i) < 3: continue
+        d_ = shapely.line_locate_point(r, shapely.points(MV[i, :2])); o_ = np.argsort(d_); pts = []
+        for q in i[o_]:
+            k_ = (round(float(MV[q, 0]), 2), round(float(MV[q, 1]), 2)); hv[k_] = min(hv.get(k_, 1e9), float(MV[q, 2]))
+            if k_ not in pts[-3:] and k_ != (pts[0] if pts else 0): pts.append(k_)
+        rings.append(pts)
+    if not rings or len(rings[0]) < 3: print('no floor', round(p.area), p.centroid.coords[0], p.bounds); continue
+    q = Polygon(rings[0], [r for r in rings[1:] if len(r) > 2]); q = q if q.is_valid else shapely.make_valid(q); hk = np.array(list(hv)); hz = np.array(list(hv.values()))
+    for t in shapely.constrained_delaunay_triangles(q).geoms:
+        v = [(x, float(hz[np.hypot(*(hk - (x, z)).T).argmin()]) - .01, z) for x, z in t.exterior.coords[:3]]; PT += v; NT += [(0, 1, 0)] * 3; CT_ += [code['deck']] * 3; AT += [.6] * 3; KT += [cell(p)] * 3; nf += 1
+    fl[n] = q.area / p.area
+    if abs(fl[n] - 1) > .02: print('floor area', round(fl[n], 3), round(p.area), p.centroid.coords[0], len(rings[0]), len(p.exterior.coords))
+print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
 [man.pop(i, None) for i in OPEN]; print('not placed yet', list(man)); PT = PT or None
 for i, m in list(man.items()): y = float(np.median(gf(m['origin']['x'] + np.arange(-8, 9, 4.), np.full(5, m['origin']['z'])))); t = model(m, y); t['ry'] = 180 if i == 'gate' else 0; head['models'].append(t)  # 정문 기둥은 찻길(서쪽) 쪽이다
 if PT: P, N = orient(np.array(PT, 'f4'), np.array(NT, 'f4'));
