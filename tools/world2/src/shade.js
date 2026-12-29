@@ -46,7 +46,7 @@ const T = {
   wall: [L.stone, 2.2, [.30, .285, .26], 1, 0, 1.2, 0], retain: [L.stone, 2.2, [.30, .285, .26], 1, 0, 1.2, 0], water: [L.asphalt, 9, [.030, .058, .036], .1, 0, 0, 1], stream: [L.gravel, 3, [.20, .195, .18], .8, 0, 1, 1],
   white: [L.asphalt, 2.3, [.62, .62, .60], 1, 0, .4, 0], yellow: [L.asphalt, 2.3, [.62, .36, .045], 1, 0, .4, 0], metal: [L.concrete, 1, [.50, .51, .52], .5, .75, 0, 0], dark: [L.concrete, 1, [.07, .078, .078], .6, .3, 0, 0],
   deck: [L.concrete, 2.6, [.42, .41, .385], 1, 0, .6, 0], wood_deck: [L.concrete, 1.3, [.24, .15, .085], .9, 0, .5, 0], lamp: [L.concrete, 1, [.85, .84, .8], .4, 0, 0, 0], far: [L.forest, 26, [.045, .074, .024], 1, 0, 1, 1], fartown: [L.block, 30, [.30, .30, .29], 1, 0, .3, 1],
-  green: [L.asphalt, 2, [.08, .25, .12], 1, 0, .4, 0], redpave: [L.block, 1.6, [.34, .12, .075], 1, 0, .9, 0], guard: [L.concrete, 1, [.5, .5, .5], .6, .5, 0, 0], darkstone: [L.concrete, 2.2, [.072, .076, .082], .8, 0, .6, 0], greystone: [L.concrete, 2.2, [.30, .305, .31], .85, 0, .6, 0], canopy: [L.concrete, 6, [.74, .75, .75], .7, 0, .1, 0], rock: [L.concrete, 1.5, [.27, .255, .225], 1, 0, 1.2, 1],
+  green: [L.asphalt, 2, [.08, .25, .12], 1, 0, .4, 0], redpave: [L.block, 1.6, [.34, .12, .075], 1, 0, .9, 0], guard: [L.concrete, 1, [.5, .5, .5], .6, .5, 0, 0], darkstone: [L.concrete, 2.2, [.072, .076, .082], .8, 0, .6, 0], greystone: [L.concrete, 2.2, [.46, .46, .455], .85, 0, .6, 0], canopy: [L.concrete, 6, [.74, .75, .75], .7, 0, .1, 0], rock: [L.concrete, 1.5, [.27, .255, .225], 1, 0, 1.2, 1],
 };
 export function groundMaterial(code, tex, opt = {}) {
   const N = Math.max(...Object.values(code)) + 1, A = [], B = [];
@@ -86,7 +86,7 @@ if ( isWater ) { vec2 q = vW.xz * 1.3; b = .022 * ( 1. - smoothstep( 25., 160., 
 vec3 w = normalize( wN + T1 * b.x + B1 * b.y ); normal = normalize( ( viewMatrix * vec4( w, 0. ) ).xyz ); }`)
       .replace('#include <aomap_fragment>', `
 #ifndef FARLAND
-float ao = mix( vAO, 1., .08 ); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= isWater ? .22 : ao * ao; reflectedLight.directDiffuse *= mix( .82, 1., ao );
+float ao = mix( vAO, 1., .08 ); if ( ci == ${code.greystone} ) { ao = max( ao, .8 ); reflectedLight.indirectDiffuse *= 1.45; } reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= isWater ? .22 : ao * ao; reflectedLight.directDiffuse *= mix( .82, 1., ao );
 #endif`)
       .replace('#include <opaque_fragment>', `
 #ifndef FARLAND
