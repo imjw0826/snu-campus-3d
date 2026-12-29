@@ -1,0 +1,345 @@
+"""Photo-specific sections. Dimensions and hidden elevations are estimates in survey-box axes."""
+
+from math import sin
+
+import shapely as geo
+from landmarks import GLASS, IVORY, ROOF, column, portal, stairs
+from mesh import edges
+
+
+def grandstand(m):
+    # 149. The field is on +Z, six metres below the uphill access.
+    m.block(m.rect(0, -0.8, 24, 9), -10, -2.62, "a9a497")
+    for x in (-9, -4, 4, 9):
+        m.slab(x, -4.58, 3.76, 3.4, 2.98, 0.27, "797a75")
+        m.slab(x, -4.73, 3.96, 2.5, 2.45, 0.22, "c6c4b9")
+        m.slab(x, -3.36, 3.97, 2.5, 0.29, 0.19, "354043")
+    m.slab(0, -6.09, 5.8, 28, 0.31, 6.6, IVORY)
+    for i in range(8):
+        z = 3.42 - i * 1.08
+        y = -2.38 + i * 0.455
+        m.slab(0, (y - 2.67) / 2, z, 24, y + 2.67, 1.1, "ada99f")
+        m.slab(0, y, z, 24, 0.12, 1.13, "dad7cc")
+        for x in (-7.7, 0, 7.7):
+            m.slab(x, y + 0.17, z - 0.17, 6.25, 0.29, 0.51, "768489")
+        for x in (-3.85, 3.85):
+            m.slab(x, y + 0.145, z - 0.27, 1.35, 0.28, 0.54, "c9c4b9")
+    for s in (-1, 1):
+        for i in range(40):
+            y = -6 + (i + 1) * 0.17
+            m.slab(13.06 * s, (y - 8) / 2, 5.5 - 0.287 * i, 2.02, y + 8, 0.31, "c6c1b7")
+        m.span((14 * s, -5, 5.6), (14 * s, 1.8, -5.7), 0.08, 0.09, GLASS)
+    m.slab(0, 0.72, -5.51, 28, 0.28, 2, IVORY)
+    for x in range(-12, 13, 4):
+        m.slab(x, -2.2, 4.3, 0.085, 2.23, 0.085, GLASS)
+        m.slab(x, 2.77, -4.42, 0.22, 4.28, 0.22, IVORY)
+        m.span((x, 4.32, -5.5), (x, 5.11, 4.3), 0.26, 0.16, "bebfb9")
+        m.span((x, 2.92, -4.42), (x, 4.73, -0.8), 0.17, 0.13, IVORY)
+    for y in (-1.37, -1.87, -2.37):
+        m.slab(0, y, 4.3, 24, 0.075, 0.085, GLASS)
+    m.span((0, 4.6, -5.8), (0, 5.42, 4.65), 0.32, 25.8, "eeeae0")
+
+
+def learning(m):
+    # 61. Solid ribbed end, a recessed stair lobby and teal reading rooms.
+    hall = m.p.intersection(m.rect(-8, -12, 38, 40))
+    glass = m.p.difference(hall)
+    m.block(hall, -8, 16.6, "cacbc6", ROOF)
+    m.block(glass, -8, 3.72, "989995")
+    m.facade(glass, 3.72, 16.22, 3, "glass", "6da59f", "a7c1b7")
+    for e in edges(hall):
+        if e.w < 4:
+            continue
+        for i in range(1, int(e.w * 2), 3 if m.lod else 1):
+            e.box(m, i * 0.5, 8.34, 0.105, 0.097, 16.63, 0.22, "a9afac")
+    for x in (-17, -12, -7, -2, 3, 8):
+        m.slab(x, 9.25, -30.54, 4.95, 12.75, 0.73, "4e8685")
+        for i in (-2, 0, 2):
+            m.slab(x + i, 9.25, -30.99, 0.087, 12.8, 0.13, "c3d3c7")
+    for y in (3, 7.3, 11.5, 15.68):
+        m.slab(-4.5, y, -31.06, 30, 0.19, 0.38, IVORY)
+    stairs(m, 0, -36, 10, 1.36, 4.65)
+    m.slab(0, 0.64, -30.93, 11, 1.44, 1.58, IVORY)
+    portal(m, 0, -31.38, (0, -1), 1.36, 7.8)
+    m.slab(0, 5.02, -31.23, 13, 0.69, 3.6, "b6b8ae")
+    for x in (-19, 9):
+        m.slab(x, 10, -32.1, 0.22, 13, 0.22, IVORY)
+    for i in range(10):
+        m.slab(-19 + i * 3.1, 16.82, -30.3, 0.19, 0.23, 6.3, IVORY)
+    m.slab(-5, 16.84, -33.45, 29, 0.26, 0.23, IVORY)
+    # Raised numerals on the blank west return.
+    for z, y, w, h in [
+        (-22, 13, 0.39, 3),
+        (-26.5, 13, 0.39, 3),
+        (-25.1, 12.28, 0.38, 1.6),
+        (-25.8, 14.4, 1.78, 0.32),
+        (-25.8, 13, 1.78, 0.32),
+        (-25.8, 11.62, 1.78, 0.32),
+    ]:
+        m.slab(-21.68, y, z - 0.83, 0.72, h, w, "344757")
+
+
+def international(m):
+    m.block(m.rect(0, 0, 46, 10), -8, 0, "86847c")
+    m.facade(m.rect(0, 0, 46, 10), 0, 3.96, 1, "shop", "4c504d", "323c3e")
+    m.facade(m.rect(1, 0, 51, 13), 4, 8.47, 1, "glass", "455051", "353934")
+    for y, w, d in [(4, 53, 14.7), (8.6, 59, 20.6)]:
+        m.slab(0, y, 0, w, 0.39, d, "30383b")
+    for x in range(-26, 27, 5):
+        for s in (-1, 1):
+            m.slab(x, 4.13, 7 * s, 0.21, 8.95, 0.22, "3b4141")
+        m.slab(x, 8.25, 0, 0.14, 0.21, 20, "535753")
+    for s in (-1, 1):
+        for j in range(6):
+            for i in range(10):
+                m.slab(
+                    s * 24.7,
+                    -1.82 + 0.64 * j,
+                    (i - 4.5) * 1.39 + (j % 2) * 0.43,
+                    1.22,
+                    0.61,
+                    1.35,
+                    ("a49077", "8d8776", "b1a38b")[(i + j) % 3],
+                )
+    portal(m, 20, -5.32, (0, -1))
+
+
+def power(m):
+    m.block(m.p, -8, 9.8, "aa624e", "939280")
+    for e in edges(m.p):
+        if e.w < 5:
+            continue
+        count = round(e.w / 7)
+        for i in range(count):
+            u = (i + 0.5) * e.w / count
+            e.box(m, i * e.w / count, 5, 0.24, 0.55, 10.35, 0.82, "dfcbaa")
+            e.box(m, u, 8, 0.11, e.w / count * 0.85, 1.61, 0.29, "545d60")
+            if i % 4 == 1:
+                e.box(m, u, 2.43, 0.12, 4.82, 4.86, 0.34, "575451")
+                if not m.lod:
+                    for k in range(14):
+                        e.box(m, u, 0.31 + k * 0.33, 0.32, 4.8, 0.05, 0.1, "88847a")
+        for y in (5.4, 9.96):
+            e.box(m, e.w / 2, y, 0.3, e.w + 0.22, 0.68, 0.95, "e2d1b5")
+    m.slab(-19, 5.43, -17.08, 12, 8.74, 0.61, "6c5864")
+    m.slab(-4, 11.61, -5, 16, 3.45, 13, "c7ac87")
+    m.entry(6)
+
+
+def research_park(m):
+    if m.n == "945":
+        m.base(m.p, 4.3, 2.3, True)
+        for i in range(6):
+            y = 4.3 + i * 3.88
+            gap = 2.7 + 1.3 * sin(i * 0.91)
+            m.block(m.rect(0, 0, 34, 33), y, y + 3.88, "40596a")
+            for s in (-1, 1):
+                # Continuous curved reveal in the terracotta skin.
+                m.slab(s * 11.3, y + 1.94, 0, 13, 3.88, 35.5, "813c37")
+                segments = 1 if m.lod else 5
+                for j in range(segments):
+                    f = i + (j + 0.5) / segments
+                    inner = 2.7 + 1.3 * sin(f * 0.91)
+                    m.slab(
+                        s * (4.82 + inner) / 2,
+                        y + (j + 0.5) * 3.88 / segments,
+                        0,
+                        4.82 - inner,
+                        3.88 / segments,
+                        35.5,
+                        "813c37",
+                    )
+                for f in (-1, 1):
+                    m.slab(s * (gap + 2.8), y + 1.94, 17.81 * f, 1.08, 3.62, 0.19, "617583")
+                    m.slab(s * 17.86, y + 1.94, 6 * f, 0.21, 2.72, 7, "56697a")
+                m.slab(0, y, 0, 2 * gap, 0.15, 34, "b8b5a9")
+        m.slab(0, 27.66, 0, 35.8, 0.28, 35.65, "857870")
+    elif m.n == "942":
+        m.base(m.p, 4, 1.46, True)
+        m.facade(m.p, 4, 23.6, 5, "glass", "334c56", "536567")
+        for x in (-26, -12, 21):
+            m.slab(x, 12, -10.7, 6.14, 24.6, 14.6, "c8b69f")
+        for i in range(1, 6):
+            m.slab(12, 4 * i, -18.2, 8.7, 0.37, 3.4, "decdb7")
+            m.slab(12, 4 * i + 0.68, -19.82, 8.72, 1.05, 0.19, "7b8f92")
+        m.slab(18, 12.1, -12.6, 3.2, 24.7, 14.4, "cabbab")
+    else:
+        m.block(m.p, -8, 21.4, "d8d6ce", ROOF)
+        for e in edges(m.p):
+            if e.w < 4:
+                continue
+            for j in range(2, int(e.w) - 1, 3):
+                for k in range(5):
+                    e.box(m, j, 2.34 + k * 4.2, 0.07, 1.32, 2.03, 0.21, "56717d")
+        m.facade(m.rect(7, 13, 18, 7), 0, 20.65, 5, "glass", "658999", "9cb0ba")
+        m.slab(36, 4, 14, 18, 8, 10, "bdbaae")
+        m.facade(m.rect(36, 15, 16, 9), 8, 15.6, 2, "glass", "668f9b", "aabac4")
+        m.slab(36, 15.81, 15, 17, 0.45, 10, IVORY)
+    m.entry(6)
+
+
+def metal_labs(m):
+    m.block(m.p, -8, 3.75, "817f79")
+    m.block(m.p, 3.75, 16.5, "b3b5b4", ROOF)
+    for e in edges(m.p):
+        if e.w < 4:
+            continue
+        for i in range(1, 9):
+            e.box(m, e.w / 2, 2 * i, 0.04, e.w, 0.035, 0.095, "8b9093")
+        for j in range(2, int(e.w) - 1, 3):
+            if not m.lod:
+                e.box(m, j, 9.9, 0.04, 0.036, 12.8, 0.09, "858a89")
+            for k in range(4):
+                if k and (j + k) % 5 == 0:
+                    continue
+                e.box(m, j, 2.35 + 3.92 * k, 0.105, 1.36 if k else 2.25, 1.49, 0.21, "435863")
+        if e.w > 17:
+            e.box(m, e.w * 0.42, 8.7, 0.57, 3.75, 17.4, 1.65, "516b77")
+            for i in range(5):
+                e.box(m, e.w * 0.42, 3.9 * i, 0.89, 3.95, 0.19, 1.26, "bdbebb")
+    m.entry()
+
+
+def curtain(m):
+    language = m.n == "137-1"
+    m.base(m.p, 4.1, 1.47, True)
+    m.facade(m.p, 4.1, 19.7, 4, "glass", "568c90" if language else "677580", "ccd2cd")
+    for e in edges(m.p):
+        if e.w < 3:
+            continue
+        for k in range(5):
+            e.box(m, e.w / 2, 4.1 + 3.9 * k, 0.36, e.w + 0.35, 0.32, 0.89, IVORY)
+        if language:
+            for i in range(1, int(e.w), 5):
+                e.box(m, i, 11.9, 0.45, 0.23, 15.9, 1, IVORY)
+        elif e.w > 15:
+            for i in range(int(e.w * 0.68)):
+                e.box(m, 1 + i * 0.54, 11.81, 0.65, 0.19, 15.78, 1.16, "984b3d")
+    m.entry(6)
+
+
+def spc(m):
+    m.base(m.p, 4.72, 1.41, True)
+    m.facade(m.p, 4.72, 19.62, 4, "ribbon", "bf7656", "984f39")
+    m.facade(m.rect(34, -2, 9, 14), 0, 21.7, 5, "glass", "7099a7", "b5c1c1")
+    for z in (-9.3, 5.3):
+        m.slab(36, 11, z, 5.5, 22, 0.94, "c5744a")
+    m.slab(35, 22, -2, 11, 0.44, 19, "dcd5c5")
+    portal(m, 38.8, 0, (1, 0), 0, 5)
+
+
+models = {
+    "149": grandstand,
+    "61": learning,
+    "152": international,
+    "68": power,
+    "945": research_park,
+    "942": research_park,
+    "950": research_park,
+    "139": metal_labs,
+    "137-1": curtain,
+    "143": curtain,
+    "203": spc,
+}
+
+
+# Only use a palette override when the stored exterior is visible.
+finishes = {
+    "15": ("glass", "95a4a6", "c7c5bb"),
+    "17": ("pier", "907565", "bbaca2"),
+    "18": ("brick", "985b4c", "a37865"),
+    "20": ("glass", "655343", "b99165"),
+    "21": ("pier", "b4aea1", "d9d6cb"),
+    "23": ("brick", "736054", "bfb9a9"),
+    "24": ("ribbon", "875748", "d6cfbf"),
+    "43-1": ("ribbon", "745750", "b7b3a8"),
+    "49": ("pier", "d7d8d4", "bfbfba"),
+    "139-1": ("ribbon", "967a68", "bba697"),
+    "140": ("ribbon", "cfc9bd", "aaa9a6"),
+    "142": ("brick", "bf836a", "a97565"),
+    "924": ("pier", "795244", "95634d"),
+}
+
+
+def accents(m):
+    n = m.n
+    h = 3.8 + 3.6 * (m.count - 1)
+    if n == "15":
+        m.slab(-25, 12, 0, 8, 24, 19, "aeaaa1")
+        m.slab(-25, 11.7, 9.65, 4, 23.4, 0.7, "405768")
+        m.slab(0, h + 0.56, 0, 81, 0.48, 20, IVORY)
+        for s in (-1, 1):
+            for x in range(-36, 38, 6):
+                m.slab(x, h / 2, s * 8.7, 0.37, h, 0.76, "b6ac98")
+    elif n == "20":
+        for e in edges(m.p):
+            if e.w < 22:
+                continue
+            for i in range(1, int(e.w) - 1, 2):
+                e.box(m, i, 9.5, 0.53, 0.37, 11.51, 1.37, "b48959")
+            e.box(m, e.w / 2, 3.87, 0.69, e.w + 1, 0.46, 2.5, IVORY)
+        m.slab(0, h + 0.87, 0, 20, 0.56, 24, IVORY)
+    elif n == "21":
+        for e in edges(m.p):
+            if e.w > 25:
+                for j in range(2, int(e.w), 6):
+                    e.box(m, j, 7.4, 0.66, 0.73, 14.8, 1.62, "d3c9b9")
+    elif n == "43-1":
+        m.slab(0, 11, 0, 50, 7.3, 12, "59585a")
+        for e in edges(m.p):
+            if e.w < 8:
+                continue
+            e.box(m, e.w / 2, 12.6, 0.49, e.w, 4.3, 1.12, "535256")
+            e.box(m, e.w / 2, 12.1, 1.1, e.w * 0.82, 1.84, 0.16, "506872")
+    elif n == "65":
+        m.slab(38, 4.4, 0, 2.4, 4.9, 18, "425154")
+        m.slab(40, 6.1, 0, 8, 0.7, 24, "333739")
+        m.slab(40.5, 2.06, 0, 5, 0.37, 18, "aeaa9d")
+        portal(m, 39.4, 0, (1, 0), 2.23, 7)
+        for z in (-10, 10):
+            m.slab(41.2, 2.5, z, 4.8, 1.4, 1.32, "8b8271")
+            m.slab(41.2, 3.25, z, 4.65, 0.27, 1.21, "79835b")
+    elif n == "140":
+        m.slab(21, 3.6, 6.8, 13, 0.59, 6, "b9b8ae")
+        for x in (16, 26):
+            column(m, x, 8.7, 3.71, 0.28, IVORY)
+    if n in ("16", "24", "25-1", "39", "49"):
+        if n == "16":
+            wing = m.p.intersection(m.rect(61, 0, 66, 100))
+            for p, y in ((wing, 16.3), (m.p.difference(wing), 20.2)):
+                m.cap(p, y + 0.055, "798d76")
+        else:
+            m.cap(m.p, (26.8 if n == "39" else h + 0.24) + 0.085, "758d78")
+
+
+def roadside_science(m):
+    # The long road elevation in the 502 photos belongs to this separate survey
+    # outline. The service opening is aligned with the end of the lab wing.
+    cut = m.rect(-36, 0, 9.6, 26)
+    m.cut = m.cut.union(cut)
+    m.block(m.p.difference(cut), -10, 7.25, "a49d94")
+    m.block(m.p, 7.25, 25.7, "ac7254", "787b75")
+    for e in edges(m.p):
+        if e.w < 3:
+            continue
+        for k in range(5):
+            y = 7.25 + 3.69 * k
+            e.box(m, e.w / 2, y + 1.99, 0.07, e.w, 1.82, 0.19, "4b5557")
+            e.box(m, e.w / 2, y + 1, 0.21, e.w, 0.16, 0.5, "d1b29a")
+            e.box(m, e.w / 2, y + 3.4, 0.14, e.w, 1.05, 0.37, "bc805e")
+        for j in range(1, int(e.w), 7):
+            e.box(m, j, 16.44, 0.18, 0.81, 18.5, 0.49, "ba805d")
+            if not m.lod:
+                for dx in (2, 4, 6):
+                    if j + dx < e.w:
+                        e.box(m, j + dx, 16.44, 0.193, 0.065, 18.5, 0.056, "8b827e")
+            if m.cut.intersects(geo.Point(e.xy(j)).buffer(0.94)):
+                continue
+            m.beam(e.pt(j, -0.55, 1.53), e.pt(j, 7.27, 0.47), 0.95, 0.73, "c2bdb5")
+            if j + 6.4 > e.w or m.cut.intersects(geo.LineString([e.xy(j), e.xy(j + 6.4)])):
+                continue
+            for y in (1.8, 4.67):
+                e.box(m, j + 3.45, y, 0.13, 5.35, 1.21, 0.31, "505758")
+                e.box(m, j + 3.45, y - 0.67, 0.23, 5.62, 0.17, 0.53, "cdc7be")
+        e.box(m, e.w / 2, 25.93, 0.26, e.w + 0.57, 0.51, 1.09, "877466")
+    m.entry()

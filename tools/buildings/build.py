@@ -7,11 +7,13 @@ from math import atan2, cos, pi, radians, sin
 from pathlib import Path
 
 import shapely as geo
+from facilities import accents, finishes, models, roadside_science
 from landmarks import special
 from mesh import Mesh, Wall, edges, parts
 from shapely.affinity import translate
 from shapely.ops import nearest_points
 
+special.update(models)
 root = Path(__file__).resolve().parents[2]
 out = root / "dist/world2/buildings"
 (out / "lod").mkdir(parents=True, exist_ok=True)
@@ -24,7 +26,8 @@ def dataset(name):
 
 
 campus, profiles = dataset("campus"), dataset("profiles")
-buildings = [b for b in campus["buildings"] if not b.get("parent")]
+# The unnamed survey rectangle overlaps the 149 grandstand.
+buildings = [b for b in campus["buildings"] if not b.get("parent") and b["id"] != "1469808348"]
 buildings.append(
     {
         "number": "gate",
@@ -145,6 +148,8 @@ roof = "949b98"
 
 
 def palette(n, b):
+    if n in finishes:
+        return finishes[n]
     profile = profiles.get(n, {})
     wall = profile.get("wall", "#c8c2b5").strip("#")
     if n in ("60", "62", "24", "34", "35", "29"):
@@ -258,7 +263,12 @@ def bay(kind, wall, trim, variant):
     if kind == "glass" and variant % 2:
         pane = "6f919e"
     if kind == "glass":
-        pane = ["7495a6", "819da9", "607f92"][variant % 3]
+        palette = {
+            "568c90": ("488e94", "62a3a0", "43868c"),
+            "6da59f": ("538c86", "629e98", "467f7b"),
+            "334c56": ("354f58", "496770", "385962"),
+        }.get(wall, ("7495a6", "819da9", "607f92"))
+        pane = palette[variant % 3]
     elif kind == "fin":
         pane = ["2e3e4b", "425362", "202d36"][variant % 3]
     elif kind == "dorm":
@@ -346,7 +356,7 @@ class Model(Mesh):
             from landmarks import basement
 
             basement(self)
-        if depth < 8.05:
+        if depth < 8.05 or self.n == "149":
             return
         self.vertices = [(x, -depth if y <= -6 else y, z) for x, y, z in self.vertices]
         if self.lod or depth < 11 or self.n == "62-1":
@@ -450,7 +460,22 @@ class Model(Mesh):
             return
         strips(self, p, h + 0.29, self.wall, 0.58, 0.22)
         strips(self, p, h + 0.6, self.trim, 0.075, 0.34)
-        if not plant:
+        if not plant or self.n in (
+            "15",
+            "17",
+            "18",
+            "20",
+            "21",
+            "23",
+            "24",
+            "25-1",
+            "43-1",
+            "49",
+            "65",
+            "139-1",
+            "140",
+            "142",
+        ):
             return
         safe = p.buffer(-3.5)
         for i, poly in enumerate(parts(safe)):
@@ -471,23 +496,54 @@ class Model(Mesh):
     def entry(self, wide=5):
         if self.lod:
             return
-        x, z = self.door
-        e = min(
-            edges(self.p),
-            key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(geo.Point(x, z)) + 0.05 * (e.w < 3),
-        )
-        f = Wall(x, z, e.c, e.s)
-        if self.cut.distance(geo.Point(x, z)) < 0.8:
+        # Retain the surveyed grade anchor but fit the opening inside a straight wall.
+        if self.n == "65":
             return
-        f.box(self, 0, 3.27, 0.12, wide, 0.26, 5.76, self.trim)
-        f.box(self, 0, 1.45, -1.16, 2.86, 2.9, 2.85, "304552")
-        f.box(self, 0, 3.46, 0.12, wide + 0.08, 0.13, 5.86, dark)
-        for s in (-1, 1):
-            f.box(self, s * (wide / 2 - 0.35), 1.28, 2.6, 0.16, 4, 0.16, dark)
-            f.box(self, s * 0.69, 1.48, 0.34, 1.34, 2.96, 0.14, "28444e")
-            f.box(self, s * 1.42, 1.5, 0.43, 0.10, 3, 0.18, silver)
-            f.box(self, s * 0.16, 1.13, 0.47, 0.035, 0.62, 0.08, white)
-        f.box(self, 0, 2.99, 0.42, 2.95, 0.105, 0.16, white)
+        point = geo.Point(self.door)
+        options = []
+        for e in edges(self.p.simplify(0.08)):
+            if e.w < 3.6:
+                continue
+            margin = min(e.w / 2, wide / 2 + 0.18)
+            u = max(margin, min(e.w - margin, (point.x - e.x) * e.c + (point.y - e.z) * e.s))
+            q = geo.Point(e.xy(u))
+            if self.cut.intersects(q.buffer(1.52)):
+                continue
+            options.append((point.distance(q), u, e))
+        if not options:
+            return
+        distance, u, e = min(options, key=lambda row: row[0])
+        if distance > wide + 2:
+            return
+        f = Wall(*e.xy(u), e.c, e.s)
+        wide = min(wide, e.w - 0.16)
+        # The main wall and canopy share an axis. Keep the curb clear.
+        style = self.kind
+        if style == "glass":
+            f.box(self, 0, 3.14, 1.06, wide, 0.13, 2.6, "91b4b7")
+            for i in (-1, 1):
+                self.beam(
+                    f.pt(i * wide * 0.37, 4, 0.07), f.pt(i * wide * 0.37, 3.18, 2.25), 0.068, 0.068, silver
+                )
+        elif style == "brick":
+            f.box(self, 0, 3.11, 0.66, wide, 0.32, 1.84, self.trim)
+            for i in (-1, 1):
+                f.box(self, i * 1.53, 1.49, 0.32, 0.25, 2.98, 0.78, self.wall)
+        elif style in ("dorm", "pier"):
+            f.box(self, 0, 3.16, 0.45, wide, 0.22, 1.58, "87a59e" if self.n == "924" else self.trim)
+            f.box(self, 0, 0.055, 0.8, wide, 0.15, 1.65, "b9b1a3")
+        elif style == "ribbon":
+            f.box(self, 0, 3.02, 0.28, wide, 0.53, 0.77, self.trim)
+            f.box(self, 0, 3.36, 0.54, wide + 0.11, 0.14, 1.31, dark)
+        else:
+            f.box(self, 0, 3.17, 0.35, wide, 0.19, 1.08, self.wall)
+        # A shallow framed pair replaces the box projecting through end walls.
+        f.box(self, 0, 1.45, 0.16, 2.91, 2.91, 0.49, "3e585e")
+        for i in (-1, 0, 1):
+            f.box(self, i * 1.41, 1.45, 0.45, 0.095, 2.91, 0.13, silver)
+        for i in (-1, 1):
+            f.box(self, i * 0.18, 1.17, 0.55, 0.052, 0.63, 0.09, white)
+        f.box(self, 0, 2.45, 0.45, 2.9, 0.09, 0.12, white)
 
     def ordinary(self):
         p = self.p
@@ -1236,6 +1292,8 @@ def build(m):
         gate(m)
     elif n == "151":
         museum(m)
+    elif m.b["id"] == "329398248":
+        roadside_science(m)
     elif n in special:
         special[n](m)
     elif n == "62-1":
@@ -1249,6 +1307,8 @@ def build(m):
     from landmarks import finish
 
     finish(m)
+    if n != "gate":
+        accents(m)
     # Where the survey labels a connector inside another footprint, own it
     # on the first hall. Other bridges follow mapped pedestrian ways.
     for a, b in [("1", "2"), ("6", "7"), ("51", "52")]:
@@ -1278,6 +1338,10 @@ def build(m):
                 y = Model(records["43-1"], True).grade() + 11.4 - m.grade()
             deck = path.buffer(1.24, cap_style=3, join_style=2)
             m.block(deck, y - 0.39, y, "939b99")
+            if ident == "435329616":
+                m.facade(deck, y, y + 2.95, 1, "glass", "859ca1", "b8c5c5")
+                m.block(deck.buffer(0.13), y + 2.95, y + 3.18, white)
+                continue
             if ident.startswith("148538628") and b:
                 for idx, bid in ((0, a), (-1, b)):
                     poly = translate(sites[bid], -m.x, -m.z)

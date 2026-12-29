@@ -524,27 +524,43 @@ def agriculture(m):
 
 
 def business(m):
-    m.block(m.p, -8, 5.5, "b3aea5")
-    low = m.p.intersection(m.rect(-4, 16, 37, 26))
-    m.block(low, 5.5, 9.6, "c0b9ad")
+    # Subtract the tower from the classroom wing so the dark face reaches the lobby.
+    wing = m.p.intersection(m.rect(-9, -13, 97, 28))
+    tower = m.rect(12, -11.45, 30, 32.9)
+    wing = wing.difference(tower.buffer(0.04, join_style=2))
+    m.block(wing, -9, 5.5, "b0ada4")
+    m.facade(wing, 5.5, 21.5, 4, "ribbon", "aea99e", "c0bbb2")
+    m.block(wing, 21.5, 22, IVORY, ROOF)
+    low = m.p.intersection(m.rect(-4, 15, 40, 28))
+    m.block(low, -8, 7.4, "c5c0b6", ROOF)
     for e in edges(low):
-        for y in (2.8, 5.7, 8.94):
-            e.box(m, e.w / 2, y, 0.07, e.w + 0.1, 0.085, 0.17, "7b7973")
-    p = m.p.intersection(m.rect(-8, -13, 85, 28))
-    m.facade(p, 5.5, 24, 5, "ribbon", "c3beb5", "d8d3cc")
-    m.block(p, 24, 24.64, IVORY, ROOF)
-    tower = m.rect(14, -11, 24, 26)
-    m.block(tower, 0, 29.3, "30333b")
+        for y in range(1, 8):
+            e.box(m, e.w / 2, y, 0.04, e.w + 0.1, 0.043, 0.095, "918d84")
+    m.block(m.rect(12, -10, 24, 24), -8, 0, "878378")
+    m.facade(m.rect(12, -10, 24, 24), 0, 5.26, 1, "shop", "72969c", "b1b6b2")
+    m.slab(8, 2.63, -23.45, 20, 5.26, 3.05, "76979b")
+    for x in range(-2, 19, 2):
+        m.slab(x, 2.63, -25.04, 0.099, 5.26, 0.17, "c7c9c3")
+    for x in (-0.8, 15.7):
+        column(m, x, -26.82, 5.46, 0.65, "dbd8cc")
+    portal(m, 7.4, -25.29, (0, -1), 0, 6.3)
+    m.slab(8, 0.04, -26.2, 20, 0.19, 3.92, "afafa5")
+    m.slab(7.4, 5.21, -26.5, 21.2, 0.26, 2.94, "cfcbbf")
+    m.block(tower, 5.26, 31.3, "303132", "686d71")
     for e in edges(tower):
-        for y in range(3, 30, 3):
-            e.box(m, e.w / 2, y, 0.05, e.w, 0.082, 0.1, "53585b")
-        for j in range(2, int(e.w), 2):
-            e.box(m, j, 14.6, 0.05, 0.064, 29.2, 0.13, "464b50")
-    m.slab(22, 14.95, -18, 11, 29.9, 15, "c8c4bc")
-    m.slab(27.2, 16.3, -15, 1.46, 27.2, 1.3, "383a3a")
-    m.slab(26.7, 2.9, -6, 1.22, 5.8, 10, "486063")
-    m.slab(28.1, 5.9, -6.4, 6, 0.5, 12.4, IVORY)
-    m.entry(8)
+        for y in range(6, 32, 2):
+            e.box(m, e.w / 2, y, 0.032, e.w, 0.043, 0.076, "48494b")
+        for j in range(2, 30, 2):
+            e.box(m, j, 18.28, 0.036, 0.041, 26, 0.082, "4b4c4f")
+    # Inclined limestone blade flanking the glass and the column-supported overhang.
+    m.span((28.2, -7, -19), (25.4, 32.2, -19), 2.82, 15, "c6c3b9")
+    m.slab(22, 15.8, -27.56, 9.4, 32.6, 1.85, "c0bdb5")
+    for z in (-8, 1):
+        column(m, 25.96, z, 5.45, 0.54, "e0dcd1")
+    for x in (-1, 14):
+        column(m, x, 3.5, 5.45, 0.55, IVORY)
+    portal(m, 24.35, -6, (1, 0), 0, 6)
+    m.slab(25.84, 0.012, -6, 4, 0.16, 10, "b9b6ad")
 
 
 def engineer_house(m):
@@ -580,7 +596,8 @@ def engineer_house(m):
 
 def science502(m):
     passage = m.rect(9, 0, 9, 34)
-    m.cut = m.cut.union(passage)
+    # Turn into the transverse passage from the road facade (way-329398248).
+    m.cut = m.cut.union(passage).union(m.rect(21, 6.6, 25, 9.6))
     base = m.p.difference(m.cut)
     m.block(base, -8, 6.8, "a7a39d")
     for e in edges(base):
@@ -588,8 +605,12 @@ def science502(m):
             continue
         e.box(m, e.w / 2, 3.7, 0.07, e.w * 0.79, 1.07, 0.21, "494e50")
         for j in range(1, int(e.w), 4):
-            e.box(m, j, 3.4, 0.32, 0.48, 6.8, 0.9, "cac7c1")
+            m.beam(e.pt(j, -0.65, 1.14), e.pt(j, 6.83, 0.29), 0.85, 0.65, "cac7c1")
     m.facade(m.p, 6.8, 25.3, 5, "ribbon", "b06c54", "a4624d")
+    for x in (-30.5, 30.5):
+        for i in range(5):
+            m.slab(x, 7.51 + 3.7 * i, 0, 1.41, 1.43, 29.1, "b77655")
+            m.slab(x, 9.23 + 3.7 * i, 0, 1.17, 1.91, 27.4, "46555a")
     m.top(m.p, 25.3)
     m.entry()
 
@@ -636,10 +657,10 @@ def screens(m):
                 continue
             m.slab(x, (20 + h) / 2, side * m.d / 2, 0.23, 20 - h, 1.1, "9e7957")
     if dental:
-        m.slab(-25, 15, 0, 26, 14, 30, "d8c4ac")
+        m.slab(-25, 15, 0, 29, 14, 33, "d8c4ac")
         for x in range(-35, -16, 3):
             for s in [-1, 1]:
-                m.slab(x, 15, s * 15.05, 0.76, 10.55, 0.23, "485057")
+                m.slab(x, 15, s * 16.55, 0.76, 10.55, 0.23, "485057")
         m.slab(8, 15, 0, 12, 14, 30, "c9b69f")
         m.slab(12, 21.95, 0, 52, 0.62, 30, "785a46")
     else:
@@ -650,7 +671,16 @@ def screens(m):
             for z in (-10, 10):
                 m.slab(x, 22, z, 0.26, 3.6, 0.31, IVORY)
         m.slab(0, 23.93, 0, 59, 0.5, 26, IVORY)
-    m.entry(7)
+    if dental:
+        m.slab(25, 15, 0, 22, 14, 33, "d6c3a9")
+        for x in (18, 21, 31, 34):
+            for z in (-16.58, 16.58):
+                m.slab(x, 15, z, 0.71, 10, 0.27, GLASS)
+        stairs(m, 25, -19, 13, 1.19, 5.6)
+        m.slab(25, 1, -13, 13, 0.38, 2, IVORY)
+        portal(m, 25, -13.08, (0, -1), 1.19, 7)
+    else:
+        m.entry(7)
 
 
 def memorial(m):
@@ -669,7 +699,18 @@ def memorial(m):
         m.block(
             geo.Point(m.axis.xy(12, -12)).buffer(r, quad_segs=7), 2 + i * 0.49, 2.51 + i * 0.49, "525146"
         )
-    m.entry()
+    # The door follows the tangent of the stone arc, opposite the courtyard.
+    e = min(
+        edges(m.p), key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(geo.Point(m.axis.xy(0, 16)))
+    )
+    u = e.w / 2
+    e.box(m, u, 6.13, 0.24, 7.6, 5.99, 0.62, "283538")
+    for j in range(-15, 16):
+        if abs(j) > 7:
+            e.box(m, u + j * 0.24, 6.13, 0.61, 0.1, 6.04, 0.31, "657175")
+    for j in (-1, 0, 1):
+        e.box(m, u + 1.75 * j, 4.84, 0.64, 0.11, 3.32, 0.16, IVORY)
+    e.box(m, u, 3.17, 1.57, 8, 0.31, 3.8, "b9afa0")
 
 
 BRASS = "514638"
@@ -999,7 +1040,12 @@ def education67(m):
 
     m.block(m.p, -0.34, 0.14, IVORY)
     m.base(m.p, 4.6, 2.75, True)
-    m.facade(m.p, 4.6, 13.2, 2, "fin", "996944", "523e32")
+    m.facade(m.p, 4.6, 13.2, 2, "glass", "796e59", "695a4a")
+    for e in edges(m.p):
+        for j in range(1, int(e.w)):
+            if j % 11 in (2, 6, 7):
+                continue
+            e.box(m, j, 8.88, 0.31, 0.79, 8.57, 0.76, "b48458" if j % 3 else "c49a70")
     m.top(m.p, 13.2)
     m.slab(-4, -0.12, 18.5, 6, 0.38, 13, IVORY)
     portal(m, -4, 12.82, (0, 1))
