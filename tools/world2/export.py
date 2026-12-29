@@ -121,10 +121,6 @@ if PT: put(P, np.array(CT_), N, np.array(AT), np.array(KT), head['temp'], .005)
 F = np.load(R + 'far.npz'); head['far'] = []
 for i in (0, 1):
     p = F[f'p{i}'].astype('<f4'); a = np.zeros((len(p), 5), '<f4'); a[:, :3] = p; b = a.view('u1').reshape(len(p), 20); b[:, 12:15] = np.round(F[f'n{i}'] * 127).astype('i1').view('u1'); b[:, 15] = np.round(F[f'veg{i}'] * 255); t = F[f't{i}'].astype('<u4'); o1 = blob.tell(); blob.write(b[:, :16].tobytes()); o2 = blob.tell(); blob.write(t.tobytes()); head['far'].append(dict(n=len(p), at=o1, t=int(t.size), it=o2))
-T = np.load(R + 'trees.npz')['T']; k = np.floor((T[:, 2] + 7280) / 280).astype(int) * 1000 + np.floor((T[:, 0] + 7280) / 280).astype(int); rng = np.random.default_rng(3); o = np.lexsort((rng.random(len(T)), T[:, 4] > 3.5, k)); T, k = T[o], k[o]; head['trees'] = []
-cut = np.flatnonzero(np.diff(k)) + 1
-for s, e in zip(np.r_[0, cut], np.r_[cut, len(k)]):
-    t = T[s:e]; o = np.floor(t[:, :3].min(0)); a = np.zeros((e - s, 4), '<u2'); a[:, :3] = np.round((t[:, :3] - o) / .005); b = a.view('u1').reshape(-1, 8); b[:, 6] = np.clip(np.round(t[:, 3] * 12), 1, 255); b[:, 7] = t[:, 4]; at = blob.tell(); blob.write(b.tobytes()); head['trees'].append(dict(o=o.tolist(), n=int(e - s), sh=int((t[:, 4] > 3.5).sum()), at=at, max=float((t[:, 1] + t[:, 3]).max())))
 # 걷기 격자
 import nav
 from shapely.prepared import prep
@@ -159,7 +155,7 @@ for t, q in sorted(zip(head['models'], MT3), key=lambda v: v[0]['id']):
     stat.append((round(float((ins & has).sum() * CS * CS)), t['name']))
 print('nav cells', len(NAV), 'levels', np.bincount([len(v) for v in NAV.values()]), 'inside m²', sorted(stat)[::-1][:40])
 # 걷기 시작점: 문이 보이고, 찻길이 아니고, 사이에 건물이나 나무가 없는 자리를 고른다
-LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; tall = T[T[:, 4] < 3.5]; tree_ = cKDTree(tall[:, [0, 2]]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)
+LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; T = np.load(R + 'trees.npz')['T']; tall = T[T[:, 4] < 3.5]; tree_ = cKDTree(tall[:, [0, 2]]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)
 for b_, h_ in zip(net['buildings'], head['buildings']):
     if b_['id'] in OPEN or not b_['number']: continue
     if b_['number'] in START: h_['w'] = [float(v) for q in START[b_['number']] for v in q]; continue
@@ -191,4 +187,10 @@ for a in (ra.T, ca, ha): at_ += [blob.tell(), int(a.size)]; blob.write(np.ascont
 head['nav'] = dict(cs=CS, x=X0, z=Z0, runs=at_[:2], cnt=at_[2:4], h=at_[4:])
 head['solid'] = [[np.round(np.array(g.coords), 2).tolist() for g in [q.exterior] + list(q.interiors)] for q in getattr(LD['solid'], 'geoms', [LD['solid']])]
 head['passages'] = [dict(way=a, id=b, line=np.round(np.array(l), 2).tolist(), w=round(w, 2), type=t) for a, b, l, w, t in LD['passages']]
+_s = lambda t: any(t[1] + .35 < h < t[1] + t[3] + .3 for dx in (-.35 * t[3], 0, .35 * t[3]) for dz in (-.35 * t[3], 0, .35 * t[3]) for h in FL.get((int((t[2] + dz - Z0) / .25), int((t[0] + dx - X0) / .25)), ()))  # 계단이나 마루를 뚫고 나온 관목
+KS = np.array(ks); OF = np.r_[0, np.cumsum(ca.astype(int))]; HH = np.cumsum(ha) / 100; FL = {tuple(q): HH[OF[i]:OF[i + 1]] for i, q in enumerate(KS.tolist())}
+bad_ = np.array([t[4] == 4 and _s(t) for t in T]); print('shrubs through stairs', bad_.sum()); T = T[~bad_]; k = np.floor((T[:, 2] + 7280) / 280).astype(int) * 1000 + np.floor((T[:, 0] + 7280) / 280).astype(int); rng = np.random.default_rng(3); o = np.lexsort((rng.random(len(T)), T[:, 4] > 3.5, k)); T, k = T[o], k[o]; head['trees'] = []
+cut = np.flatnonzero(np.diff(k)) + 1
+for s, e in zip(np.r_[0, cut], np.r_[cut, len(k)]):
+    t = T[s:e]; o = np.floor(t[:, :3].min(0)); a = np.zeros((e - s, 4), '<u2'); a[:, :3] = np.round((t[:, :3] - o) / .005); b = a.view('u1').reshape(-1, 8); b[:, 6] = np.clip(np.round(t[:, 3] * 12), 1, 255); b[:, 7] = t[:, 4]; at = blob.tell(); blob.write(b.tobytes()); head['trees'].append(dict(o=o.tolist(), n=int(e - s), sh=int((t[:, 4] > 3.5).sum()), at=at, max=float((t[:, 1] + t[:, 3]).max())))
 json.dump(head, open(R + 'head.json', 'w'), ensure_ascii=False); print('tiles', len(head['tiles']), 'temp', len(head['temp']), 'tree tiles', len(head['trees']), 'raw MB', blob.tell() // 1e6)
