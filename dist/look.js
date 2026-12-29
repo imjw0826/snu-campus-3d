@@ -22,9 +22,9 @@ THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace(
 // Time of day. `at` is where the sun (or moon) sits across the sky picture;
 // the picture is turned so that it stands where the light comes from.
 export const MOODS = {
-  day: { at: .59, sun: [-150, 285, 170], light: '#fff1dc', power: 2.95, env: 1.2, hemi: .55, sky: '#dfe9f2', land: '#8d8672', exposure: .93, gain: 1.16, tint: '#ffffff', night: 0, haze: '#b9c9d8', near: 140, far: 3400, warm: .35 },
-  sunset: { at: .612, sun: [-262, 92, 118], light: '#ffb06a', power: 3.6, env: 1.05, hemi: .42, sky: '#c9c4d6', land: '#8a7461', exposure: 1.0, gain: 1.05, tint: '#ffeede', night: .28, haze: '#d6b59c', near: 90, far: 2500, warm: 1 },
-  night: { at: .605, sun: [-150, 200, 150], light: '#9db8ea', power: .85, env: 1.5, hemi: .42, sky: '#6f86b4', land: '#2b2a2c', exposure: 1.2, gain: .19, tint: '#7f9cdc', night: 1, haze: '#141d30', near: 60, far: 1700, warm: 0 },
+  day: { at: .59, sun: [-150, 285, 170], light: '#fff1dc', power: 2.72, env: 1.08, hemi: .65, sky: '#dfe9f2', land: '#8d8672', exposure: .93, gain: 1.16, tint: '#ffffff', night: 0, haze: '#b9c9d8', near: 85, far: 2700, warm: .35 },
+  sunset: { at: .612, sun: [-262, 92, 118], light: '#ffac68', power: 3.8, env: .96, hemi: .55, sky: '#b7bbeb', land: '#8a7461', exposure: 1.0, gain: 1.05, tint: '#ffeede', night: .28, haze: '#d6b59c', near: 90, far: 2500, warm: 1 },
+  night: { at: .605, sun: [-150, 200, 150], light: '#9db8ea', power: .72, env: 1.45, hemi: .64, sky: '#8798ba', land: '#2b2a2c', exposure: 1.2, gain: .19, tint: '#7f9cdc', night: 1, haze: '#141d30', near: 60, far: 1700, warm: 0 },
 };
 // A dome around the walker showing a photographed sky (Poly Haven, CC0).
 export function skyDome() {
@@ -52,6 +52,8 @@ export const skyPicture = name => { if (!pictures.has(name)) pictures.set(name, 
 export function applySky(sky, name) {
   const m = MOODS[name], u = sky.material.uniforms, sun = new THREE.Vector3(...m.sun).normalize();
   SHARED.kSkyAt.value.set(m.at - Math.atan2(sun.z, sun.x) / (2 * Math.PI), m.gain, m.night); SHARED.kSkyTint.value.set(m.tint);
+  SHARED.kSunDir.value.copy(sun);
+  SHARED.kSunColor.value.set(m.light).multiplyScalar(m.power);
   u.haze.value.set(m.haze); u.sun.value.copy(sun); u.glow.value.set(m.light).multiplyScalar(name === 'night' ? .05 : 1);
 }
 // Image-based light from the same sky. A dimmed ground half stands in for the

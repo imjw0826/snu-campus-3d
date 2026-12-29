@@ -4,7 +4,7 @@ import { SURFACE_GLSL, attach } from './surface.js?v=20261225-d';
 
 // Surface patterns are drawn in the shader from world position, so brick courses,
 // panel joints and paving stay at true scale on every building without textures.
-export const PAT={none:0,brick:1,panel:2,concrete:3,glass:4,asphalt:5,paving:6,brickpave:7,grass:8,seam:9,wood:10,tile:11,stone:12,smalltile:13,water:14,paint:15,lamp:16,carpaint:17,carglass:18,auto:20,land:21};
+export const PAT={none:0,brick:1,panel:2,concrete:3,glass:4,asphalt:5,paving:6,brickpave:7,grass:8,seam:9,wood:10,tile:11,stone:12,smalltile:13,water:14,paint:15,lamp:16,carpaint:17,carglass:18,tactile:19,auto:20,land:21};
 // Pattern 'auto' reads a plain building material: glass by its finish, brick,
 // cladding and render by colour, and gives each the grain the photos show.
 const PATTERN_GLSL=`
@@ -32,12 +32,15 @@ vec3 kAuto(vec3 c,vec2 uv,vec2 dx,vec2 dy,float px,float up,vec3 wp,vec3 wn,inou
   if(rough<.42&&metal>.1&&up<.5){
     vec2 cell=vec2(floor(uv.x/1.5),floor(uv.y/3.4));float q=kHash(cell+3.),w=fract(uv.y/3.4);
     float dye=smoothstep(.3,.6,sat);vec3 tint=mix(vec3(lum),c,dye*.8+.2);c=tint*mix(.5,.85,dye)*(.75+.5*q);
-    float near=1.-smoothstep(.15,.6,px);c=mix(c,vec3(.36,.35,.31),near*.6*step(.6,q)*step(1.-(q-.6)*1.9,w));
+    float near=1.-smoothstep(.15,.6,px);
+    float blind=near*step(.6,q)*step(1.-(q-.6)*1.9,w);
+    float slat=(1.-smoothstep(.008,.038,px))*sin(uv.y*95.);
+    c=mix(c,vec3(.36,.35,.31)*(.95+.15*slat),blind*.67);
     vec3 v=normalize(wp-cameraPosition),n=dot(v,wn)>0.?-wn:wn;float f=1.-clamp(-dot(v,n),0.,1.);vec3 r=reflect(v,n);r=normalize(r+(vec3(kHash(cell),kHash(cell+9.),kHash(cell+5.))-.5)*.03);
     vec3 hue=tint/max(max(tint.r,max(tint.g,tint.b)),.01);glow+=kSky(r)*mix(vec3(1.),hue,.35)*(.2+.8*pow(f,4.))*.75;
 ${lite?'float deep=0.;':`float deep=(1.-smoothstep(.03,.1,px))*(1.-step(.6,q)*step(1.-(q-.6)*1.9,w))*step(.02,kBase);
     if(deep>.01){vec2 k=normalize(vec2(-n.z,n.x)+vec2(1e-4,0.));vec3 d=vec3(dot(v.xz,k),v.y,max(-dot(v,n),.02));float on;vec3 room=kRoom(vec2(dot(wp.xz,k),wp.y-kBase),d,on);c*=1.-.8*deep;glow+=room*mix(vec3(1.),hue,.45)*(1.-pow(f,3.))*deep*.62;}`}
-    if(kSkyAt.z>.01&&deep<.99){float on=step(.62,kHash(cell+71.));glow+=vec3(1.,.74,.42)*on*(.35+.5*kHash(cell+19.))*(.55+.45*smoothstep(0.,.8,w))*kSkyAt.z*.85*(1.-deep);}rough=.12;metal=0.;return c;}
+    if(kSkyAt.z>.01&&deep<.99){float on=step(.62,kHash(cell+71.));glow+=vec3(1.,.74,.42)*on*(.35+.5*kHash(cell+19.))*(.55+.45*smoothstep(0.,.8,w))*kSkyAt.z*.85*(1.-deep);}rough=.23;metal=0.;return c;}
   if(metal>.25)return c*(.94+.1*kNoise(uv*vec2(2.,.3)));
   if(up>.5){kDetail(9.,uv,dx,dy,3.,.8,.6,c,rough,nrm);return c*(.82+.2*kNoise(wp.xz*.5)+.1*kNoise(wp.xz*2.7));}
   float stain=kNoise(vec2(uv.x*1.7,uv.y*.09))*.6+kNoise(uv*.23)*.4;
@@ -75,9 +78,23 @@ vec3 kPattern(vec3 c,float id,vec3 wp,vec3 wn,inout float rough,inout float meta
   if(id<12.5){vec2 s=vec2(.75,.42);vec2 cell=floor(uv/s);vec2 q=uv+vec2(mod(cell.y,2.)*.3+kHash(vec2(cell.y,1.))*.2,0.);float f=1.-smoothstep(.06,.25,px);c*=mix(1.,.74+.46*kHash(floor(q/s)),f);kDetail(5.,uv+kHash(floor(q/s))*kOn*5.,dx,dy,1.9,1.,1.,c,rough,nrm);return c*(1.-.4*kJoint(q,s,.03)*f);}
   if(id<13.5){float f=1.-smoothstep(.03,.1,px);return c*(1.-.16*kJoint(uv,vec2(.2),.01)*f);}
   // Water: sky and trees mirrored in small moving ripples, darker where one looks down into it.
-  if(id<14.5){vec3 v=normalize(wp-cameraPosition);vec2 a=wp.xz*1.7+vec2(kTime*.32,kTime*.21),b=wp.xz*4.3-vec2(kTime*.45,-kTime*.3);float e=.12,far=1.-smoothstep(.02,.2,px);
+  if(id<14.5){vec3 v=normalize(wp-cameraPosition);vec2 a=wp.xz*1.7+vec2(kTime*.32,kTime*.21),b=wp.xz*4.3-vec2(kTime*.45,-kTime*.3);float e=.12,far=1.-smoothstep(.08,.55,px);
     vec2 g=(vec2(kNoise(a+vec2(e,0.))-kNoise(a-vec2(e,0.)),kNoise(a+vec2(0.,e))-kNoise(a-vec2(0.,e)))*.16+vec2(kNoise(b+vec2(e,0.))-kNoise(b-vec2(e,0.)),kNoise(b+vec2(0.,e))-kNoise(b-vec2(0.,e)))*.10)*far;
-    vec3 n=normalize(vec3(-g.x,1.,-g.y)),r=reflect(v,n);r.y=abs(r.y);float f=pow(1.-clamp(-dot(v,n),0.,1.),5.);glow+=kSky(r)*(.06+.9*f);rough=.12;metal=0.;return c*(.16+.12*kNoise(wp.xz*.4));}
+    // Broad swells survive at grazing angles where small capillaries alias.
+    g+=.028*sin(wp.xz*vec2(2.1,3.4)+wp.zx*.83+kTime*vec2(1.1,-1.5));
+    vec3 n=normalize(vec3(-g.x,1.,-g.y)),r=reflect(v,n);r.y=abs(r.y);
+    float f=pow(1.-clamp(-dot(v,n),0.,1.),4.);
+    float sun=max(0.,dot(r,kSunDir));
+    glow+=kSky(r)*vec3(.74,.91,.96)*(.09+.75*f);
+    glow+=kSunColor*(pow(sun,480.)*1.8+pow(sun,55.)*.085);
+    // Fade out the undistorted environment reflection from the standard material.
+    rough=.64;metal=0.;return c*(.22+.17*kNoise(wp.xz*.4))*(1.-.66*f);}
+  // Studs on the yellow warning tiles at crossings.
+  if(id>18.5){
+    float dist=length(fract(uv/.06)-.5);
+    float near=1.-smoothstep(.009,.032,px);
+    return c*(1.-.22*kJoint(uv,vec2(.3),.006)*near+.28*near*(1.-smoothstep(.15,.24,dist)));
+  }
   // Car body: colour under a clear coat; car windows: dark glass full of sky.
   if(id>16.5){vec3 v=normalize(wp-cameraPosition),n=dot(v,wn)>0.?-wn:wn,r=reflect(v,n);float f=1.-clamp(-dot(v,n),0.,1.);if(id>17.5){rough=.08;glow+=kSky(r)*(.09+.8*pow(f,4.))*.8;return c*.25;}rough=.3;glow+=kSky(r)*(.035+.5*pow(f,5.));return c;}
   // Lamp glass: white by day, lit after dark.

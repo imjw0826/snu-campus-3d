@@ -51,6 +51,32 @@ export class Streets {
     for(const l of this.data.land){if(l.type==='pitch')this.pitch(l);if(l.type==='water')this.pond(l);}
     for(const w of this.data.waterways||[])this.creek(w);
     for(const w of this.data.walls||[])this.wall(w);
+    // Reserve the library's modelled steps and 301's entrance paving
+    // before placing lamps, shrubs, furniture and grass.
+    for(const b of this.data.buildings)if(b.number==='62'||b.number==='301'){
+      const {angle,center:[x,z]}=b.box,c=Math.cos(angle),s=Math.sin(angle);
+      const at=(u,d)=>[x+c*u+s*d,z+s*u-c*d];
+      if(b.number==='301'){this.walks.add(at(-53,25),at(-35,25),4.6,b);continue;}
+      // Like other street steps, keep treads out of building wall masks.
+      // The grade, width and landing depth between mapped runs are estimates.
+      this.stairs.add(at(0,38),at(0,57),10,b);
+      const k=this.kit(x,z),point=(u,d,h)=>{const [px,pz]=at(u,d);return [px,b.base+h,pz];};
+      const slab=(d,y,w,h,depth,color)=>{
+        const [px,pz]=at(0,d);
+        k.obox(px,b.base+y-h,pz,c,s,w,h,depth,color,PAT.concrete);
+      };
+      slab(40,.18,30,2.18,8,C.step);
+      for(let j=0;j<44;j++){
+        const y=.16-j*.16,d=44.2+j*.4;
+        slab(d,y,19,1.16,.405,C.step);
+        slab(d+.13,y+.007,18.9,.012,.055,'#827e73');
+      }
+      for(const u of [-9.4,-3.2,3.2,9.4]){
+        const rail=(t,h)=>point(u,44.1+t*1.6,h-t*.64);
+        for(let i=0;i<=11;i++)k.beam(rail(i,.07),rail(i,1.15),.056,C.rail);
+        for(const y of [1.15,.69])k.beam(rail(0,y),rail(11,y),.067,C.rail);
+      }
+    }
   }
   carriageway(r){
     this.ribbon(r.points,r.half,.04,C.asphalt,PAT.asphalt);for(const p of [r.points[0],r.points.at(-1)])this.disc(p[0],p[1],r.half*.98,.04,C.asphalt,PAT.asphalt);
@@ -60,6 +86,14 @@ export class Streets {
     const lines=[];if(wide){const lanes=r.lanes||(r.oneway?1:2);if(!r.oneway&&lanes>=2){lines.push([.1,.24,'yellow',0],[-.24,-.1,'yellow',0]);}const each=r.half*2/lanes;for(let k=1;k<lanes;k++){const o=-r.half+each*k;if(!r.oneway&&Math.abs(o)<.5)continue;lines.push([o-.07,o+.07,'white',1]);}}
     const rails=lines.map(([a,b,c,dash])=>[this.sides(pts,a)[0],this.sides(pts,b)[0],c,dash]);
     for(let i=1;i<pts.length;i++){const m=[(pts[i-1][0]+pts[i][0])/2,(pts[i-1][1]+pts[i][1])/2],cross=this.crossings.hit(m[0],m[1],1.8),junction=this.carriage.hit(m[0],m[1],-.6,r,true);
+      if(!cross&&!junction&&wide&&i%12===6&&r.oneway){
+        const a=pts[i-1],b=pts[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+        if(len>1.6){
+          const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len,offset=r.half-(r.half/(r.lanes||1));
+          for(const shape of [[[-.09,-.8],[.09,-.8],[.09,.18],[-.09,.18]],[[-.42,.18],[.42,.18],[0,.8]]])
+            this.terrain.drape(this.kit(...m),shape.map(([w,d])=>[m[0]+u*d-v*(w+offset),m[1]+v*d+u*(w+offset)]),.058,C.white,PAT.paint);
+        }
+      }
       if(!cross&&!junction)for(const [a,b,c,dash] of rails)if(!dash||i%4<2)strip(a,b,i,.055,C[c],PAT.paint);
       for(const [e,o,j,q] of [[L,Lo,Li,Lj],[R,Ro,Ri,Rj]]){const x=(o[i-1][0]+o[i][0])/2,z=(o[i-1][1]+o[i][1])/2;if(this.carriage.hit(x,z,.05,r)||this.insideBuilding(x,z))continue;const drop=this.crossings.hit(x,z,.3)||this.stairs.hit(x,z,0);
         this.kerb(e[i-1],e[i],o[i],o[i-1],drop?.05:.17);if(wide&&!cross)strip(j,q,i,.055,C.yellow,PAT.paint);}}
@@ -74,13 +108,19 @@ export class Streets {
   }
   zebra(r){
     const pts=this.resample(r.points,.45);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/l*1.7,nz=(b[0]-a[0])/l*1.7,quad=[[a[0]+nx,a[1]+nz],[b[0]+nx,b[1]+nz],[b[0]-nx,b[1]-nz],[a[0]-nx,a[1]-nz]];
-      if(this.carriage.hit(m[0],m[1],-.2)){if(i%2)this.terrain.drape(this.kit(...m),quad,.06,C.white,PAT.paint);}else this.terrain.drape(this.kit(...m),quad,.075,this.carriage.hit(m[0],m[1],1.1)?C.tactile:C.paving,PAT.paving);}
+      if(this.carriage.hit(m[0],m[1],-.2)){if(i%2)this.terrain.drape(this.kit(...m),quad,.06,C.white,PAT.paint);}else{
+        const warning=this.carriage.hit(m[0],m[1],1.1);
+        this.terrain.drape(this.kit(...m),quad,warning?.146:.075,warning?C.tactile:C.paving,warning?PAT.tactile:PAT.paving);
+      }}
   }
   steps(r){
     for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.4)continue;const ha=this.h(...a),hb=this.h(...b),n=Math.max(2,Math.min(Math.round(l/.32),Math.max(Math.ceil(Math.abs(hb-ha)/.17),Math.round(l/1.5)))),ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l,k=this.kit(...a);
       for(let j=0;j<n;j++){const s=l*(j+.5)/n,x=a[0]+ux*s,z=a[1]+uz*s,y=Math.max(this.h(a[0]+ux*l*j/n,a[1]+uz*l*j/n),this.h(a[0]+ux*l*(j+1)/n,a[1]+uz*l*(j+1)/n),this.h(x-uz*1.5,z+ux*1.5),this.h(x+uz*1.5,z-ux*1.5))+.05;k.obox(x,y-.7,z,-uz,ux,3.2,.7,l/n+.02,C.step,PAT.stone);
+        // Recessed non-slip strips follow the downhill edge of each tread.
+        const lip=Math.sign(ha-hb)*(l/n*.5-.075);
+        if(Math.abs(ha-hb)>.45)k.face([[-1.48,-.03],[1.48,-.03],[1.48,.03],[-1.48,.03]].map(([w,t])=>[x-uz*w+ux*(lip+t),y+.005,z+ux*w+uz*(lip+t)]),'#686761',0,[0,1,0]);
         for(const d of [-1,1])k.obox(x-uz*1.72*d,y-.7,z+ux*1.72*d,-uz,ux,.24,.95,l/n+.02,C.kerb,PAT.concrete);}
-      if(Math.abs(hb-ha)>.8&&l>2.5)for(const d of [-1,1]){const o=1.6*d;this.rail([a[0]-uz*o,a[1]+ux*o],[b[0]-uz*o,b[1]+ux*o],ha+.15,hb+.15,k,C.rail,1,1);}}
+      if(Math.abs(hb-ha)>.8&&l>2.5)for(const d of [-1,1]){const o=1.6*d;this.rail([a[0]-uz*o,a[1]+ux*o],[b[0]-uz*o,b[1]+ux*o],ha+.15,hb+.15,k,C.rail,1,2);}}
   }
   bridge(r){
     const p=r.points,first=p[0],last=p.at(-1),len=p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0),lift=(+r.layer||1)>=2||r.bridge==='viaduct'?5.6:0,ha=this.h(...first)+lift,hb=this.h(...last)+lift,w=r.half,k=this.kit(...first);let s=0;
@@ -111,7 +151,41 @@ export class Streets {
   creek(w){const pts=this.resample(w.points,1.6).filter(p=>this.terrain.inFine(p[0],p[1],8)),half=w.type==='river'?3.2:1.1,[L,R]=pts.length>1?this.sides(pts,half):[[],[]],rand=random(pts.length*13);
     for(let i=1;i<pts.length;i++){const p=pts[i],q=pts[i-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>3||this.carriage.hit(p[0],p[1],half+1)||this.walks.hit(p[0],p[1],half+.3)||this.stairs.hit(p[0],p[1],half)||this.building(p[0],p[1],half+1.5))continue;const k=this.kit(...p);this.quad(k,L[i-1],L[i],R[i],R[i-1],.04,'#5d7466',PAT.water);
       for(const e of [L[i],R[i]]){const r=.28+rand()*.5,x=e[0]+(rand()-.5)*.8,z=e[1]+(rand()-.5)*.8;k.sphere(x,this.h(x,z)+r*.1,z,r,r*.6,r*.85,['#8f8b80','#7b776c','#a09b8f'][Math.floor(rand()*3)],PAT.concrete,6,4);}}}
-  pond(l){const q=openRing(l.points),k=this.kit(...q[0]);k.polygon(q,l.level+.45,'#4f7f78',PAT.water);const rand=random(q.length*77);const n=q.length,sgn=ringSign(q);for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n],len=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<len;s+=1.1){const x=a[0]+(b[0]-a[0])*s/len,z=a[1]+(b[1]-a[1])*s/len,r=.45+rand()*.5;k.sphere(x,l.level+.45+rand()*.25,z,r,r*.6,r*.8,['#9a958a','#87837a','#aaa598'][Math.floor(rand()*3)],PAT.concrete,6,4);}}}
+  pond(l){
+    const q=openRing(l.points),k=this.kit(...q[0]),y=l.level+.45,rand=random(q.length*77),sign=ringSign(q);
+    k.polygon(q,y,'#438378',PAT.water);
+    // A sloping wet bank closes the gap between the level water and the DEM.
+    // Group rushes and floating leaves in pockets, leaving long open stretches.
+    for(let i=0;i<q.length;i++){
+      const a=q[i],b=q[(i+1)%q.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if(len<.01)continue;
+      const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len;
+      const pt=(s,d,h)=>[a[0]+s*u-v*d*sign,h,a[1]+s*v+u*d*sign];
+      const edge=s=>{const [x,,z]=pt(s,-.72,0);return [x,Math.min(y-.18,this.h(x,z)-.14),z];};
+      for(let s=0;s<len;s+=.85){
+        const end=Math.min(s+.85,len),r=.28+rand()*.48,[x,,z]=pt(s,rand()*.45-.26,0);
+        k.face([edge(s),edge(end),pt(end,.06,y+.025),pt(s,.06,y+.025)],'#564d39',PAT.stone,[0,1,0]);
+        k.sphere(x,y-r*.26,z,r,r*(.48+rand()*.5),r*(.65+rand()*.65),['#736e61','#5c594e','#928c7e'][Math.floor(rand()*3)],PAT.concrete,6,4);
+        if(l.name!=='자하연'||Math.sin(s*.69+i*3)<.12)continue;
+        for(let j=0;j<18;j++){
+          const t=s+rand()*.8,d=rand()*.58+.18,h=.29+rand()*.78,lean=rand()*.54-.27;
+          const root=pt(t,d,y-.06),tip=pt(t+lean,d+rand()*.27,y+h);
+          const blade=[root,pt(t+.065,d,y),tip],color=j%4?'#74813c':'#b9a15b';
+          k.face(blade,color);k.face(blade.reverse(),color);
+          if(j===0)k.beam(tip,pt(t+lean,d+.13,y+h+.19),.035,'#734929');
+        }
+        for(let j=0;j<5;j++){
+          const t=s+rand()*1.2,d=1+rand()*2.1,p=pt(t,d,y);
+          if(!inside(p[0],p[2],q))continue;
+          const r=.09+rand()*.15,theta=rand()*6.28;
+          for(let a=0;a<9;a++){
+            const leaf=b=>pt(t+Math.cos(b)*r,d+Math.sin(b)*r,y+.014+j*.003);
+            k.face([[p[0],y+.008,p[2]],leaf(theta+a*.64),leaf(theta+(a+1)*.64)],j%2?'#739343':'#54783d',0,[0,1,0]);
+          }
+        }
+      }
+    }
+  }
   wall(w){const h=w.type==='fence'?1.4:1.3;for(let i=1;i<w.points.length;i++){const a=w.points[i-1],b=w.points[i],k=this.kit(...a);if(!this.terrain.inFine(...a,5)||!this.terrain.inFine(...b,5))continue;if(w.type==='fence'){this.rail(a,b,this.h(...a),this.h(...b),k,C.rail,h,3);continue;}const pts=this.resample([a,b],3);for(let j=1;j<pts.length;j++){const p=pts[j-1],q=pts[j],l=Math.hypot(q[0]-p[0],q[1]-p[1]),x=(p[0]+q[0])/2,z=(p[1]+q[1])/2;k.obox(x,this.h(x,z)-.8,z,(q[0]-p[0])/l,(q[1]-p[1])/l,l+.05,h+.8,.35,'#aaa49a',PAT.stone);}}}
   // Short paved link from a door to the closest mapped path or road.
   doorway(b){

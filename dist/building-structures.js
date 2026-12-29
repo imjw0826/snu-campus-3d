@@ -5364,12 +5364,44 @@ function b_301(b){
     add('canopy-fascia-band',new THREE.BoxGeometry(wid+.4,1.25,.35),backGlass,0,fy+.3,reach,0);
     add('canopy-side-fascia',new THREE.BoxGeometry(.3,1.25,reach),backGlass,-wid/2,fy+.3,reach/2,0);
     add('canopy-side-fascia',new THREE.BoxGeometry(.3,1.25,reach),backGlass,wid/2,fy+.3,reach/2,0);
-    add('sign-301',new THREE.BoxGeometry(2.2,.6,.06),new THREE.MeshStandardMaterial({color:'#f2f2ee'}),-5.5,fy+.3,reach+.2,0);
-    add('sign-engineering',new THREE.BoxGeometry(7.5,.6,.06),new THREE.MeshStandardMaterial({color:'#e8a33a'}),2,fy+.3,reach+.2,0);
+    // Raised lettering on the west fascia, read from local -Z. Stroke
+    // geometry batches with the facade and survives the building merge.
+    // Each digit indexes a point on a 3 x 3 grid, left to right, top to bottom.
+    const strokes={
+      3:['0286','35'],0:['02860'],1:['147','68','31'],
+      E:['2068','34'],N:['6082'],G:['206854'],I:['02','17','68'],R:['60253','48']
+    };
+    for(const [label,start,color] of [['301',-5.4,'#faf6e9'],['ENGINEERING',-2.35,'#efa242']]){
+      const ink=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.32});
+      for(const [i,ch] of [...label].entries())for(const path of strokes[ch]){
+        for(let j=1;j<path.length;j++){
+          const a=+path[j-1],b=+path[j],x=n=>(n%3-1)*.21,y=n=>(1-Math.floor(n/3))*.32;
+          const dx=x(a)-x(b),dy=y(b)-y(a);
+          const bar=add('fascia-letter',new THREE.BoxGeometry(Math.hypot(dx,dy)+.085,.095,.085),ink,
+            -start-i*.67-(x(a)+x(b))*.5,fy+.3+(y(a)+y(b))*.5,reach+.23);
+          bar.rotation.z=Math.atan2(dy,dx);
+        }
+      }
+    }
+    for(let j=1;j<5;j++){
+      const t=j/5;
+      add('canopy-crossbar',new THREE.BoxGeometry(wid,.16,.09),frame,0,fy+.8+4.2*t,reach*(1-t),tilt);
+    }
+    for(let i=-2;i<=2;i++)add('lobby-door-stile',new THREE.BoxGeometry(.075,3,.12),metal,-1+i*1.5,1.5,-2.09);
+    for(const y of [.23,2.82])add('lobby-door-rail',new THREE.BoxGeometry(6,.14,.13),metal,-1,y,-2.08);
     for(const s of [-1,1])add('canopy-black-round-column',new THREE.CylinderGeometry(.35,.35,fy,10),slotMat,s*(wid/2-1.2),fy/2,reach-.6,0);
     add('entrance-sliding-doors',new THREE.BoxGeometry(6,3,.1),backGlass,-1,1.5,-2.2,0);
-    add('nh-bank-front',new THREE.BoxGeometry(3,3,.12),new THREE.MeshStandardMaterial({color:'#4c9a3f'}),-6.2,1.5,-2.1,0);
-    add('bank-atm-kiosk',new THREE.BoxGeometry(2.4,2.8,1.4),new THREE.MeshStandardMaterial({color:'#1f4d8c'}),5.2,1.4,-1.4,0);
+    // Recessed cash machines and glazed bank front. Fixtures are estimates.
+    add('bank-front',new THREE.BoxGeometry(3,3,.12),backGlass,-6.2,1.5,-2.1);
+    add('bank-header',new THREE.BoxGeometry(3,.32,.18),tone('#47765c'),-6.2,2.84,-2.02);
+    for(const x of [-7.6,-6.2,-4.8])add('bank-frame',new THREE.BoxGeometry(.08,2.7,.16),metal,x,1.35,-2);
+    add('bank-atm-kiosk',new THREE.BoxGeometry(2.4,2.8,1.4),frame,5.2,1.4,-1.4);
+    add('kiosk-header',new THREE.BoxGeometry(2.5,.4,1.6),tone('#335079'),5.2,2.62,-1.3);
+    for(const x of [4.65,5.75]){
+      add('atm-body',new THREE.BoxGeometry(.98,1.65,.34),metal,x,.825,-.56);
+      add('atm-screen',new THREE.BoxGeometry(.62,.41,.08),backGlass,x,1.3,-.35);
+      add('atm-keyboard',new THREE.BoxGeometry(.73,.08,.31),slotMat,x,.94,-.26);
+    }
     add('entrance-steps',new THREE.BoxGeometry(wid-2,.3,2),paving,0,.15,1.2,0);
     add('entrance-paving',new THREE.BoxGeometry(wid+6,.12,reach+6),paving,0,.06,reach/2+2,0);
   }
@@ -10334,7 +10366,7 @@ function b_62_1(b){
     box('soffit-joint',(G1+x1)/2,B0-.01,z,x1-G1-.6,.04,.07,soffitLine);
   }
   // ceiling panel joints across the soffit and rows of recessed downlights
-  const lampS=tone('#fff1cc',.4);
+  const lampS=patterned(tone('#fff1cc',.4),'lamp');
   for(let x=x0+2.4;x<x1-1;x+=4.8){
     if(x>G0-.5&&x<G1+.5)continue;
     box('soffit-panel-joint',x,B0-.01,0,.07,.04,D-.6,soffitLine);
@@ -10543,10 +10575,14 @@ function b_62_1(b){
   box('gate-west-wall-reveal',G0+.2,(PL+B0)/2,0,.4,B0-PL,D-1,granite,0,true);
   for(let y=PL+2;y<B0;y+=4)box('gate-west-window',G0+.42,y,0,.06,1.4,5,blue);
   // entrance block (half depth), entrance on the end face
-  box('entrance-block',(EX+x1)/2,B0/2,(z0+0)/2,x1-EX,B0,-z0,granite,0,true);
+  // Keep the photographed portal open. Its return depth is estimated.
+  box('entrance-block',(EX+x1-1.3)/2,B0/2,z0/2,x1-EX-1.3,B0,-z0,granite,0,true);
+  box('entrance-lintel',x1-.65,(B0+4.6)/2,z0/2,1.3,B0-4.6,-z0,granite,0,true);
+  for(const [a,b] of [[z0,-5.8],[-1,0]])if(b>a)
+    box('entrance-jamb',x1-.65,2.3,(a+b)/2,1.3,4.6,b-a,granite,0,true);
   box('entrance-block-gate-face',(G1+EX)/2,(PL+B0)/2,(z0+0)/2,EX-G1,B0-PL,-z0,granite,0,true);
-  for(let y=1.5;y<B0;y+=1.5)box('entrance-block-joint',x1+.01,y,z0/2,.04,.05,-z0,graniteJ);
-  box('entrance-recess',x1-.6,2.3,-3.4,1.2,4.6,4.8,tone('#2b2d2f',.9));
+  for(let y=6;y<B0;y+=1.5)box('entrance-block-joint',x1+.01,y,z0/2,.04,.05,-z0,graniteJ);
+  box('entrance-recess',x1-1.25,2.3,-3.4,.1,4.6,4.8,tone('#2b2d2f',.9));
   box('entrance-glass-doors',x1-1.15,1.6,-3.4,.08,3.2,4.4,tone('#6d8a8e',.2,.4));
   for(let z=-5.5;z<=-1.3;z+=1.1)box('entrance-door-mullion',x1-1.1,1.6,z,.06,3.2,.06,steel);
   box('entrance-transom-sign',x1-1.1,3.6,-3.4,.08,.9,4.4,tone('#ddd8cc',.8));
@@ -10677,14 +10713,20 @@ function b_62(b){
   box('entrance-canopy',ex,G-.35,fz-1.0,14,.4,7,conc,0,true);
   box('canopy-fascia',ex,G-.35,fz-4.55,14.2,.6,.15,concD);
   box('canopy-single-column',ex+5,(G-.55)/2,fz-3.6,.8,G-.55,.8,conc,0,true);
-  box('entrance-doors',ex,1.5,gz0-.12,8,3,.1,dark);
+  box('entrance-doors',ex,1.5,gz0-.16,8,3,.08,lobby);
+  const light=patterned(tone('#fff0d2',.4),'lamp');
+  for(const x of [-5,-2.5,0,2.5,5])box('canopy-downlight',x,G-.57,fz-2.4,.38,.05,.38,light);
+  for(const x of [-2.16,-1.84,1.84,2.16])box('door-pull',x,1.42,gz0-.29,.045,.85,.08,steel);
+  for(const y of [.32,2.85])box('door-kick-rail',ex,y,gz0-.23,8,.18,.08,steel);
   for(let k=-2;k<=2;k++)box('door-frame',ex+k*2,1.5,gz0-.18,.08,3,.12,steel);
-  box('entrance-terrace',ex,.2,fz-5.5,30,.4,9,paving,0,true);
-  for(let k=0;k<3;k++)box('terrace-step',ex,.12,fz-10.3-k*.4,30-k*.6,.24-k*.07,.4,paving);
   for(const s of [-1,1]){
-    box('stair-cheek-wall',ex+s*15.3,.5,fz-6,.6,1,11,conc,0,true);
+    box('stair-cheek-wall',ex+s*15.3,-.6,fz-5,.6,3.2,8.5,conc,0,true);
     box('ramp-railing',ex+s*12,1.0,fz-4,.06,1,6,steel);
-    for(const z of [fz-9,fz-5])box('lamp-post',ex+s*15.3,2.6,z,.15,3.2,.15,steel);
+    for(const z of [fz-9,fz-5]){
+      box('lamp-post',ex+s*15.3,2.6,z,.15,3.2,.15,steel);
+      box('terrace-lantern',ex+s*15.3,4.4,z,.32,.4,.32,light);
+      box('lantern-cap',ex+s*15.3,4.64,z,.43,.08,.43,dark);
+    }
   }
   // ---------------- roof: planted edges and two white rooftop boxes ----------------
   polygon('roof-membrane',offsetRing(pts,sign,-.4),top+.4,.15,roof);
@@ -10811,13 +10853,20 @@ function b_63(b){
     for(let i=0;i<nSteps;i++){const h=(i+1)*rise/(nSteps+1),off=-2.4+ (nSteps-1-i)*run;p('outdoor-stair-step',(s0+s1)/2,h/2,s1-s0,h,run+.02,stepM,off);}
     for(const u of [s0-.3,s1+.3]){
       for(let k=0;k<7;k++){const h=G*(k+1)/7+.9;p('stair-cheek-wall',u,h/2,.5,h,1.3,white,-2.4+(6-k)*1.3,true);}
-      p('stair-handrail',u,G*.55+1.0,.06,.06,10,steel,2.0);
     }
-    for(let u=s0+2.5;u<s1-1;u+=2.5)p('stair-mid-handrail',u,G*.5+1.0,.05,.05,9.5,steel,2.2);
+    // Follow the actual slope of the plaza steps, including the middle runs.
+    for(const u of [s0-.3,s0+2.5,s0+5,s0+7.5,s1+.3]){
+      const [x,z]=e.at(u/L),side=u<s0||u>s1;
+      const point=(i,h)=>{const d=-2.4+(nSteps-1-i)*run;return [x+e.nx*d,(i+1)*rise/(nSteps+1)+h,z+e.nz*d];};
+      beam('stair-handrail',point(0,1.12),point(nSteps-1,1.12),.065,steel);
+      for(let i=0;i<nSteps;i+=3)beam('stair-post',point(i,side ? .62 : 0),point(i,1.12),.045,steel);
+    }
     // Low annex between the stair and the older wing.
     p('low-annex',30.5,1.9,6.2,3.8,7,concD,3.2,true);
     p('annex-roof-terrace-rail',30.5,4.3,6.2,.9,.08,white,6.7);
     p('annex-shopfront',30.5,1.6,5.6,2.8,.08,pane,6.72);
+    for(const u of [28,29.25,30.5,31.75,33])p('shopfront-stile',u,1.6,.07,2.8,.1,sash,6.79);
+    p('shop-awning',30.5,3.05,5.9,.13,1.3,wood,7.32);
     p('annex-sign-band',30.5,3.3,5,.5,.05,tone('#4d8c6a',.6),6.76);
   }
   polygon('block-b-roof',offsetRing(B,sB,-.6),topB,.15,roof);
