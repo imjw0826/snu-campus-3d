@@ -4,12 +4,14 @@ import { WalkHud } from './walk-hud.js?v=20261225-d';
 import { lite } from './device.js?v=20261225-d';
 import { quality } from './look.js?v=20261225-d';
 import { loadNative } from './native.js?v=20261225-d';
+import { loadGame, Game } from './game/main.js';
 import { estimatedModels, modelKey } from './building-structures.js?v=20261225-d';
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+let game = null, starting = false;
 let viewer, hud, selected, scope = 'all', photoIndex = 0;
 let renderedId = null, closing = null, enterTimer = 0;
 
@@ -212,6 +214,23 @@ function setView(view) {
   renderInspector();
 }
 
+/* ---------- loading progress ---------- */
+const STEPS = { '건물을 세우는 중': 30, '지형을 만드는 중': 58, '길과 보도를 까는 중': 68, '나무와 벤치를 놓는 중': 82, '하늘과 사람을 부르는 중': 92, '준비 완료': 100 };
+function progress(text) {
+  const value = STEPS[text]; $('#loading-step').textContent = text; if (value === undefined) return;
+  $('#loading-percent').textContent = `${value}%`; const bar = $('#loading-bar'); bar.setAttribute('aria-valuenow', value); bar.classList.add('is-known'); bar.style.setProperty('--at', value / 100);
+}
+
+/* ---------- game ---------- */
+// The start screen: a slow look at the main gate behind the buttons.
+function showIntro() { document.body.classList.remove('is-walking'); document.body.classList.add('is-intro'); hud.hide(); viewer.startWalk(null, null, true); }
+async function startGame() {
+  if (game || starting) return; starting = true; const button = $('#intro-play'); button.disabled = true;
+  try { await loadGame(); document.body.classList.remove('is-intro'); game = await Game.start(viewer, $('#game-hud'), () => { game = null; showIntro(); }); }
+  catch (error) { console.error(error); document.body.classList.remove('is-playing'); showIntro(); $('.intro-note').textContent = '게임을 시작하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.'; }
+  finally { starting = false; button.disabled = false; }
+}
+
 /* ---------- on-foot mode ---------- */
 function startWalk(b) {
   document.body.classList.remove('is-intro');
@@ -259,12 +278,13 @@ async function init() {
   await loadNative();
   viewer = new CampusRenderer($('#map'), $('#labels'), data, profiles, selectBuilding);
   // A phone may take the graphics back when memory runs short; the page has to start again then.
-  viewer.renderer.domElement.addEventListener('webglcontextlost', () => { document.body.classList.remove('is-walking', 'is-intro'); hud?.hide(); showError('기기의 그래픽 메모리가 부족해 화면이 멈췄습니다. 다른 앱이나 탭을 닫고 다시 시도해 주세요.'); });
-  await viewer.build(text => { $('#loading-step').textContent = text; });
+  viewer.renderer.domElement.addEventListener('webglcontextlost', () => { game?.exit(); document.body.classList.remove('is-walking', 'is-intro'); hud?.hide(); showError('기기의 그래픽 메모리가 부족해 화면이 멈췄습니다. 다른 앱이나 탭을 닫고 다시 시도해 주세요.'); });
+  loadGame().catch(() => {}); // the button tries again
+  await viewer.build(progress);
   hud = new WalkHud($('#walk-hud'), viewer, viewer.site, stopWalk); listBuildings(true);
   // The start screen is the campus itself: a slow look at the main gate.
-  $('#intro-walk').onclick = () => startWalk(null); $('#intro-map').onclick = () => { stopWalk(); setScope('all'); };
-  viewer.startWalk(null, null, true); await Promise.race([viewer.prepare(), new Promise(r => setTimeout(r, 2500))]); hideLoading(); document.body.classList.add('is-ready');
+  $('#intro-play').onclick = startGame; $('#intro-walk').onclick = () => startWalk(null); $('#intro-map').onclick = () => { stopWalk(); setScope('all'); };
+  progress('하늘과 사람을 부르는 중'); viewer.startWalk(null, null, true); await Promise.race([Promise.all([viewer.prepare(), loadGame().catch(() => {})]), new Promise(r => setTimeout(r, 4000))]); progress('준비 완료'); hideLoading(); document.body.classList.add('is-ready');
   $('#walk').disabled = false; $('#walk').onclick = () => startWalk(null);
   $('#building-list').addEventListener('click', e => { const row = e.target.closest('[data-id]'); if (row) selectBuilding(row.dataset.id); });
   $('#search').addEventListener('input', () => listBuildings());
@@ -285,7 +305,8 @@ async function init() {
   $('#north').onclick = () => viewer.north();
   $('#reset-view').onclick = () => setScope('all');
   document.addEventListener('keydown', e => {
-    if (viewer.walking) { if (e.key === 'Escape') stopWalk(); else if (e.key === 'Enter' && document.body.classList.contains('is-intro') && document.activeElement === document.body) startWalk(null); return; }
+    if (game || starting) return;
+    if (viewer.walking) { if (e.key === 'Escape') stopWalk(); else if (e.key === 'Enter' && document.body.classList.contains('is-intro') && document.activeElement === document.body) startGame(); return; }
     if (e.key === 'Escape') { closeSidebar(); deselect(); }
     else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) {
       e.preventDefault(); if (mobile.matches) openSidebar(); $('#search').focus(); $('#search').select();
