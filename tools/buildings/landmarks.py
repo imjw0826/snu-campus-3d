@@ -544,7 +544,7 @@ def business(m):
     for x in (-0.8, 15.7):
         column(m, x, -26.82, 5.46, 0.65, "dbd8cc")
     portal(m, 7.4, -25.29, (0, -1), 0, 6.3)
-    m.slab(8, 0.04, -26.2, 20, 0.19, 3.92, "afafa5")
+    m.slab(8, -3.94, -26.2, 20, 8.15, 3.92, "afafa5")
     m.slab(7.4, 5.21, -26.5, 21.2, 0.26, 2.94, "cfcbbf")
     m.block(tower, 5.26, 31.3, "303132", "686d71")
     for e in edges(tower):
