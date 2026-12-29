@@ -8,6 +8,7 @@ function weld(n, off, stride) { const m = new Map(), idx = new Uint32Array(n), k
 function mesh(v, idx, count, stride) { const [remap, unique] = E.reorderMesh(idx, true, true); const w = new Uint8Array(unique * stride); for (let i = 0; i < count; i++) if (remap[i] !== 0xffffffff) w.set(v.subarray(i * stride, (i + 1) * stride), remap[i] * stride); const a = E.encodeVertexBuffer(w, unique, stride), big = unique > 65535, b = E.encodeIndexBuffer(new Uint8Array((big ? idx : Uint16Array.from(idx)).buffer), idx.length, big ? 4 : 2); return { v: unique, i: idx.length, vo: push(a), vl: a.length, io: push(b), il: b.length, b: big ? 4 : 2 }; }
 let tris = 0, verts = 0;
 for (const l of ['tiles', 'paint', 'temp']) H[l] = H[l].map(t => { const [v, idx, c] = weld(t.n, t.at, 12), m = mesh(v, idx, c, 12); tris += m.i / 3; verts += m.v; return { o: t.o, s: t.s, min: t.min, max: t.max, ...m }; });
+H.models = H.models.map(t => { const [v, idx, c] = weld(t.n, t.at, 12), m = mesh(v, idx, c, 12); return { ...t, n: undefined, at: undefined, ...m }; });
 H.far = H.far.map(t => mesh(new Uint8Array(raw.subarray(t.at, t.at + t.n * 16)), new Uint32Array(raw.buffer.slice(raw.byteOffset + t.it, raw.byteOffset + t.it + t.t * 4)), t.n, 16));
 H.trees = H.trees.map(t => { const a = E.encodeVertexBuffer(new Uint8Array(raw.subarray(t.at, t.at + t.n * 8)), t.n, 8); return { o: t.o, n: t.n, sh: t.sh, max: t.max, vo: push(a), vl: a.length }; });
 const head = Buffer.from(JSON.stringify(H)), pad = (4 - (head.length + 4) % 4) % 4, len = Buffer.alloc(4); len.writeUInt32LE(head.length + pad);

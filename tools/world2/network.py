@@ -87,6 +87,25 @@ for wi, w in list(enumerate(ways)):
                 (w['nodes'].append(m), w['p'].append(q)) if end == -1 else (w['nodes'].insert(0, m), w['p'].insert(0, q)); deg[m] += 1; deg[n] += 1; lines[wi] = LineString(w['p'])
             else: ways.append(dict(id=-5000 - joined, type='footway', t={'highway': 'footway'}, nodes=[n, m], p=[p, q], w=min(w['w'], 2.6), walk=True, bridge=False, passage=False)); deg[n] += 1; deg[m] += 1; lines.append(LineString([p, q]))
             joined += 1
+# --- 외딴 조각: 지도에 이어지는 길이 빠진 곳은 건물을 피해 가장 가까운 길까지 잇는다(추정)
+import networkx as nx
+for cars_ in (False, True):
+    for _ in range(12):
+        g = nx.Graph(); W_ = [w for w in ways if not cars_ or not w['walk']]
+        for w in W_: nx.add_path(g, w['nodes'])
+        cc = sorted(nx.connected_components(g), key=len, reverse=True); new = 0
+        for c_ in cc[1:]:
+            mine = [w for w in W_ if w['nodes'][0] in c_]; rest = [w for w in W_ if w['nodes'][0] in cc[0] and not w['bridge']]
+            if any(w['id'] in BUILT for w in mine) or not all(X0 < p[0] < X1 and Z0 < p[1] < Z1 for w in mine for p in w['p']): continue
+            best = None
+            for w in mine:
+                for n, p in ((w['nodes'][0], w['p'][0]), (w['nodes'][-1], w['p'][-1])):
+                    for v in rest:
+                        for k, q in enumerate(v['p']):
+                            d = math.dist(p, q)
+                            if d < (35 if cars_ else 45) and (best is None or d < best[0]) and not any(TOP[b]['poly'].buffer(.8).intersection(LineString([p, q])).length > (.9 if d > 3 else 9) for b in btree.query(LineString([p, q]))): best = (d, n, p, v['nodes'][k], q)
+            if best: ways.append(dict(id=-6000 - len(ways), type='service' if cars_ else 'footway', t={'highway': 'service' if cars_ else 'footway'}, nodes=[best[1], best[3]], p=[best[2], best[4]], w=4.5 if cars_ else 2.6, walk=not cars_, bridge=False, passage=False)); new += 1; print('linked', cars_, [round(v) for v in best[2] + best[4]], round(best[0], 1)); break
+        if not new: break
 print('ways', len(ways), 'joined ends', joined)
 # --- 곡선화: 차도의 꺾인 점을 노드를 지나는 centripetal Catmull-Rom으로 잇는다
 def curve(P, on, step=3.0):
@@ -155,17 +174,19 @@ for a, dist in zip(i.T, d):
     t = np.clip(SL[a[1]].project(Point(q[:2])) / max(SL[a[1]].length, .01), 0, 1)
     if abs(q[2] - ((1 - t) * hb[sgm[0]] + t * hb[sgm[1]])) > 3: continue
     eq([(sgm[0], 1 - t), (sgm[1], t)], q[2], 6); used += 1
-tied = 0; pi, si = stree.query(shapely.points(pts), predicate='dwithin', distance=9.0)
+owner = {}
+for wi, w in enumerate(ways):
+    for a in w['s']: owner.setdefault(a, wi)
+tied = 0; pi, si = stree.query(shapely.points(pts), predicate='dwithin', distance=14.0)
 dist = shapely.distance(shapely.points(pts[pi]), SL[si]); best = {}
 for a, s, d in zip(pi, si, dist):
     w = ways[sw[s]]; r = 0 if not w['walk'] else 1 if w['type'] == 'pedestrian' else 2 if w['type'] in ('footway', 'cycleway') else 3
-    if a in seg[s] or free[a] or r >= kind[a] or r > 1: continue
-    side = r == 0 and any(ways[q]['t'].get('footway') == 'sidewalk' for q in own[a]) if False else False
-    if d < w['w'] / 2 + .3 and (a not in best or d < best[a][1]): best[a] = (s, d)
+    if a in seg[s] or free[a] or r > 2 or r > kind[a] or (r == kind[a] and (owner[a] == sw[s] or ways[owner[a]]['type'] == 'steps')) or w['type'] == 'steps' or abs(hb[a] - hb[seg[s][0]]) > 4: continue
+    if d < (w['w'] / 2 + .3 if r < kind[a] else (w['w'] + ways[owner[a]]['w']) * .42) and (a not in best or d < best[a][1]): best[a] = (s, d)
 side = set(a for w in ways if w['t'].get('footway') == 'sidewalk' for a in w['s'])
-for a, s, d in zip(pi, si, dist):  # 차도 옆 보도는 차도와 나란히 간다
+for a, s, d in sorted(zip(pi, si, dist), key=lambda q: q[2]):  # 차도 옆 보도는 차도와 나란히 간다
     w = ways[sw[s]]
-    if a in side and a not in best and not w['walk'] and d < w['w'] / 2 + 4.5 and not free[a] and abs(hb[a] - hb[seg[s][0]]) < 2.5: best[a] = (s, d + 100)
+    if a not in best and not w['walk'] and kind[a] in (1, 2) and d < w['w'] / 2 + (4.5 if a in side else 2.6) and not free[a] and abs(hb[a] - hb[seg[s][0]]) < 5: best[a] = (s, d + 100)
 for a, (s, d) in best.items():
     u, v = seg[s]; t = np.clip(SL[s].project(Point(pts[a])) / max(SL[s].length, .01), 0, 1); eq([(a, 1), (u, t - 1), (v, -t)], 0, 5 if d < 100 else 2.5); tied += 1
 r = [k for k, q in enumerate(rowsA) for _ in q]; cidx = [a for q in rowsA for a, _ in q]; v = [b for q in rowsA for _, b in q]
@@ -175,7 +196,7 @@ for it in range(6):
     # 경사 한도: 차도 17%, 보행로 22%를 넘으면 그 구간을 한도로 당긴다
     A2, R2, W2 = [], [], []; over = 0
     for w in ways:
-        lim = .165 if not w['walk'] else .16 if w['type'] == 'pedestrian' else .2 if w['type'] in ('footway', 'cycleway') else .75 if w['type'] == 'steps' else .55
+        lim = (.165 if lanes(w['t']) or w['type'] != 'service' else .21) if not w['walk'] else .16 if w['type'] == 'pedestrian' else .2 if w['type'] in ('footway', 'cycleway') else .75 if w['type'] == 'steps' else .55
         for a, b in zip(w['s'], w['s'][1:]):
             l = np.hypot(*(pts[b] - pts[a])); g = (h[b] - h[a]) / l if l > .3 else 0
             if abs(g) > lim: A2.append([(b, 1 / l), (a, -1 / l)]); R2.append(np.sign(g) * lim * .97); W2.append(25 * (it + 1)); over += 1
