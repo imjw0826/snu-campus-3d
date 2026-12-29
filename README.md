@@ -10,7 +10,7 @@
 - **3D 렌더링:** Three.js, OrbitControls
 - **화면 효과:** three.js 예제의 GTAO·Bloom(MIT 라이선스, `dist/assets/jsm/`)
 - **재질·하늘·나뭇잎 사진:** [Poly Haven](https://polyhaven.com)(CC0, `dist/assets/look/`)
-- **걷는 사람:** [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)(MIT, `dist/assets/people/`)
+- **걷는 사람과 게임 주인공의 몸·걷기 동작:** [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)(MIT, `dist/assets/people/`, `dist/game/assets/`). 주인공의 옷과 책가방, 그 밖의 동작은 직접 만들었습니다.
 - **충돌 판정·길 찾기·가로수 배치:** Rust와 WebAssembly.
 - **지도 데이터:** OpenStreetMap 건물 윤곽·층수(Overture Maps 2026-11-18 배포본으로 보강), 출입구·시설물·매장 이름(2026-12-25), 서울대 공식 캠퍼스 지도
 - **지형:** AWS Terrain Tiles 공개 수치표고모델(원자료 약 30m 격자)을 10m 간격으로 보간
@@ -20,7 +20,8 @@
 
 **웹사이트:** https://imjw0826.github.io/snu-campus-3d/
 
-- 첫 화면에서 **걷기 시작**이나 **캠퍼스 지도**를 고릅니다.
+- 첫 화면에서 **게임 시작**, **둘러보기**, **캠퍼스 지도**를 고릅니다. 학생이 만든 비공식 게임이며 서울대학교 공식 서비스가 아닙니다.
+- **게임**에서는 W·A·S·D로 이동, 마우스로 둘러보기, Shift로 달리기, Space로 점프, V로 시점 바꾸기, Esc로 메뉴를 엽니다. 휴대폰과 태블릿에서는 화면 왼쪽을 끌어 이동하고(끝까지 밀면 달리기) 오른쪽을 끌어 둘러봅니다. 설계는 [docs/GAME.md](docs/GAME.md)에 있습니다.
 - 지도에서 **걷기**를 누르면 정문 앞에서, 건물 정보의 **여기서 걷기**를 누르면 그 건물 앞에서 출발해 캠퍼스를 걸어 다닙니다. W·A·S·D로 이동, 마우스 드래그로 시선 이동, Shift로 달리기, Space로 점프, V로 1인칭 전환, Esc로 지도에 돌아옵니다. 휴대전화에서는 화면 조이스틱을 씁니다. 오른쪽 위에서 낮·노을·밤을 바꾸고, 컴퓨터에서는 지금 장면을 사진으로 저장할 수 있습니다. 건물 안에는 들어갈 수 없습니다.
 - **3D 모형 / 2D 지도**를 전환해 캠퍼스를 봅니다.
 - 한 손가락(마우스 왼쪽) 드래그로 이동, 두 손가락(마우스 오른쪽) 드래그로 시선을 돌리고, 핀치나 스크롤로 확대·축소합니다.
@@ -48,6 +49,9 @@ cp "$web_out/placement.js" "$web_out/placement_bg.wasm" dist/assets/
 ```
 
 ## 4. 최근 업데이트
+
+2026-12-29
+- 게임의 바탕을 넣었습니다. 새 주인공, 3인칭 카메라, 키보드·터치 조작, 진행률이 보이는 로딩 화면, 일시정지 메뉴가 있습니다.
 
 2026-12-25
 - OpenStreetMap에 등록된 출입구 자리에 유리문과 처마를 세우고, 매장 이름, 게시판·안내도, 주차 차단기, 요금소, 과속방지턱, 맨홀, 따릉이 대여소, 자하연 분수를 넣었습니다. 위치와 이름은 지도 자료이고 모양과 크기, 게시물 내용은 추정입니다.
