@@ -71,6 +71,10 @@ dist/
 
 기능의 그림·모형은 `dist/features/<이름>/` 안에 둔다. 기능 등록은 `dist/game/config.js`의 `FEATURES`에 이름 한 줄을 더하는 것으로 끝난다. 기능 하나가 오류를 내면 그 기능만 꺼지고 게임은 계속된다.
 
+**혼자 시험하기:** 주소에 `?features=vehicles,map`을 붙이면 목록에 없는 기능도 켜진다. `?debug`는 프레임과 좌표를 보여 주고 `window.game`을 연다.
+
+**버전 꼬리표:** 기존 파일은 `?v=20261225-d`처럼 꼬리표를 붙여 import한다. 기능에서 `surface.js`, `device.js` 등을 쓸 때도 **똑같은 꼬리표**를 붙인다. 다르면 같은 모듈이 두 벌 생겨 조명과 재질이 어긋난다. 꼬리표는 통합할 때 A가 한 번에 바꾼다.
+
 ## 7. 모듈 약속
 
 ```js
@@ -102,7 +106,7 @@ export function createVehicles(ctx) {      // async 가능
 | `mode` | `'foot'` 또는 `'ride'` |
 | `object` | 주인공의 `Object3D`. 물건을 붙일 때만 쓴다. |
 | `teleport(x, z, heading?)` | 가까운 빈 곳으로 옮긴다. |
-| `ride({ object, seat, pose, view })` | 탈것에 탄다. `object`를 매 프레임 따라간다. `seat`은 그 안의 `[x, y, z]`(엉덩이가 아니라 발밑 기준점), `pose`는 `'sit'`·`'ride'`·`'stand'`, `visible: false`면 숨김. `view`는 `{ distance, height, fov }`. |
+| `ride({ object, seat, pose, view })` | 탈것에 탄다. `object`를 매 프레임 따라간다. `seat`은 그 안의 `[x, y, z]`(엉덩이가 아니라 발밑 기준점), `pose`는 `'sit'`(의자)·`'ride'`(자전거)·`'stand'`(킥보드), `visible: false`면 숨김. `view`는 `{ distance, height, fov }`. |
 | `leave(x?, z?)` | 내린다. 막힌 곳이면 옆 빈 곳을 찾는다. |
 | `play(name)` | 짧은 동작. `'wave'`, `'cheer'`. 움직이면 끊긴다. |
 | `push(vx, vz)` | 밀치기(동물 등). m/s. |
@@ -138,7 +142,7 @@ export function createVehicles(ctx) {      // async 가능
 |---|---|
 | `toast(text, { seconds })` | 잠깐 뜨는 알림 |
 | `prompt({ text, distance, run })` | "E 타기" 같은 행동 하나. 터치에서는 버튼이 된다. 가장 가까운 것만 보인다. 돌려받은 객체의 `set({ text, distance, visible })`, `remove()`를 쓴다. |
-| `slot(name)` | 기능이 채우는 빈 자리(`HTMLElement`). `map`(왼쪽 아래), `objective`(왼쪽 위), `status`(가운데 아래) |
+| `slot(name)` | 기능이 채우는 빈 자리(`HTMLElement`). `map`(왼쪽 아래, 터치에서는 왼손 스틱을 피해 왼쪽 위), `objective`(왼쪽 위), `status`(가운데 아래) |
 | `button({ id, label, icon, action })` | 터치 전용 버튼. `action`을 누른 것과 같다. `remove()`로 지운다. |
 | `tab({ id, label, render(el), order })` | 일시정지 메뉴의 탭. 열릴 때 `render`, 닫힐 때 돌려준 함수를 부른다. |
 | `openMenu(id)` / `closeMenu()` | 일시정지 메뉴 열기·닫기 |

@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>서울대학교 3D 캠퍼스</title>
   <meta name="description" content="서울대학교 관악캠퍼스를 3D로 둘러보고 직접 걸어 다니는 지도">
   <meta name="theme-color" content="#e4e3df">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23353a35'/%3E%3Cpath d='M9 30V15l11-6 11 6v15H9m11-21v21M9 21h22' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css?v=20261225-d">
+  <link rel="stylesheet" href="./game/game.css">
   <script type="importmap">{"imports":{"three":"./assets/three.module.js"}}</script>
   <link rel="modulepreload" href="./assets/three.module.js"><link rel="modulepreload" href="./assets/three.core.js"><link rel="modulepreload" href="./assets/OrbitControls.js">
   <link rel="modulepreload" href="./renderer.js?v=20261225-d"><link rel="modulepreload" href="./details.js?v=20261225-d"><link rel="modulepreload" href="./cars.js?v=20261225-d"><link rel="modulepreload" href="./data/map-data.js?v=20261225-d"><link rel="modulepreload" href="./building-structures.js?v=20261225-d"><link rel="modulepreload" href="./native.js?v=20261225-d"><link rel="modulepreload" href="./device.js?v=20261225-d"><link rel="modulepreload" href="./walk-hud.js?v=20261225-d"><link rel="modulepreload" href="./optimize.js?v=20261225-d"><link rel="modulepreload" href="./landscape.js?v=20261225-d"><link rel="modulepreload" href="./mesh-kit.js?v=20261225-d"><link rel="modulepreload" href="./ground.js?v=20261225-d"><link rel="modulepreload" href="./streets.js?v=20261225-d"><link rel="modulepreload" href="./furniture.js?v=20261225-d"><link rel="modulepreload" href="./photo-models.js?v=20261225-d"><link rel="modulepreload" href="./gate.js?v=20261225-d"><link rel="modulepreload" href="./walk.js?v=20261225-d"><link rel="modulepreload" href="./town.js?v=20261225-d"><link rel="modulepreload" href="./links.js?v=20261225-d"><link rel="modulepreload" href="./passages.js?v=20261225-d"><link rel="modulepreload" href="./terrain.js?v=20261225-d"><link rel="modulepreload" href="./scenery.js?v=20261225-d"><link rel="modulepreload" href="./foliage.js?v=20261225-d"><link rel="modulepreload" href="./look.js?v=20261225-d"><link rel="modulepreload" href="./post.js?v=20261225-d"><link rel="modulepreload" href="./surface.js?v=20261225-d"><link rel="modulepreload" href="./people.js?v=20261225-d"><link rel="modulepreload" href="./wear.js?v=20261225-d"><link rel="modulepreload" href="./traffic.js?v=20261225-d"><link rel="modulepreload" href="./assets/placement.js?v=20261225-d">
@@ -41,9 +42,10 @@
         <div id="map" aria-label="건물을 클릭해 선택할 수 있는 3D 지도"></div>
         <div id="labels" aria-hidden="true"></div>
         <section class="intro" id="intro" aria-label="시작 화면">
-          <div class="intro-copy"><span class="intro-over">서울대학교</span><h1>관악캠퍼스</h1><p>정문에서 공대까지, 걸어서 둘러보는 3D 캠퍼스</p>
-            <div class="intro-actions" id="intro-actions" hidden><button class="intro-start" id="intro-walk" type="button">걷기 시작<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="intro-map" id="intro-map" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 2.5v13L9 17l6 3 6-2.5v-13L15 7 9 4ZM9 4v13M15 7v13"/></svg>캠퍼스 지도</button></div>
-            <div id="loading" role="status"><span class="loader"></span><span id="loading-step">건물과 지도를 준비하고 있습니다.</span></div></div>
+          <div class="intro-copy"><span class="intro-over">서울대학교 관악캠퍼스</span><h1>관악 오픈월드</h1><p>정문에서 공대까지, 마음대로 달리는 3D 캠퍼스</p>
+            <div class="intro-actions" id="intro-actions" hidden><button class="intro-start" id="intro-play" type="button">게임 시작<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="intro-map" id="intro-walk" type="button">둘러보기</button><button class="intro-map" id="intro-map" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 2.5v13L9 17l6 3 6-2.5v-13L15 7 9 4ZM9 4v13M15 7v13"/></svg>캠퍼스 지도</button></div>
+            <div id="loading"><div class="tips" aria-hidden="true"><span>Shift를 누르거나 스틱을 끝까지 밀면 달립니다.</span><span>캠퍼스 위아래 고도 차는 약 160m입니다.</span><span>시점은 V, 메뉴는 Esc로 엽니다.</span><span>낮, 노을, 밤은 설정에서 바꿉니다.</span></div><div class="load-bar" id="loading-bar" role="progressbar" aria-label="불러오는 중" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><div class="load-line"><span id="loading-step" role="status">캠퍼스를 내려받는 중</span><b id="loading-percent">0%</b></div></div>
+            <small class="intro-note">학생이 만든 비공식 게임입니다. 서울대학교 공식 서비스가 아닙니다.</small></div>
         </section>
         <div id="map-error" hidden role="alert"></div>
         <aside class="inspector" id="inspector" hidden aria-label="선택한 건물 정보"></aside>
@@ -54,6 +56,7 @@
           <button id="reset-view" data-tip="전체 캠퍼스 보기" aria-label="전체 캠퍼스 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
         </div>
         <div id="walk-hud" class="walk-hud" hidden></div>
+        <div id="game-hud" class="g-hud" hidden></div>
         <div class="map-bottom"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="https://polyhaven.com" target="_blank" rel="noreferrer">재질·하늘 Poly Haven</a> · <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noreferrer">인물 Microsoft Rocketbox</a></div>
         <div class="scale"><span id="scale-label">100 m</span><div id="scale-bar"></div></div>
       </div>
