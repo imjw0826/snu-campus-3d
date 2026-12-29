@@ -46,7 +46,7 @@ const T = {
   wall: [L.stone, 2.2, [.30, .285, .26], 1, 0, 1.2, 0], retain: [L.stone, 2.2, [.30, .285, .26], 1, 0, 1.2, 0], water: [L.asphalt, 9, [.030, .058, .036], .1, 0, 0, 1], stream: [L.gravel, 3, [.20, .195, .18], .8, 0, 1, 1],
   white: [L.asphalt, 2.3, [.62, .62, .60], 1, 0, .4, 0], yellow: [L.asphalt, 2.3, [.62, .36, .045], 1, 0, .4, 0], metal: [L.concrete, 1, [.50, .51, .52], .5, .75, 0, 0], dark: [L.concrete, 1, [.07, .078, .078], .6, .3, 0, 0],
   deck: [L.concrete, 2.6, [.42, .41, .385], 1, 0, .6, 0], wood_deck: [L.concrete, 1.3, [.24, .15, .085], .9, 0, .5, 0], lamp: [L.concrete, 1, [.85, .84, .8], .4, 0, 0, 0], far: [L.forest, 26, [.045, .074, .024], 1, 0, 1, 1], fartown: [L.block, 30, [.30, .30, .29], 1, 0, .3, 1],
-  green: [L.asphalt, 2, [.08, .25, .12], 1, 0, .4, 0], redpave: [L.block, 1.6, [.34, .12, .075], 1, 0, .9, 0], guard: [L.concrete, 1, [.5, .5, .5], .6, .5, 0, 0], darkstone: [L.concrete, 2.2, [.072, .076, .082], .8, 0, .6, 0], canopy: [L.concrete, 6, [.74, .75, .75], .7, 0, .1, 0], rock: [L.concrete, 1.5, [.27, .255, .225], 1, 0, 1.2, 1],
+  green: [L.asphalt, 2, [.08, .25, .12], 1, 0, .4, 0], redpave: [L.block, 1.6, [.34, .12, .075], 1, 0, .9, 0], guard: [L.concrete, 1, [.5, .5, .5], .6, .5, 0, 0], darkstone: [L.concrete, 2.2, [.072, .076, .082], .8, 0, .6, 0], greystone: [L.concrete, 2.2, [.30, .305, .31], .85, 0, .6, 0], canopy: [L.concrete, 6, [.74, .75, .75], .7, 0, .1, 0], rock: [L.concrete, 1.5, [.27, .255, .225], 1, 0, 1.2, 1],
 };
 export function groundMaterial(code, tex, opt = {}) {
   const N = Math.max(...Object.values(code)) + 1, A = [], B = [];
@@ -78,7 +78,7 @@ else if ( ci == ${code.wood} ) { col = mix( col, vec3( .078, .108, .036 ) * al, 
 else if ( ci == ${code.road} || ci == ${code.park} ) { col *= .84 + .2 * n1 + .16 * n2; }
 else if ( ci == ${code.retain} || ci == ${code.wall} ) { col *= .72 + .45 * n2; float streak = vn( vec2( uv.x * 1.7, uv.y * .12 ) ); col *= .8 + .3 * streak; }
 else col *= .88 + .24 * n2 * ( .5 + n1 );
-diffuseColor.rgb = col; gRough = clamp( nr.r * tb.y, .05, 1. ); gNtex = vec3( nr.g, nr.b, 0. );`)
+diffuseColor.rgb = col; gRough = clamp( nr.r * tb.y, .05, 1. ); if ( ci == ${code.wood} || ci == ${code.far} || ci == ${code.grass} ) gRough = 1.; gNtex = vec3( nr.g, nr.b, 0. );`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tb.z;')
       .replace('#include <normal_fragment_maps>', `
 { vec2 b = ( gNtex.yx * 2. - 1. ) * tb.w * ( 1. - smoothstep( 40., 260., dist ) ); vec3 T1 = up ? vec3( 1., 0., 0. ) : normalize( vec3( -wN.z, 0., wN.x ) + 1e-5 ), B1 = up ? vec3( 0., 0., -1. ) : vec3( 0., 1., 0. );

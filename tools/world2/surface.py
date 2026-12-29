@@ -88,6 +88,10 @@ road = unary_union([line(w) for w in cars]).difference(unary_union(round_)); roa
 road = clean(unary_union([q for q in polys(road) if q.area > 12]))
 steps = [w for w in ground_ways if w['type'] == 'steps']
 stair = unary_union([line(w, 'flat') for w in steps]).difference(unary_union([solid, road] + [LineString(w['c']).buffer(min(w['w'] / 2, 1.1), cap_style='flat') for w in ground_ways if w['type'] in ('footway', 'pedestrian', 'cycleway')]))
+for w in ground_ways:  # 찻길에 붙어 나란한 보행로는 보도로 본다(한 폭에서 재질이 갈리지 않게)
+    if w['type'] == 'footway' and w['t'].get('footway') not in ('sidewalk', 'crossing'):
+        L = LineString(w['c'])
+        if L.length > 15 and L.intersection(road.buffer(w['w'] / 2 + 2)).length > .65 * L.length: w['t'] = {**w['t'], 'footway': 'sidewalk'}
 side = unary_union([line(w) for w in ground_ways if w['t'].get('footway') == 'sidewalk'])
 both = unary_union([road, side]); fill = level(both, both.buffer(1.8).buffer(-1.8), .9).difference(road)  # 차도와 보도 사이 좁은 틈은 보도로
 side = unary_union([side, fill.intersection(side.buffer(4.2))])
@@ -98,6 +102,8 @@ trail = unary_union([line(w) for w in ground_ways if w['type'] in ('path', 'trac
 no = unary_union([solid, road])
 stair = clean(stair); tier = clean(unary_union([p for p, _ in TIERP]).difference(unary_union([no, stair]))); stair = unary_union([stair, tier]); no2 = unary_union([no, stair])
 side = clean(side.difference(no2)); ped = clean(ped.difference(unary_union([no2, side]))); foot = clean(foot.difference(unary_union([no2, side, ped])))
+U_ = unary_union([road, stair, side, ped, foot]); gap = clean(level(U_, U_.buffer(.42, join_style='mitre').buffer(-.42, join_style='mitre'), .5).difference(unary_union([U_, solid])), .01)  # 포장 사이의 실틈
+near_side = unary_union([q for q in polys(gap) if q.buffer(.05).intersects(side)]); side = clean(unary_union([side, near_side.buffer(.02)]).difference(unary_union([no2, ped]))); foot = clean(unary_union([foot, gap.difference(near_side).buffer(.02)]).difference(unary_union([no2, side, ped])))
 def drop(g, a): return unary_union([q for q in polys(g) if q.area > a])
 side, foot, ped = drop(side, 1.5), drop(foot, 1.5), drop(ped, 1.5)
 water = area(lambda t, e: t.get('natural') == 'water' and t.get('water') in ('pond', 'lake')); pond = unary_union([Polygon(np.array(p)).buffer(2.2, join_style='round').buffer(-4.4).buffer(2.2) for p, _ in POND]); water = unary_union([q for q in polys(water) if not q.intersects(pond)] + [pond]).difference(bu_out)
@@ -107,7 +113,7 @@ cor = unary_union([road, stair, side, ped, foot]); stream = clean(stream.differe
 trail = clean(unary_union([trail] + [Polygon(p).buffer(0) for p in SOIL]).difference(unary_union([cor, bu_out, water, stream, area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way')])))
 park = clean(area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way' and 'building' not in t).difference(unary_union([cor, bu_out])))
 pitch = {k: area(lambda t, e, k=k: t.get('leisure') == 'pitch' and KIND(t, e) == k) for k in ('turf', 'sand', 'court')}
-pitch['tartan'] = area(lambda t, e: t.get('leisure') == 'track')
+pitch['turf'] = pitch['turf'].difference(ST_APRON.buffer(4)).union(ST_FIELD); pitch['tartan'] = ST_TRACK; pitch['sand'] = pitch['sand'].difference(ST_APRON).union(ST_SAND); pitch['court'] = pitch['court'].difference(ST_APRON.buffer(1)).union(oval(ST_R).difference(unary_union([ST_FIELD, ST_TRACK, ST_SAND]))); park = clean(unary_union([park, ST_APRON.difference(unary_union([cor, bu_out]))]))
 sand = unary_union([area(lambda t, e: t.get('natural') == 'sand')] + [Polygon(p) for p in SAND])
 occupied = unary_union([cor, bu_out, water, stream, trail])
 layers = collections.OrderedDict(road=road, stair=stair, side=side, ped=ped, foot=foot, water=water, stream=stream, trail=trail)
@@ -196,6 +202,7 @@ for (L, s0, s1, h0, h1, k, wi), fl in zip(tread, flats):  # 계단 옆 땅은 �
 for p, y in TIERP: q = ras(p) & ms; fix[q] = y
 for p, y in FLATP: q = ras(p) & ~ms; fix[q] = y + .1
 q = ras(trail) & np.isnan(fix); fix[q] = Hc(np.c_[Xg[q], Zg[q]], 'any')
+q = ras(ST_APRON) & np.isnan(fix); fix[q] = ST_Y
 for k, g in flat.items():  # 운동장·주차장: 면마다 완만한 평면
     for a in polys(g):
         if a.area < 60: continue

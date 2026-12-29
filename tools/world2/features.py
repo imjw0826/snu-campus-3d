@@ -14,7 +14,7 @@ G = np.load(W + 'ground.npz')['G']; GS = 1.25; dem = np.load(W + 'dem.npz'); H0 
 for f_ in ('observed.py', 'observed_surface.py'): exec(open(os.path.dirname(os.path.abspath(__file__)) + '/' + f_).read().replace('WIDTH.update({', 'WIDTH = dict({'))
 def gf(x, z): r = map_coordinates(G, [(np.atleast_1d(z).astype(float) - Z0) / GS, (np.atleast_1d(x).astype(float) - X0) / GS], order=1, mode='nearest'); return r if np.ndim(x) else float(r[0])
 b0 = lambda x, z: map_coordinates(H0, [(np.asarray(z, float) - float(dem['z0'])) / 2.5, (np.asarray(x, float) - float(dem['x0'])) / 2.5], order=1, mode='nearest')
-for n in ['white', 'yellow', 'metal', 'dark', 'deck', 'wood_deck', 'lamp', 'far', 'fartown', 'green', 'redpave', 'guard', 'darkstone', 'rock', 'canopy']: code.setdefault(n, len(code))
+for n in ['white', 'yellow', 'metal', 'dark', 'deck', 'wood_deck', 'lamp', 'far', 'fartown', 'green', 'redpave', 'guard', 'darkstone', 'rock', 'canopy', 'greystone']: code.setdefault(n, len(code))
 P3, C3, N3 = [], [], []   # 삼각형 묶음: 꼭짓점, 재질, 법선(없으면 면에서)
 def tri3(a, c, n=None):
     a = np.asarray(a, float).reshape(-1, 3, 3); P3.append(a); C3.append(np.full(len(a), c)); nn = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-12)[:, None]; N3.append(np.repeat(nn[:, None], 3, 1) if n is None else np.asarray(n, float).reshape(-1, 3, 3))
@@ -133,6 +133,27 @@ for x_, z_ in ((-11, 2.6), (-12.4, 1.2), (-10.4, -2.4), (-11.9, -2.9), (-13.2, -
 A58, B58 = np.array((-44.6, -625.2)), np.array((-24., -623.6)); t58 = (B58 - A58) / np.hypot(*(B58 - A58)); n58 = np.array((-t58[1], t58[0])); at58 = lambda t, d: tuple(A58 + t58 * t + n58 * d); rect58 = lambda t0, t1, d0, d1: Polygon([at58(t0, d0), at58(t1, d0), at58(t1, d1), at58(t0, d1)])
 stones = [rect58(t + .16, t + 1.62, d + .14, d + 1.0) for t in np.arange(0, 20.4, 1.8) for d in (-3.42, -2.28, -1.14, 0, 1.14, 2.28)]
 on([rect58(0, 20.6, -3.45, 3.45).difference(unary_union(stones))], 'redpave')
+# 운동장 선: 종합운동장 레인과 경기장, 다른 잔디 축구장
+gt_ = np.flatnonzero(np.isin(TC, [code[k] for k in ('turf', 'tartan', 'court', 'sandcourt', 'park')])); GP_ = V[TRI[gt_]]; GT_ = shapely.polygons(GP_[:, :, :2]); gtree = STRtree(GT_); line_ = lambda gs: paint([t for g in gs for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' for t in shapely.constrained_delaunay_triangles(q).geoms], code['white'], gtree, GT_, GP_)
+line_([oval(ST_R + .15 + i * ST_W).boundary.buffer(.035) for i in range(7)] + [LineString([STAD(-ST_H, ST_R), STAD(-ST_H, ST_R + 6 * ST_W)]).buffer(.05)])
+def soccer(at, L, W, clip):
+    """at(길이 방향, 폭 방향) 좌표로 경기장 선을 긋는다. 큰 경기장 비율을 작은 운동장에 맞춘다."""
+    k = min(1, W / 62)
+    L, W = L / 2, W / 2; seg = [[(-L, -W), (L, -W), (L, W), (-L, W), (-L, -W)], [(0, -W), (0, W)], [(9.15 * k * math.cos(a), 9.15 * k * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 33)]]
+    for s in (-1, 1): seg += [[(s * L, -20.1 * k), (s * (L - 16.5 * k), -20.1 * k), (s * (L - 16.5 * k), 20.1 * k), (s * L, 20.1 * k)], [(s * L, -9.1 * k), (s * (L - 5.5 * k), -9.1 * k), (s * (L - 5.5 * k), 9.1 * k), (s * L, 9.1 * k)], [(s * (L - 11 * k - 9.15 * k * math.cos(a)), 9.15 * k * math.sin(a)) for a in np.linspace(-.927, .927, 13)]]
+    line_([LineString([at(*q) for q in g]).buffer(.06, cap_style='square', join_style='mitre').intersection(clip) for g in seg])
+    for s in (-1, 1):  # 골대
+        y_ = gf(*at(s * L, 0)); a, b, c_, d = (np.array([*at(s * (L + dl), o)]) for dl, o in ((0, -3.2), (0, 3.2), (1.4, 3.2), (1.4, -3.2))); p3 = lambda q, h: (q[0], y_ + h, q[1]); [tube(p3(u, u_), p3(v, v_), .055, .055, code['white'], 6) for u, u_, v, v_ in ((a, 0, a, 2.3), (b, 0, b, 2.3), (a, 2.3, b, 2.3), (a, 2.3, d, .05), (b, 2.3, c_, .05), (c_, .05, d, .05))]
+soccer(STAD, 73.0, 44.4, ST_FIELD); line_([LineString([STAD(*q) for q in ((-3, -4), (2.6, 0), (-3, 4))]).buffer(.45, cap_style='flat', join_style='mitre'), LineString([STAD(-.4, -.4), STAD(-4.6, .2)]).buffer(.4, cap_style='flat')])
+for e in osm():
+    if e['type'] != 'way' or e.get('tags', {}).get('sport') != 'soccer' or e['tags'].get('leisure') != 'pitch' or e['id'] == 383385116 or len(e['p']) < 4: continue
+    q = Polygon(e['p']).buffer(0); r = np.array(q.minimum_rotated_rectangle.exterior.coords)[:4]; u, v = r[1] - r[0], r[2] - r[1]
+    if np.hypot(*u) < np.hypot(*v): u, v = v, u
+    a, b = np.hypot(*u), np.hypot(*v); m_ = r.mean(0)
+    if a > 30 and q.area > .75 * a * b and X0 < m_[0] < X1 and Z0 < m_[1] < Z1:
+        u, v = u / a, v / b; m_ = np.array(q.centroid.coords[0]); at_ = lambda s, o, m_=m_, u=u, v=v: tuple(m_ + u * s + v * o); a, b = a - 4, b - 4
+        while not q.buffer(-1).contains(Polygon([at_(s * a / 2, o * b / 2) for s, o in ((-1, -1), (1, -1), (1, 1), (-1, 1))])): a, b = a * .985, b * .985
+        soccer(at_, a, b, q); print('pitch', e['id'], round(a), round(b), m_.round())
 log('decals', len(DEC), 'crossings', len(crossings))
 # ---- 계단 난간, 옹벽 위 난간 ----
 def railing(p, y, h=1.0, c='metal', gap=1.8, bars=1):
@@ -204,6 +225,16 @@ wp = [(-299.4, -737), (-297.6, -715), (-295.2, -690), (-293.2, -662)]
 for a, b in zip(wp, wp[1:]):
     k = 6
     for i in range(k): p_, q_ = [np.array(a) + (np.array(b) - np.array(a)) * t for t in (i / k, (i + 1) / k)]; beam((p_[0], gf(*p_) + .45, p_[1]), (q_[0], gf(*q_) + .45, q_[1]), .55, 1.9, code['deck'])
+for q in STP:  # 돌계단 단코의 밝은 선
+    w = ways[q['wi']]; t_ = w['t']
+    if not t_.get('stone') or q['k'] < 3: continue
+    L = LineString(w['c']); s_, h_ = np.array(q['s']), np.array(q['h']); e_ = (h_ - h_[0]) / (h_[-1] - h_[0]); k = q['k']; r = w['w'] / 2 - .05; be = t_.get('bench', r)
+    for i in range(1, k):
+        s0_ = float(np.interp(i / k, e_, s_)); a, b = L.interpolate(s0_ + .01), L.interpolate(s0_ + .06); d = np.array([b.x - a.x, b.y - a.y]); d /= np.hypot(*d); n = np.array([-d[1], d[0]])
+        for o0, o1, j in ((-be, be, i + 1),) + (((-r, -be, i + 3), (be, r, i + 3)) if be < r and i % 3 == 0 else ()):
+            y = float(h_[0] + (h_[-1] - h_[0]) * min(j, k) / k) + .006; A, B = (np.array([a.x, a.y]) + n * o for o in (o0, o1)); C_, D_ = B + d * .055, A + d * .055
+            if solidp.contains(Point(*(A + B) / 2)): continue
+            t3 = np.array([[(A[0], y, A[1]), (B[0], y, B[1]), (C_[0], y, C_[1])], [(A[0], y, A[1]), (C_[0], y, C_[1]), (D_[0], y, D_[1])]]); t3 = t3 if np.cross(t3[0, 1] - t3[0, 0], t3[0, 2] - t3[0, 0])[1] > 0 else t3[:, [0, 2, 1]]; DEC.append((t3, code['deck']))
 log('stair rails', nst, 'edge rails', nr)
 # ---- 찻길 다리: 차도와 양쪽 보도를 한 상판으로 ----
 DECK = []
@@ -243,12 +274,12 @@ for i in range(NU):
 for i in (0, 6, 13, 20, 26): a, b = surf_[i, NV], surf_[i, 0]; tube((a[0], gf(a[0], a[2]) - .4, a[2]), a, .16, .12, code['metal'], 10); tube((b[0], gf(b[0], b[2]) - .5, b[2]), b, .14, .14, code['metal'], 8)
 BEDS = []
 for i, y in enumerate((84.7, 85.1, 85.5)):
-    e = -30.5
-    while e < 41:
-        e1 = min(e + 7.2, 42.5)
+    e = -29
+    while e < 43:
+        e1 = min(e + 7.2, 44.5)
         for lo_, hi_ in ((-3.2, 3.2), (28.6, 36.0)):
             if e < hi_ and e1 > lo_: e, e1 = (e, lo_) if lo_ - e > 3 else (hi_, max(hi_ + .1, e1))
-        s0_ = 1.0 + 9.3 * i + 2.6; q = [TERR(s0_, e), TERR(s0_, e1), TERR(s0_ + 4.6, e1), TERR(s0_ + 4.6, e)]
+        s0_ = -20.0 + 8.35 * i + 2.3; q = [TERR(s0_, e), TERR(s0_, e1), TERR(s0_ + 4.3, e1), TERR(s0_ + 4.3, e)]
         if e1 - e > 2.5:
             for a, b in zip(q, q[1:] + q[:1]): beam((a[0], y + .2, a[1]), (b[0], y + .2, b[1]), .24, .5, code['deck'])
             quad(*[(a[0], y + .36, a[1]) for a in q[::-1]], code['grass']); BEDS.append((q, y + .36))
@@ -293,17 +324,17 @@ block = unary_union([LY[k] for k in ('road', 'stair', 'side', 'ped', 'foot', 'wa
 step = 5.2; gx, gz = np.meshgrid(np.arange(X0, X1, step), np.arange(Z0, Z1, step)); x = (gx + rng.uniform(-.5, .5, gx.shape) * step * .95).ravel(); z = (gz + rng.uniform(-.5, .5, gx.shape) * step * .95).ravel()
 c_, n_ = sm(ch, x, z), sm(nd, x, z); W1 = LY['wood']; shapely.prepare(W1); inw = shapely.contains_xy(W1, x, z); prob = np.where(inw, .93, np.where(n_ > .6, .75, np.where(n_ > .48, .62, np.where(n_ > .36, .42, np.where(n_ > .28, .2, 0))))); lawn = unary_union([p_.buffer(3) for p_ in [Polygon(q_[0]) for q_ in LAWNS]] + [Polygon(e['p']).buffer(0) for e in osm() if e['type'] == 'way' and len(e.get('p', [])) > 3 and (e['id'] in LAWN or e.get('tags', {}).get('landuse') in ('grass', 'meadow'))]); prob = np.where(inw, prob, prob * .72); prob = np.where(shapely.contains_xy(lawn.buffer(-2.5), x, z), .035, prob); 
 for q_, k_ in THIN: prob = np.where(shapely.contains_xy(Polygon(q_), x, z), prob * k_, prob)
-clear = unary_union([Polygon(q_) for q_ in CLEAR]); prob = np.where(shapely.contains_xy(clear, x, z), 0, prob)
+clear = unary_union([Polygon(q_) for q_ in CLEAR] + [Polygon(LAWNS[0][0]), ST_APRON]); prob = np.where(shapely.contains_xy(clear, x, z), 0, prob)
 ok = (rng.random(len(x)) < prob) & ~shapely.contains_xy(hardb, x, z); x, z, c_, inw = x[ok], z[ok], c_[ok], inw[ok]
 hgt = np.where(inw, np.clip(c_ * .95 + 3.2, 6, 17), np.clip(c_ * .9 + 6, 6.5, 13)) * rng.uniform(.82, 1.18, len(x)); wv = winter(x, z); pine = rng.random(len(x)) < np.clip((wv - .30) / .25, .08, .92); sp_ = np.where(pine, 2, np.where(rng.random(len(x)) < .55, 0, 3)); T = [np.c_[x, z, hgt, sp_]]
 # 가로수: 차도 바깥 2~3m, 8m 간격
-st = []; 
+st = []; walk_ = unary_union([LY[k] for k in ('side', 'foot', 'ped', 'paved')]).buffer(.45); shapely.prepare(walk_)
 for w in mainr:
     L = LineString(w['c']); gk = w['t'].get('lanes') in ('4', '2')
     for sd in (-1, 1):
         for s in np.arange(4, L.length, 8.0):
-            a, b = L.interpolate(s), L.interpolate(min(L.length, s + .5)); d = np.array([b.x - a.x, b.y - a.y]); d /= np.hypot(*d) + 1e-9; p = np.array([a.x, a.y]) + np.array([-d[1], d[0]]) * sd * (w['w'] / 2 + .95)
-            if X0 < p[0] < X1 and Z0 < p[1] < Z1 and not shapely.contains_xy(occ, *p) and sm(nd, *p) > .27: st.append((*p, rng.uniform(7, 10.5), 1 if (int(p[0] // 160) + int(p[1] // 200)) % 3 else 0))
+            a, b = L.interpolate(s), L.interpolate(min(L.length, s + .5)); d = np.array([b.x - a.x, b.y - a.y]); d /= np.hypot(*d) + 1e-9; p = next((q_ for o_ in (.95, 1.6, 2.4, 3.2, 4.0, 4.8, 5.6) for q_ in [np.array([a.x, a.y]) + np.array([-d[1], d[0]]) * sd * (w['w'] / 2 + o_)] if not shapely.contains_xy(walk_, *q_)), (-1e9, 0))  # 보도를 비켜 화단 쪽에 심는다
+            if X0 < p[0] < X1 and Z0 < p[1] < Z1 and not shapely.contains_xy(occ, *p) and sm(nd, *p) > .27: st.append((*p, rng.uniform(8.5, 11), 1 if (int(p[0] // 160) + int(p[1] // 200)) % 3 else 0))
 from scipy.spatial import cKDTree
 if st:
     st = np.array(st); keep = []; tr = cKDTree(st[:, :2]); dead = set(); XB = XA.buffer(2)
@@ -361,7 +392,7 @@ P = V[TRI][:, :, [0, 2, 1]]; fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
 vn = np.zeros((len(V), 3)); wall = TC == code['wall']
 for k in range(3): np.add.at(vn, TRI[~wall][:, k], fn[~wall])
 vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-9)[:, None]; N = vn[TRI]; N[wall] = (fn / np.maximum(l, 1e-9)[:, None])[wall][:, None]; m = TC == code['stair']; N[m] = [0, 1, 0]
-tri3(P[okt], 0, N[okt]); VT = M['tid'].astype(int); dk = np.array([bool(ways[q['wi']]['t'].get('stone')) for q in STP] + [False]); tcode = np.array([code[c__] for _, _, c__ in TIERS]); isdark = lambda t: np.where(t >= 900001, tcode[np.clip(t - 900001, 0, len(tcode) - 1)] == code['darkstone'], (t > 0) & dk[np.minimum(t // 1000, len(STP))]); t_ = VT[TRI[:, 0]]; C3[-1] = np.where(TC == code['stair'], np.where(t_ >= 900001, tcode[np.clip(t_ - 900001, 0, len(tcode) - 1)], np.where(isdark(t_), code['darkstone'], TC)), TC)[okt]
+tri3(P[okt], 0, N[okt]); VT = M['tid'].astype(int); dk = np.array([bool(ways[q['wi']]['t'].get('stone')) for q in STP] + [False]); tcode = np.array([code[c__] for _, _, c__ in TIERS]); isdark = lambda t: np.where(t >= 900001, tcode[np.clip(t - 900001, 0, len(tcode) - 1)] == code['darkstone'], (t > 0) & dk[np.minimum(t // 1000, len(STP))]); t_ = VT[TRI[:, 0]]; C3[-1] = np.where(TC == code['stair'], np.where(t_ >= 900001, tcode[np.clip(t_ - 900001, 0, len(tcode) - 1)], np.where(isdark(t_), code['greystone'], TC)), TC)[okt]
 q1, q2, qc = [], [], []
 hs = {'kerb': 0, 'riser': 0, 'retain': 0}; RET = []
 q3 = []
@@ -370,7 +401,7 @@ for (a1, b1, a2, b2, d, f1, f2), sd in zip(VQ, M['vside']):
     if V[a1, 2] + V[b1, 2] < V[a2, 2] + V[b2, 2]: a1, b1, a2, b2, f1, f2 = a2, b2, a1, b1, f2, f1; sd = -sd
     q3.append(sd)
     # f2 가 낮은 쪽. 낮은 면에서 보이게 감는다. a→b 방향은 ku<kv 정렬이라 면의 위치로 판정
-    A, B, C_, D_ = V[a1][[0, 2, 1]], V[b1][[0, 2, 1]], V[b2][[0, 2, 1]], V[a2][[0, 2, 1]]; cf = (FC[f1], FC[f2]); nm = 'riser' if code['stair'] in cf and d < .32 else 'kerb' if d < .3 else 'retain'; hs[nm] += 1; q1.append((A, B, C_, D_)); q2.append(f2); qc.append(code['darkstone' if nm != 'kerb' and (code['stair'] == cf[0] and isdark(VT[a1]) or code['stair'] == cf[1] and isdark(VT[a2])) else nm])
+    A, B, C_, D_ = V[a1][[0, 2, 1]], V[b1][[0, 2, 1]], V[b2][[0, 2, 1]], V[a2][[0, 2, 1]]; cf = (FC[f1], FC[f2]); nm = 'riser' if code['stair'] in cf and d < .32 else 'kerb' if d < .3 else 'retain'; hs[nm] += 1; q1.append((A, B, C_, D_)); q2.append(f2); qc.append(code[('darkstone' if max(VT[a1], VT[a2]) >= 900001 else 'greystone') if nm != 'kerb' and (code['stair'] == cf[0] and isdark(VT[a1]) or code['stair'] == cf[1] and isdark(VT[a2])) else nm])
     if nm == 'retain': RET.append((d, math.dist(A[[0, 2]], B[[0, 2]]), *A, FC[f1], FC[f2]))
 first = {}; 
 order = np.argsort(TC, kind='stable'); print(hs)
