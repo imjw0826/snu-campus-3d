@@ -93,6 +93,38 @@ for wi, w in list(enumerate(ways)):
                 (w['nodes'].append(m), w['p'].append(q)) if end == -1 else (w['nodes'].insert(0, m), w['p'].insert(0, q)); deg[m] += 1; deg[n] += 1; lines[wi] = LineString(w['p'])
             else: ways.append(dict(id=-5000 - joined, type='footway', t={'highway': 'footway'}, nodes=[n, m], p=[p, q], w=min(w['w'], 2.6), walk=True, bridge=False, passage=False)); deg[n] += 1; deg[m] += 1; lines.append(LineString([p, q]))
             joined += 1
+# --- 현관 앞 길: 문 앞에 포장이 없으면 건물을 지나지 않는 가장 가까운 길까지 잇는다(추정)
+_dm = np.load(W + 'dem.npz'); dem_ = lambda x, z: map_coordinates(_dm['H'], [[(z - float(_dm['z0'])) / 2.5], [(x - float(_dm['x0'])) / 2.5]], order=1, mode='nearest')[0]; linked, nolink = 0, []; near_ = lambda q: any(LineString(w['p']).distance(q) < w['w'] / 2 + .9 for w in ways if not w['bridge'] and w['type'] != 'path' and LineString(w['p']).distance(q) < 9)
+import json as _js
+for m_ in _js.load(open(OUT + 'buildings/manifest.json')):
+    b = next((b for b in TOP if b['id'] == m_['id'].replace('way-', '').replace('relation-', 'r')), None)
+    if b is None or not b['number']: continue
+    e = Point(m_['origin']['x'] + m_['entrance']['x'], m_['origin']['z'] + m_['entrance']['z']); ap = None
+    if b['number'] in ENTRY: e, ap = Point(ENTRY[b['number']][0]), ENTRY[b['number']][1]
+    pg = b['poly'].buffer(.6); o = pg.exterior if hasattr(pg, 'exterior') else max(pg.geoms, key=lambda g: g.distance(e) * -1).exterior; f_ = o.interpolate(o.project(e)); d = np.array([f_.x - e.x, f_.y - e.y]); d /= np.hypot(*d) + 1e-9; a0 = (e.x + d[0] * 1.2, e.y + d[1] * 1.2); ap = tuple(ap or (e.x + d[0] * 3.4, e.y + d[1] * 3.4))
+    if not (X0 < ap[0] < X1 and Z0 < ap[1] < Z1) or near_(Point(ap)): continue
+    c_ = []
+    for j, w in enumerate(ways):
+        if w['bridge'] or w['type'] in ('steps', 'path') or not w['nodes']: continue
+        L = LineString(w['p']); t_ = L.distance(Point(ap))
+        if t_ < 45: q = L.interpolate(L.project(Point(ap))); c_.append((t_ + (6 if not w['walk'] else 0), j, (q.x, q.y)))
+    for t_, j, q in sorted(c_):
+        s = LineString([ap, q])
+        if any(TOP[k]['poly'].buffer(.5).intersects(s) for k in btree.query(s.buffer(1))): continue
+        if abs(float(dem_(*ap)) - float(dem_(*q))) > .8 + .2 * s.length: continue  # 비탈을 가로지르는 연결은 하지 않는다
+        v = ways[j]; k = min(range(len(v['p'])), key=lambda i: math.dist(v['p'][i], q))
+        if math.dist(v['p'][k], q) < 1.2: m, q = v['nodes'][k], v['p'][k]
+        else:
+            s, acc = LineString(v['p']).project(Point(q)), 0
+            for k in range(1, len(v['p'])):
+                acc += math.dist(v['p'][k - 1], v['p'][k])
+                if acc >= s: break
+            fresh -= 1; m = fresh; nid[m] = q; v['nodes'].insert(k, m); v['p'].insert(k, q)
+        ns = []
+        for r in (a0, ap): fresh -= 1; nid[fresh] = r; ns.append(fresh)
+        ways.append(dict(id=-70000 - linked, type='footway', t={'highway': 'footway'}, nodes=ns + [m], p=[a0, ap, q], w=2.6, walk=True, bridge=False, passage=False)); linked += 1; break
+    else: nolink.append(b['number'])
+print('entrance links', linked, 'none', nolink)
 # --- 외딴 조각: 지도에 이어지는 길이 빠진 곳은 건물을 피해 가장 가까운 길까지 잇는다(추정)
 import networkx as nx
 for cars_ in (False, True):
@@ -226,5 +258,7 @@ for it in range(6):
     if not A2 or it == 5: break
     k0 = A.shape[0]; r = [k for k, q in enumerate(A2) for _ in q]; A = sp.vstack([A, sp.csr_matrix(([b for q in A2 for _, b in q], (r, [a for q in A2 for a, _ in q])), (len(A2), n))]).tocsr(); rhs = np.r_[rhs, R2]; wt = np.r_[wt, W2]
 print('spots used', used, 'tied', tied, 'road-dem |d| median/95%', np.median(np.abs(h - hb)[kind == 0]), np.percentile(np.abs(h - hb)[kind == 0], 95))
-for w in ways: w['h'] = [float(h[a]) for a in w['s']]
+for w in ways:
+    w['h'] = [float(h[a]) for a in w['s']]
+    if w['type'] == 'steps' and max(w['h']) - min(w['h']) < .45: w['type'] = 'footway'  # 표고 자료에 높이차가 남지 않은 짧은 계단은 평평한 길로 둔다
 pickle.dump(dict(ways=ways, pts=pts, h=h, buildings=BLD), open(W + 'net.pkl', 'wb'))

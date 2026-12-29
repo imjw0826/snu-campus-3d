@@ -6,6 +6,7 @@ from scipy.ndimage import map_coordinates
 R = W + 'out/'; G = np.load(W + 'ground.npz')['G']; GS = 1.25; net = pickle.load(open(W + 'net.pkl', 'rb')); LD = pickle.load(open(W + 'layers.pkl', 'rb')); code = pickle.load(open(W + 'code.pkl', 'rb'))
 gf = lambda x, z: map_coordinates(G, [(np.atleast_1d(z) - Z0) / GS, (np.atleast_1d(x) - X0) / GS], order=1, mode='nearest')
 import struct
+LOD = {}
 def model(m, y):
     """원거리 GLB를 읽어 12바이트 정점(위치 u16×3, 여분, 색)으로 바꾼다."""
     b = open(OUT + 'buildings/lod/' + m['file'], 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = b[28 + n:]; Ps, Cs = [], []
@@ -14,7 +15,7 @@ def model(m, y):
         if 'mesh' not in nd: continue
         assert 'extensions' not in nd and 'matrix' not in nd; sc = np.array(nd.get('scale', [1, 1, 1])); tr = np.array(nd.get('translation', [0, 0, 0]))
         for p in j['meshes'][nd['mesh']]['primitives']: I = acc(p['indices']).ravel(); Ps.append((acc(p['attributes']['POSITION']) * sc + tr)[I]); Cs.append(acc(p['attributes']['COLOR_0'])[I])
-    P, C = np.concatenate(Ps), np.concatenate(Cs); o = np.floor(P.min(0)); s = .005 if (P - o).max() < 320 else .01; a = np.zeros((len(P), 6), '<u2'); a[:, :3] = np.round((P - o) / s); q = a.view('u1').reshape(-1, 12); q[:, 8:12] = C; at = blob.tell(); blob.write(q.tobytes())
+    P, C = np.concatenate(Ps), np.concatenate(Cs); LOD[m['id']] = (P, C); o = np.floor(P.min(0)); s = .005 if (P - o).max() < 320 else .01; a = np.zeros((len(P), 6), '<u2'); a[:, :3] = np.round((P - o) / s); q = a.view('u1').reshape(-1, 12); q[:, 8:12] = C; at = blob.tell(); blob.write(q.tobytes())
     return dict(id=m['id'], file=m['file'], name=m['name'], x=m['origin']['x'], y=round(y, 2), z=m['origin']['z'], o=o.tolist(), s=s, n=len(P), at=at, min=P.min(0).round(1).tolist(), max=P.max(0).round(1).tolist())
 WIDTH = {}; exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read()); head = dict(models=[], code=code, region=[X0, X1, Z0, Z1], tiles=[], paint=[], temp=[], buildings=[]); blob = open(R + 'raw.bin', 'wb')
 def put(P, C, N, A, k, lst, scale):
@@ -27,7 +28,7 @@ for f, l, s in (('ground', 'tiles', .0025), ('paint', 'paint', .005)): d = np.lo
 ent = {}; c, f, _ = campus()
 for x, z, main, i in c['features']['entrance']: ent.setdefault(str(i), []).append((-main, *f((x, z))))
 man = OUT + 'buildings/manifest.json'; nid = lambda i: i.replace('way-', '').replace('relation-', 'r'); man = {nid(m['id']): m for m in json.load(open(man))} if os.path.exists(man) else {}
-cor = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved')]); PT, CT_, NT, AT, KT = [], [], [], [], []
+cor = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved')]); PT, CT_, NT, AT, KT = [], [], [], [], []; nskirt = 0
 from shapely.ops import nearest_points
 for n, b in enumerate(net['buildings']):
     p = b['poly']; 
@@ -42,7 +43,28 @@ for n, b in enumerate(net['buildings']):
     head['buildings'].append(dict(id=b['id'], name=b['name'], number=b['number'], parent=b['parent'], h=round(b['h'], 1), y=round(y, 2), c=[round(cen.x, 2), round(cen.y, 2)], e=[round(e[0], 2), round(e[1], 2)], g=[round(float(gy.min()), 1), round(float(gy.max()), 1)], ring=[[round(float(a), 2), round(float(q), 2)] for a, q in ring], file=man[b['id']]['file'] if b['id'] in man else None))
     if b['id'] not in man: continue
     m = man.pop(b['id']); t = model(m, y); head['models'].append(t); foot = y + t['min'][1]
-    if gy.min() < y - 2.3 and b['id'] not in LEVEL and str(b['number']) not in ('30', '55', '57-1', '221', '85', '502', '37') and b['id'] not in {q[1] for q in LD['passages']}:  # 한 층 가까이 드러난 기단에는 창을 낸다(추정). 모형에 아래층이 있는 동은 뺀다
+    # 땅이 창을 자르는 칸: 창 아래쪽을 콘크리트 벽으로 막아 층단을 짓고, 남는 창만 드러낸다(추정)
+    LP, LC = LOD[m['id']]; q3 = LP.reshape(-1, 3, 3); c3 = LC.reshape(len(q3), 3, -1)[:, 0, :3] / 255.; fn = np.cross(q3[:, 1] - q3[:, 0], q3[:, 2] - q3[:, 0]); fn /= np.linalg.norm(fn, axis=1)[:, None] + 1e-9; gl = (c3[:, 0] * 1.28 <= c3[:, 2]) & (c3.mean(1) < .34) & (abs(fn[:, 1]) < .3); q3, fn = q3[gl], fn[gl]; wx = q3[:, :, [0, 2]] + [m['origin']['x'], m['origin']['z']]; dr = [Point(e)] + ([Point(ENTRY[b['number']][0])] if b['number'] in ENTRY else [])
+    for ring_ in ([] if not len(q3) else [shapely.geometry.polygon.orient(p, 1)]):
+        a = np.array(ring_.exterior.coords)
+        for u, v in zip(a, a[1:]):
+            l = np.hypot(*(v - u))
+            if l < 2: continue
+            un = (v - u) / l; nn_ = np.array([un[1], -un[0]]); k = abs(fn[:, 0] * nn_[0] + fn[:, 2] * nn_[1]) > .9; al = (wx - u) @ un; di = (wx - u) @ nn_; k &= (di.mean(1) > -3.2) & (di.mean(1) < 1.3); al, di, yy = al[k], di[k], q3[k][:, :, 1] + y; nb = max(1, round(l / 3.6))
+            if not k.any(): continue
+            for i in range(nb):
+                s0, s1 = l * i / nb, l * (i + 1) / nb; sm_ = (s0 + s1) / 2; near = (al.min(1) < s1 - .3) & (al.max(1) > s0 + .3)
+                if not near.any() or any(d_.distance(Point(u + un * sm_)) < 3 for d_ in dr): continue
+                gs = gf(*np.array([u + un * t_ + nn_ * .9 for t_ in np.linspace(s0, s1, 4)]).T); g0, g1 = float(gs.min()), float(gs.max()); iv = []
+                for a0_, a1_ in sorted(zip(yy[near].min(1), yy[near].max(1))):
+                    if iv and a0_ < iv[-1][1] + .06: iv[-1][1] = max(iv[-1][1], a1_)
+                    else: iv.append([a0_, a1_])
+                cutw = [w_ for w_ in iv if w_[0] < g1 + .03 and w_[1] > g0 + .03]
+                if not cutw: continue
+                y1 = cutw[-1][1]; top = g1 + .4 if y1 - g1 > 1.35 else y1 + .12; of = min(1.0, max(0., float(di[near].max())) + .3) if di[near].max() > -.5 else float(di[near].max()) + .3; A, B = u + un * s0 + nn_ * of, u + un * s1 + nn_ * of; A0, B0 = A - nn_ * .5, B - nn_ * .5; lo_ = g0 - .6; nskirt += 1
+                for q_, n3 in (((A, B, lo_, top), (nn_[0], 0, nn_[1])), ((A0, A, lo_, top), (-un[0], 0, -un[1])), ((B, B0, lo_, top), (un[0], 0, un[1]))): f, g_, l0, t0 = q_; PT += [(f[0], l0, f[1]), (g_[0], l0, g_[1]), (g_[0], t0, g_[1]), (f[0], l0, f[1]), (g_[0], t0, g_[1]), (f[0], t0, f[1])]; NT += [n3] * 6; CT_ += [code['deck']] * 6; AT += [.9] * 6; KT += [n] * 6
+                PT += [(A0[0], top, A0[1]), (A[0], top, A[1]), (B[0], top, B[1]), (A0[0], top, A0[1]), (B[0], top, B[1]), (B0[0], top, B0[1])]; NT += [(0, 1, 0)] * 6; CT_ += [code['deck']] * 6; AT += [1.] * 6; KT += [n] * 6
+    if gy.min() < y - 2.3 and (b['id'] not in LEVEL or b['number'] == '220') and str(b['number']) not in ('30', '55', '57-1', '221', '85', '502', '37') and (b['number'] == '220' or b['id'] not in {q[1] for q in LD['passages']}):  # 한 층 가까이 드러난 기단에는 창을 낸다(추정). 모형에 아래층이 있는 동은 뺀다
         a = np.array(shapely.geometry.polygon.orient(p, 1).exterior.coords)
         for u, v in zip(a, a[1:]):
             l = np.hypot(*(v - u))
@@ -64,18 +86,26 @@ def orient(P, N):  # 감는 방향을 법선에 맞춘다
 # 건물 밑 바닥: 땅 메시는 건물 자리가 뚫려 있어 필로티나 다리 밑으로 하늘이 비친다. 둘레 땅 높이를 이은 바닥으로 막는다
 MS = np.load(W + 'mesh.npz'); MV, MT = MS['V'], MS['tri']; E = np.sort(np.concatenate([MT[:, [0, 1]], MT[:, [1, 2]], MT[:, [2, 0]]]), 1); E, cn = np.unique(E, axis=0, return_counts=True); E = E[cn == 1]
 VT = shapely.STRtree(shapely.points(MV[:, :2])); on = np.unique(E); isb = np.zeros(len(MV), bool); isb[on] = 1; nf = 0; fl = {}
+HB = [(b_['poly'], h_['y']) for b_, h_ in zip([b for b in net['buildings']], head['buildings'])]; HT = shapely.STRtree([q for q, _ in HB]); print('window skirts', nskirt)
 cell = lambda p: 1000 + int((p.centroid.x + 1000) // 200) * 100 + int((p.centroid.y + 1600) // 200)
 for n, p in enumerate(sorted(getattr(LD['solid'], 'geoms', [LD['solid']]), key=cell)):
-    hv = {}; rings = []
+    hv = {}; hm = {}; rings = []
     for r in [p.exterior] + list(p.interiors):
         i = VT.query(r, 'dwithin', .01); i = i[isb[i]]
         if len(i) < 3: continue
         d_ = shapely.line_locate_point(r, shapely.points(MV[i, :2])); o_ = np.argsort(d_); pts = []
         for q in i[o_]:
-            k_ = (round(float(MV[q, 0]), 2), round(float(MV[q, 1]), 2)); hv[k_] = min(hv.get(k_, 1e9), float(MV[q, 2]))
+            k_ = (round(float(MV[q, 0]), 2), round(float(MV[q, 1]), 2)); hv[k_] = min(hv.get(k_, 1e9), float(MV[q, 2])); hm[k_] = max(hm.get(k_, -1e9), float(MV[q, 2]))
             if k_ not in pts[-3:] and k_ != (pts[0] if pts else 0): pts.append(k_)
         rings.append(pts)
     if not rings or len(rings[0]) < 3: print('no floor', round(p.area), p.centroid.coords[0], p.bounds); continue
+    fy_ = [y_ for q_, y_ in FLOOR if p.distance(Point(q_)) < .5]
+    for k_ in hv:  # 바닥은 건물 바닥보다 높이 올라가지 않는다. 비탈 쪽은 흙막이벽으로 막는다
+        hv[k_] = min(hv[k_], (fy_[0] if fy_ else HB[HT.nearest(Point(k_))][1]) - .02)
+    for pts in rings:
+        for A, B in zip(pts, pts[1:] + pts[:1]):
+            if max(hm[A] - hv[A], hm[B] - hv[B]) < .06: continue
+            l = math.dist(A, B) + 1e-9; n3 = ((B[1] - A[1]) / l, 0, -(B[0] - A[0]) / l); PT += [(A[0], hv[A] - .05, A[1]), (B[0], hv[B] - .05, B[1]), (B[0], hm[B], B[1]), (A[0], hv[A] - .05, A[1]), (B[0], hm[B], B[1]), (A[0], hm[A], A[1])]; NT += [n3] * 6; CT_ += [code['retain']] * 6; AT += [.7] * 6; KT += [cell(p)] * 6
     q = Polygon(rings[0], [r for r in rings[1:] if len(r) > 2]); q = q if q.is_valid else shapely.make_valid(q); hk = np.array(list(hv)); hz = np.array(list(hv.values()))
     for t in shapely.constrained_delaunay_triangles(q).geoms:
         v = [(x, float(hz[np.hypot(*(hk - (x, z)).T).argmin()]) - .01, z) for x, z in t.exterior.coords[:3]]; PT += v; NT += [(0, 1, 0)] * 3; CT_ += [code['deck']] * 3; AT += [.6] * 3; KT += [cell(p)] * 3; nf += 1
@@ -84,12 +114,31 @@ for n, p in enumerate(sorted(getattr(LD['solid'], 'geoms', [LD['solid']]), key=c
 print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
 [man.pop(i, None) for i in OPEN]; print('not placed yet', list(man)); PT = PT or None
 for i, m in list(man.items()): y = float(np.median(gf(m['origin']['x'] + np.arange(-8, 9, 4.), np.full(5, m['origin']['z'])))); t = model(m, y); t['ry'] = 180 if i == 'gate' else 0; head['models'].append(t)  # 정문 기둥은 찻길(서쪽) 쪽이다
-if PT: P, N = orient(np.array(PT, 'f4'), np.array(NT, 'f4'));
+if PT: P, N = orient(np.array(PT, 'f4'), np.array(NT, 'f4')); q = P[::3]; K_ = 1000 + np.floor((q[:, 0] + 1000) / 200).astype(int) * 100 + np.floor((q[:, 2] + 1600) / 200).astype(int); o_ = np.argsort(K_, kind='stable'); i_ = (o_[:, None] * 3 + [0, 1, 2]).ravel(); P, N, CT_, AT, KT = P[i_], N[i_], np.array(CT_)[i_], np.array(AT)[i_], np.repeat(K_[o_], 3)
 if PT: put(P, np.array(CT_), N, np.array(AT), np.array(KT), head['temp'], .005)
 F = np.load(R + 'far.npz'); head['far'] = []
 for i in (0, 1):
     p = F[f'p{i}'].astype('<f4'); a = np.zeros((len(p), 5), '<f4'); a[:, :3] = p; b = a.view('u1').reshape(len(p), 20); b[:, 12:15] = np.round(F[f'n{i}'] * 127).astype('i1').view('u1'); b[:, 15] = np.round(F[f'veg{i}'] * 255); t = F[f't{i}'].astype('<u4'); o1 = blob.tell(); blob.write(b[:, :16].tobytes()); o2 = blob.tell(); blob.write(t.tobytes()); head['far'].append(dict(n=len(p), at=o1, t=int(t.size), it=o2))
 T = np.load(R + 'trees.npz')['T']; k = np.floor((T[:, 2] + 7280) / 280).astype(int) * 1000 + np.floor((T[:, 0] + 7280) / 280).astype(int); rng = np.random.default_rng(3); o = np.lexsort((rng.random(len(T)), T[:, 4] > 3.5, k)); T, k = T[o], k[o]; head['trees'] = []
+# 걷기 시작점: 문이 보이고, 찻길이 아니고, 사이에 건물이나 나무가 없는 자리를 고른다
+LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; tall = T[T[:, 4] < 3.5]; tree_ = cKDTree(tall[:, [0, 2]]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)
+for b_, h_ in zip(net['buildings'], head['buildings']):
+    if b_['id'] in OPEN or not b_['number']: continue
+    if b_['number'] in START: h_['w'] = [float(v) for q in START[b_['number']] for v in q]; continue
+    e = np.array(ENTRY[b_['number']][0] if b_['number'] in ENTRY else h_['e'], float); q = b_['poly'].exterior if hasattr(b_['poly'], 'exterior') else max(b_['poly'].geoms, key=lambda g: g.area).exterior; f = q.interpolate(q.project(Point(e))); ff = np.array([f.x, f.y]); j = q.project(f); t = np.array(q.interpolate((j + .3) % q.length).coords[0]) - np.array(q.interpolate((j - .3) % q.length).coords[0]); nrm = np.array([t[1], -t[0]]) / (np.hypot(*t) + 1e-9)
+    if b_['poly'].buffer(.01).contains(Point(ff + nrm * .5)): nrm = -nrm
+    if b_['number'] in ENTRY and ENTRY[b_['number']][1]: d = np.array(ENTRY[b_['number']][1]) - e; nrm = d / np.hypot(*d); ff = np.array(ENTRY[b_['number']][1], float)
+    gy0 = float(gf(ff[0] + nrm[0], ff[1] + nrm[1])[0]); best = None
+    for R_ in np.arange(6, 27, 2.):
+        for a in np.radians(np.arange(-70, 71, 10)):
+            d = np.array([nrm[0] * np.cos(a) - nrm[1] * np.sin(a), nrm[0] * np.sin(a) + nrm[1] * np.cos(a)]); p = ff + nrm * .6 + d * R_
+            if shapely.contains_xy(solid_, *p) or shapely.intersects(solid_, shapely.LineString([p, ff + nrm * 1.6])): continue
+            near = tree_.query_ball_point((p + ff) / 2, R_ / 2 + 4); c = abs(R_ - 13) * .25 + abs(a) * 2.2 + abs(float(gf(*p)[0]) - gy0) * 1.6 + 14 * shapely.contains_xy(road_, *p) + 2.5 * (not shapely.contains_xy(pave_, *p)) + 2 * shapely.contains_xy(stair_, *p)
+            for i in near:
+                g = tall[i, [0, 2]]; s_ = np.clip((g - p) @ (ff - p) / R_**2, 0, 1); w_ = np.hypot(*(p + (ff - p) * s_ - g)); r_ = tall[i, 3] * .33 + .5; c += 9 * max(0, 1 - w_ / r_) + (8 if np.hypot(*(p - g)) < r_ + .6 else 0)
+            if best is None or c < best[0]: best = (c, p)
+    if best: h_['w'] = [round(float(v), 1) for v in (*best[1], *e)]
+    else: print('no start', b_['number'])
 cut = np.flatnonzero(np.diff(k)) + 1
 for s, e in zip(np.r_[0, cut], np.r_[cut, len(k)]):
     t = T[s:e]; o = np.floor(t[:, :3].min(0)); a = np.zeros((e - s, 4), '<u2'); a[:, :3] = np.round((t[:, :3] - o) / .005); b = a.view('u1').reshape(-1, 8); b[:, 6] = np.clip(np.round(t[:, 3] * 12), 1, 255); b[:, 7] = t[:, 4]; at = blob.tell(); blob.write(b.tobytes()); head['trees'].append(dict(o=o.tolist(), n=int(e - s), sh=int((t[:, 4] > 3.5).sum()), at=at, max=float((t[:, 1] + t[:, 3]).max())))

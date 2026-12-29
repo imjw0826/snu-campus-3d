@@ -104,7 +104,7 @@ water = area(lambda t, e: t.get('natural') == 'water' and t.get('water') in ('po
 stream = area(lambda t, e: t.get('natural') == 'water' and t.get('water') == 'river' or t.get('waterway') == 'riverbank')
 stream = unary_union([stream] + [LineString(e['p']).buffer(2.2) for e in E if e.get('tags', {}).get('waterway') == 'stream' and e['tags'].get('tunnel') is None and e['type'] == 'way'])
 cor = unary_union([road, stair, side, ped, foot]); stream = clean(stream.difference(unary_union([cor.buffer(.5), bu_out]))); water = clean(water.difference(cor))
-trail = clean(trail.difference(unary_union([cor, bu_out, water, stream, area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way')])))
+trail = clean(unary_union([trail] + [Polygon(p).buffer(0) for p in SOIL]).difference(unary_union([cor, bu_out, water, stream, area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way')])))
 park = clean(area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way' and 'building' not in t).difference(unary_union([cor, bu_out])))
 pitch = {k: area(lambda t, e, k=k: t.get('leisure') == 'pitch' and KIND(t, e) == k) for k in ('turf', 'sand', 'court')}
 pitch['tartan'] = area(lambda t, e: t.get('leisure') == 'track')
