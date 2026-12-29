@@ -322,6 +322,9 @@ class Model(Mesh):
                 self.paths.append(
                     translate(l, -self.x, -self.z).buffer(3.65 if r["type"] == "service" else 2.55)
                 )
+        if b["id"] == "329398175":  # grand stair between 62 and 62-1 (world2 observed.py)
+            stair = geo.LineString([(-15.5, 145.3), (8, 160)])
+            self.paths.append(translate(stair, -self.x, -self.z).buffer(6.1, cap_style="square"))
         self.cut = geo.union_all(self.paths)
         candidates = [(main, geo.Point(project(x, z))) for x, z, main, i in doors if i == b["id"]]
         if candidates:

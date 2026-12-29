@@ -15,7 +15,8 @@ T0 = time.time(); log = lambda *a: print(f'[{time.time() - T0:5.1f}s]', *a, flus
 net = pickle.load(open(W + 'net.pkl', 'rb')); ways, BLD = net['ways'], net['buildings']; TOP = [b for b in BLD if not b['parent']]
 dem = np.load(W + 'dem.npz'); H0 = dem['H']; ST0 = 2.5; hx0, hz0 = float(dem['x0']), float(dem['z0'])
 base = lambda x, z: map_coordinates(H0, [(np.asarray(z) - hz0) / ST0, (np.asarray(x) - hx0) / ST0], order=1, mode='nearest')
-exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed_surface.py').read())
+for f_ in ('observed.py', 'observed_surface.py'): exec(open(os.path.dirname(os.path.abspath(__file__)) + '/' + f_).read().replace('WIDTH.update({', 'WIDTH = dict({'))
+FLATP = [(Polygon(p).buffer(0), y) for _, p, y in FLAT]; TIERP = [(Polygon(p).buffer(0), y) for p, y, _ in TIERS]; LAWNP = [(Polygon(p).buffer(0), *q) for p, *q in LAWNS]
 region = box(X0, Z0, X1, Z1)
 polys = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > .02] if not g.is_empty else []
 clean = lambda g, e=.05: unary_union([q for q in polys(g.buffer(0).simplify(e))])
@@ -76,27 +77,34 @@ def level(raw, closed, tol=.8):
         if len(p) and np.ptp(Hc(p, 'road' if tol < .9 else 'cor')) < tol: keep.append(q)
     return unary_union([raw] + keep)
 cars = [w for w in ground_ways if not w['walk']]
-road = unary_union([line(w) for w in cars]); road = level(road, road.buffer(3.2, quad_segs=6).buffer(-3.2, quad_segs=6)).difference(solid)
+ends_ = collections.Counter(n for w in cars for n in w['nodes']); round_, bollard = [], []
+walkn = {n for w in ground_ways if w['walk'] and w['type'] != 'path' for n in w['nodes']}
+for w in cars:  # 막다른 찻길의 끝은 반원이 아니라 반듯하게 자르고, 보행 광장으로 이어지면 차단봉을 세운다
+    for e, n in ((0, w['nodes'][0]), (-1, w['nodes'][-1])):
+        if ends_[n] > 1 or not region.contains(Point(w['c'][e])): continue
+        p = np.array(w['c'][e]); d = p - np.array(w['c'][1 if e == 0 else -2]); d /= np.hypot(*d) + 1e-9; m_ = np.array([-d[1], d[0]]); r = w['w'] / 2 + .3; round_.append(Polygon([p + m_ * r, p + m_ * r + d * r * 1.2, p - m_ * r + d * r * 1.2, p - m_ * r]))
+        if n in walkn: bollard += [(p + d * .45 + m_ * o).tolist() for o in np.arange(-w['w'] / 2 + .5, w['w'] / 2, 1.6)]
+road = unary_union([line(w) for w in cars]).difference(unary_union(round_)); road = unary_union([road] + [Polygon(p).buffer(0) for p in JUNCTION]); road = level(road, road.buffer(3.2, quad_segs=6).buffer(-3.2, quad_segs=6)).difference(solid)
 road = clean(unary_union([q for q in polys(road) if q.area > 12]))
 steps = [w for w in ground_ways if w['type'] == 'steps']
 stair = unary_union([line(w, 'flat') for w in steps]).difference(unary_union([solid, road] + [LineString(w['c']).buffer(min(w['w'] / 2, 1.1), cap_style='flat') for w in ground_ways if w['type'] in ('footway', 'pedestrian', 'cycleway')]))
 side = unary_union([line(w) for w in ground_ways if w['t'].get('footway') == 'sidewalk'])
 both = unary_union([road, side]); fill = level(both, both.buffer(1.8).buffer(-1.8), .9).difference(road)  # 차도와 보도 사이 좁은 틈은 보도로
 side = unary_union([side, fill.intersection(side.buffer(4.2))])
-yard = unary_union([Polygon(p) for p in PLAZA] + [area(lambda t, e: t.get('area') == 'yes' and t.get('highway') in ('pedestrian', 'footway') and t.get('layer', '0') != '1')]); ped = unary_union([yard] + [line(w) for w in ground_ways if w['type'] in ('pedestrian',)])
+yard = unary_union([Polygon(p) for p in PLAZA] + [p for p, _ in FLATP] + [area(lambda t, e: t.get('area') == 'yes' and t.get('highway') in ('pedestrian', 'footway') and t.get('layer', '0') != '1')]); ped = unary_union([yard] + [line(w) for w in ground_ways if w['type'] in ('pedestrian',)])
 side = side.difference(yard)  # 광장 안에는 보도 띠를 그리지 않는다
 foot = unary_union([line(w) for w in ground_ways if w['type'] in ('footway', 'cycleway') and w['t'].get('footway') not in ('sidewalk', 'crossing')])
 trail = unary_union([line(w) for w in ground_ways if w['type'] in ('path', 'track')])
 no = unary_union([solid, road])
-stair = clean(stair); no2 = unary_union([no, stair])
+stair = clean(stair); tier = clean(unary_union([p for p, _ in TIERP]).difference(unary_union([no, stair]))); stair = unary_union([stair, tier]); no2 = unary_union([no, stair])
 side = clean(side.difference(no2)); ped = clean(ped.difference(unary_union([no2, side]))); foot = clean(foot.difference(unary_union([no2, side, ped])))
 def drop(g, a): return unary_union([q for q in polys(g) if q.area > a])
 side, foot, ped = drop(side, 1.5), drop(foot, 1.5), drop(ped, 1.5)
-water = area(lambda t, e: t.get('natural') == 'water' and t.get('water') in ('pond', 'lake')).difference(bu_out)
+water = area(lambda t, e: t.get('natural') == 'water' and t.get('water') in ('pond', 'lake')); pond = unary_union([Polygon(np.array(p)).buffer(2.2, join_style='round').buffer(-4.4).buffer(2.2) for p, _ in POND]); water = unary_union([q for q in polys(water) if not q.intersects(pond)] + [pond]).difference(bu_out)
 stream = area(lambda t, e: t.get('natural') == 'water' and t.get('water') == 'river' or t.get('waterway') == 'riverbank')
 stream = unary_union([stream] + [LineString(e['p']).buffer(2.2) for e in E if e.get('tags', {}).get('waterway') == 'stream' and e['tags'].get('tunnel') is None and e['type'] == 'way'])
 cor = unary_union([road, stair, side, ped, foot]); stream = clean(stream.difference(unary_union([cor.buffer(.5), bu_out]))); water = clean(water.difference(cor))
-trail = clean(trail.difference(unary_union([cor, bu_out, water, stream])))
+trail = clean(trail.difference(unary_union([cor, bu_out, water, stream, area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way')])))
 park = clean(area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way' and 'building' not in t).difference(unary_union([cor, bu_out])))
 pitch = {k: area(lambda t, e, k=k: t.get('leisure') == 'pitch' and KIND(t, e) == k) for k in ('turf', 'sand', 'court')}
 pitch['tartan'] = area(lambda t, e: t.get('leisure') == 'track')
@@ -106,6 +114,8 @@ layers = collections.OrderedDict(road=road, stair=stair, side=side, ped=ped, foo
 flat = {}  # 평평하게 다듬을 면
 for k, g in [('turf', pitch['turf']), ('court', pitch['court']), ('sandcourt', pitch['sand']), ('tartan', pitch['tartan']), ('sand', sand), ('park', park)]:
     g = clean(g.difference(occupied)); occupied = unary_union([occupied, g]); layers[k] = g; flat[k] = g
+site = clean(area(lambda t, e: e['id'] in SITES).difference(occupied)); occupied = unary_union([occupied, site]); layers['site'] = site
+lawn = clean(unary_union([p for p, *_ in LAWNP]).difference(occupied)); occupied = unary_union([occupied, lawn]); layers['lawn'] = lawn
 # ---- 2. 식생 ----
 s2 = np.load(W + 'raw/s2.npz'); d = '20260531'; ref = lambda b: (s2[d + b].astype(float)); nd = (ref('nir') - ref('red')) / np.maximum(1, ref('nir') + ref('red'))
 GX = 2.0; gw, gh = int((X1 - X0) / GX), int((Z1 - Z0) / GX)
@@ -129,6 +139,41 @@ wood = unary_union([area(lambda t, e: t.get('natural') == 'wood' or t.get('landu
 paved = unary_union([paved] + [Polygon(h) for q in polys(paved) for h in q.interiors if Polygon(h).area < 90]); layers['paved'] = clean(paved.difference(occupied), .15); occupied = unary_union([occupied, layers['paved']])
 wood = wood.buffer(-2).buffer(2); layers['wood'] = unary_union([q for q in polys(clean(wood.difference(occupied), .25)) if q.area > 500])
 log('layers', {k: round(v.area) for k, v in layers.items()})
+# ---- 3a. 계단: 디딤판과 참 ----
+tread_lines, tread, flats = [], [], []
+class Flat:
+    """계단 진행 거리. 꺾이는 곳과 참은 디딤판 없이 평평하다. 참은 지정한 단 묶음(flights)이 없으면 열네 단쯤마다 넣는다."""
+    def __init__(self, c, w, s0, s1, k, flights=None):
+        p = np.array(c); d = np.diff(p, axis=0); l = np.hypot(*d.T); a = np.arctan2(d[:, 1], d[:, 0]); t = np.abs((np.diff(a) + np.pi) % (2 * np.pi) - np.pi); at_ = np.cumsum(l)[:-1][t > .6]; self.s = np.arange(s0, s1 + .02, .02); on = np.ones(len(self.s))
+        for q in at_: on[np.abs(self.s - q) < w * .5] = 0
+        if on.mean() < .3: on[:] = 1
+        if flights: on[:] = 0; on[np.any([(self.s >= a) & (self.s <= b) for a, b in flights], axis=0)] = 1
+        else:
+            run = np.cumsum(on) * .02; L_ = run[-1]; m = int(math.ceil(k / 14)) - 1; m = min(m, int((L_ - k * .33) / 1.3)); land = min((L_ - k * .33) / m, 1.6 + w * .3) if m > 0 else 0
+            if L_ / k > .8 and k > 6: m = max(1, int(round(k / 4)) - 1); land = (L_ - k * .45) / m  # 길고 완만한 계단길: 네 단씩 끊어 오른다
+            f = (L_ - m * land) / (m + 1) if m > 0 else 0
+            for i in range(max(m, 0)): on[(run > f * (i + 1) + land * i) & (run <= (f + land) * (i + 1))] = 0
+        self.e = np.r_[0, np.cumsum(on[1:])]; self.e /= max(self.e[-1], 1e-9)
+    def of(self, s): return float(np.interp(s, self.s, self.e))
+    def at(self, e): return float(self.s[np.searchsorted(self.e, e)])
+for wi, w in enumerate(ways):
+    if w['type'] != 'steps' or w['bridge'] or w['t'].get('tunnel') == 'yes': continue
+    L = LineString(w['c']); own = LineString(w['c']).buffer(w['w'] / 2, cap_style='flat').intersection(stair)
+    if own.is_empty or L.length < .6: continue
+    ss = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(w['c'], w['c'][1:])])]; inside = [s for s in np.arange(.05, L.length, .1) if stair.contains(L.interpolate(s))]
+    if not inside: continue
+    run = np.split(np.array(inside), np.flatnonzero(np.diff(inside) > .45) + 1)  # 가로지르는 길이 있으면 그 자리는 참이 되고 계단이 나뉜다
+    for inside in run:
+        if len(inside) < 5: continue
+        s0, s1 = inside[0] - .05, inside[-1] + .05; h0, h1 = np.interp([s0, s1], ss, w['h']); k = max(1, int(round(abs(h1 - h0) / .155)))
+        if (s1 - s0) / k > .9: k = max(1, int(abs(h1 - h0) / .11))
+        k = w['t'].get('k', k); 
+        fl = Flat(w['c'], w['w'], s0, s1, k, w['t'].get('flights')); cuts = [fl.at(i / k) for i in range(1, k)]
+        for s in cuts:
+            p, q = L.interpolate(max(0, s - .05)), L.interpolate(min(L.length, s + .05)); l = math.dist(p.coords[0], q.coords[0]) or 1; nx_, nz_ = -(q.y - p.y) / l, (q.x - p.x) / l; c_ = L.interpolate(s); r = w['w'] / 2 + .05
+            tread_lines.append(LineString([(c_.x - nx_ * r, c_.y - nz_ * r), (c_.x + nx_ * r, c_.y + nz_ * r)]))
+        if w['t'].get('bench'): tread_lines += [L.offset_curve(o * w['t']['bench']) for o in (-1, 1)]
+        tread.append((L, s0, s1, h0, h1, k, wi)); flats.append(fl)
 # ---- 3b. 보도 높이 ----
 cross = [LineString(w['c']) for w in ground_ways if w['t'].get('footway') == 'crossing']
 drive = [w for w in cars if w['t'].get('service') in ('driveway', 'parking_aisle')]
@@ -144,6 +189,12 @@ Xg, Zg = np.meshgrid(X0 + np.arange(nx) * GS, Z0 + np.arange(nz) * GS)
 corr = unary_union([road, side, ped, foot]); mc, ms, mb, mw = ras(corr), ras(stair), ras(solid), ras(water)
 G0 = base(Xg, Zg); fix = np.full((nz, nx), np.nan)
 q = mc; fix[q] = Hc(np.c_[Xg[q], Zg[q]], soft=True) + .1; q = ms & ~mc; fix[q] = Hc(np.c_[Xg[q], Zg[q]], 'stair')
+for p, o_, d_, y0_, g_ in LAWNP: q = ras(p) & np.isnan(fix); fix[q] = y0_ - g_ * ((Xg[q] - o_[0]) * d_[0] + (Zg[q] - o_[1]) * d_[1])
+for (L, s0, s1, h0, h1, k, wi), fl in zip(tread, flats):  # 계단 옆 땅은 참과 단 묶음을 따라간다
+    q = ras(L.buffer(ways[wi]['w'] / 2 + .3, cap_style='flat').intersection(stair)) & ~mc
+    if q.any(): d_ = shapely.line_locate_point(L, shapely.points(Xg[q], Zg[q])); ok = (d_ > s0) & (d_ < s1); r = np.argwhere(q)[ok]; fix[r[:, 0], r[:, 1]] = h0 + (h1 - h0) * np.interp(d_[ok], fl.s, fl.e)
+for p, y in TIERP: q = ras(p) & ms; fix[q] = y
+for p, y in FLATP: q = ras(p) & ~ms; fix[q] = y + .1
 q = ras(trail) & np.isnan(fix); fix[q] = Hc(np.c_[Xg[q], Zg[q]], 'any')
 for k, g in flat.items():  # 운동장·주차장: 면마다 완만한 평면
     for a in polys(g):
@@ -153,10 +204,13 @@ for k, g in flat.items():  # 운동장·주차장: 면마다 완만한 평면
         x, z, h = Xg[m], Zg[m], G0[m]; A = np.c_[x - x.mean(), z - z.mean(), np.ones(m.sum())]
         for _ in range(4): r = h - A @ (cf := np.linalg.lstsq(A, h, rcond=None)[0]); ok = np.abs(r) < max(.4, 1.5 * np.std(r)); cf = np.linalg.lstsq(A[ok], h[ok], rcond=None)[0] if ok.sum() > 9 else cf
         lim = .012 if k != 'park' else .07; g_ = np.hypot(*cf[:2]); cf[:2] *= min(1, lim / max(g_, 1e-9)); fix[m] = A @ cf
+        if k == 'park':  # 주차장은 맞닿은 찻길 높이에서 완만하게 이어진다
+            c_ = np.c_[Xg[m], Zg[m]]; d_ = shapely.distance(road, shapely.points(c_)); near_ = d_ < 14
+            if near_.any(): t = np.clip(d_[near_] / 14, 0, 1); t = t * t * (3 - 2 * t); v_ = fix[m]; v_[near_] = Hc(c_[near_], 'road', soft=False) * (1 - t) + v_[near_] * t; fix[m] = v_
 WLEV = []
 for a in polys(water):
-    m = ras(a.buffer(3)) & ~ras(a); lvl = float(np.percentile(G0[m], 15)) - .5; lvl = POND.get(min(POND, key=lambda k: math.dist(k, a.centroid.coords[0])), lvl) if POND and min(math.dist(k, a.centroid.coords[0]) for k in POND) < 60 else lvl; WLEV.append((a, lvl))
-    fix[ras(a.buffer(.8)) & np.isnan(fix)] = lvl + .35
+    m = ras(a.buffer(3)) & ~ras(a); lvl = float(np.percentile(G0[m], 15)) - .5; mine = [y for p, y in POND if a.intersects(Polygon(p))]; lvl = mine[0] if mine else lvl; WLEV.append((a, lvl))
+    fix[ras(a.buffer(.8)) & np.isnan(fix)] = lvl + (.12 if mine else .35)
 def relax(G, fix, cutx, cutz, screen, lam):
     """(λ²·(−∇²) + s)(h − G)=0 을 끊긴 간선 cutx/cutz 를 빼고 푼다."""
     n = nz * nx; free = np.isnan(fix); idx = np.arange(n).reshape(nz, nx); wx = (~cutx) * 1.; wz = (~cutz) * 1.
@@ -174,14 +228,14 @@ size = np.bincount(lab.ravel()); rng = np.zeros(k + 1);
 from scipy.ndimage import maximum, minimum
 ii = np.arange(1, k + 1); rng[1:] = maximum(G1, lab, ii) - minimum(G1, lab, ii); wide = np.zeros(k + 1); wide[1:] = maximum(edt, lab, ii); good = (rng > 1.3) & (size > 8) & (wide < 5.5); good[0] = False
 band = good[lab]; bandd = binary_dilation(band, iterations=2); mid = G1 - gaussian_filter(G1, 4.0); mid[~bandd] = np.nan
-wl = []; cutout = unary_union([corr.buffer(.9), stair.buffer(.6), water.buffer(1), trail.buffer(.7)]); shapely.prepare(cutout)
+wl = []; cutout = unary_union([corr.buffer(.9), stair.buffer(.6), water.buffer(1), pond.buffer(16), trail.buffer(.7)]); shapely.prepare(cutout)
 for q in find_contours(mid, 0):
     if len(q) < 5: continue
     L = LineString(np.c_[X0 + q[:, 1] * GS, Z0 + q[:, 0] * GS]).simplify(.6)
     L = L.difference(cutout)
     for g in getattr(L, 'geoms', [L]):
         if g.length > 5: wl.append(g)
-wl = [g for g in getattr(unary_union(wl).difference(solid.buffer(-.5)), 'geoms', [])  if g.length > 4]; WLN = unary_union(wl); log('retaining lines', len(wl), 'length', round(WLN.length))
+wl = [g for g in getattr(unary_union(wl).difference(solid.buffer(-.5)), 'geoms', [])  if g.length > 4]; WLJ = [q for q in getattr(unary_union([g.buffer(1.3) for g in wl]), 'geoms', []) if sum(g.length for g in wl if g.intersects(q)) > 16]; wl = [g for g in wl if any(g.intersects(q) for q in WLJ)]; WLN = unary_union(wl); log('retaining lines', len(wl), 'length', round(WLN.length))
 # 끊기: 격자 간선이 옹벽선을 넘으면 자른다
 P0 = np.c_[Xg.ravel(), Zg.ravel()].reshape(nz, nx, 2); nearw = ras(WLN.buffer(2.2), True); cutx, cutz = none[0].copy(), none[1].copy(); prep = STRtree(wl)
 for cut, A, B, m in ((cutx, P0[:, :-1], P0[:, 1:], nearw[:, :-1]), (cutz, P0[:-1], P0[1:], nearw[:-1])):
@@ -194,41 +248,17 @@ F2 = np.where(keepv, G1, lap_fix);
 G2 = relax(np.where(np.isnan(F2), 0, 0) + G1, F2, cutx, cutz, np.full((nz, nx), 1e-3), 1.0)
 # relax는 G1에서의 편차를 풀므로, 띠 안에서는 절대 높이를 라플라스로 다시 푼다
 G2 = relax(np.zeros_like(G1), F2, cutx, cutz, np.full((nz, nx), 1e-5), 1.0); log('terraced')
+for ids in MERGED:  # 다리 밑 땅은 상판보다 낮게 깎는다
+    w = next(w for w in ways if w['id'] == ids[0]); L = LineString(w['c']); q = ras(L.buffer(10.5, cap_style='flat')) & ~mc; d_ = shapely.line_locate_point(L, shapely.points(Xg[q], Zg[q])); ss = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(w['c'], w['c'][1:])])]; G2[q] = np.minimum(G2[q], np.interp(d_, ss, w['h']) - 1.5 - 3.5 * np.clip(np.minimum(d_, L.length - d_) / 9, 0, 1))
 # 포장 마당으로 읽혔지만 비탈인 곳은 잔디 비탈로 본다
 sl_ = gaussian_filter((np.hypot(*np.gradient(gaussian_filter(G2, .8), GS)) > .24).astype(float), 1.8); hill = Polygon()
 for q in sorted([Polygon(np.c_[X0 + (q[:, 1] - 1) * GS, Z0 + (q[:, 0] - 1) * GS]).buffer(0) for q in find_contours(np.pad(sl_, 1), .5) if len(q) > 8], key=lambda q: -q.area): hill = hill.symmetric_difference(q)
 hill = unary_union([q for q in polys(hill.simplify(.35)) if q.area > 25]); layers['paved'] = clean(layers['paved'].difference(hill), .1); log('paved slopes to grass', round(hill.area))
 np.savez(W + 'ground.npz', G=G2.astype('f4'), G1=G1.astype('f4'), step=GS)
-pickle.dump(dict(layers=layers, walls=wl, solid=solid, passages=[(w['id'], b['id'], list(g.coords), w['w'], w['type']) for w, b, g in passages], water=WLEV, camp=camp), open(W + 'layers.pkl', 'wb'))
+pickle.dump(dict(layers=layers, walls=wl, solid=solid, passages=[(w['id'], b['id'], list(g.coords), w['w'], w['type']) for w, b, g in passages], water=WLEV, camp=camp, bollard=bollard), open(W + 'layers.pkl', 'wb'))
 # ---- 5. 평면 분할 ----
-band_poly = WLN.buffer(.22, cap_style='flat', join_style='mitre').difference(unary_union([corr, stair, solid, water]))
-tread_lines, tread, flats = [], [], []
-class Flat:
-    """계단 진행 거리. 꺾이는 곳은 디딤판 대신 평평한 참으로 둔다."""
-    def __init__(self, c, w, s0, s1):
-        p = np.array(c); d = np.diff(p, axis=0); l = np.hypot(*d.T); a = np.arctan2(d[:, 1], d[:, 0]); t = np.abs((np.diff(a) + np.pi) % (2 * np.pi) - np.pi); at_ = np.cumsum(l)[:-1][t > .6]; self.s = np.arange(s0, s1 + .02, .02); on = np.ones(len(self.s))
-        for q in at_: on[np.abs(self.s - q) < w * .5] = 0
-        if on.mean() < .3: on[:] = 1
-        self.e = np.r_[0, np.cumsum(on[1:])]; self.e /= max(self.e[-1], 1e-9)
-    def of(self, s): return float(np.interp(s, self.s, self.e))
-    def at(self, e): return float(self.s[np.searchsorted(self.e, e)])
-for wi, w in enumerate(ways):
-    if w['type'] != 'steps' or w['bridge'] or w['t'].get('tunnel') == 'yes': continue
-    L = LineString(w['c']); own = LineString(w['c']).buffer(w['w'] / 2, cap_style='flat').intersection(stair)
-    if own.is_empty or L.length < .6: continue
-    ss = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(w['c'], w['c'][1:])])]; inside = [s for s in np.arange(.05, L.length, .1) if stair.contains(L.interpolate(s))]
-    if not inside: continue
-    run = np.split(np.array(inside), np.flatnonzero(np.diff(inside) > .45) + 1)  # 가로지르는 길이 있으면 그 자리는 참이 되고 계단이 나뉜다
-    for inside in run:
-        if len(inside) < 5: continue
-        s0, s1 = inside[0] - .05, inside[-1] + .05; h0, h1 = np.interp([s0, s1], ss, w['h']); k = max(1, int(round(abs(h1 - h0) / .155)))
-        if (s1 - s0) / k > .9: k = max(1, int(abs(h1 - h0) / .11)); 
-        fl = Flat(w['c'], w['w'], s0, s1); cuts = [fl.at(i / k) for i in range(1, k)]
-        for s in cuts:
-            p, q = L.interpolate(max(0, s - .05)), L.interpolate(min(L.length, s + .05)); l = math.dist(p.coords[0], q.coords[0]) or 1; nx_, nz_ = -(q.y - p.y) / l, (q.x - p.x) / l; c_ = L.interpolate(s); r = w['w'] / 2 + .05
-            tread_lines.append(LineString([(c_.x - nx_ * r, c_.y - nz_ * r), (c_.x + nx_ * r, c_.y + nz_ * r)]))
-        tread.append((L, s0, s1, h0, h1, k, wi)); flats.append(fl)
-edges = [region.boundary] + [g.boundary for g in layers.values() if not g.is_empty] + [solid.boundary, band_poly.boundary]
+band_poly = WLN.buffer(.3, cap_style='flat', join_style='mitre').difference(unary_union([corr, stair, solid, water]))
+edges = [region.boundary] + [g.boundary for g in layers.values() if not g.is_empty] + [solid.boundary, band_poly.boundary] + [p.boundary.intersection(tier.buffer(.01)) for p, _ in TIERP]
 hard = unary_union([bu, cor, layers['paved']]).buffer(10); hp = [q for q in polys(hard)]; ht = STRtree(hp); wood_near = built.buffer(160); wt = STRtree(polys(wood_near))
 def quad():
     cells = [(x, z, 32.) for x in np.arange(X0, X1, 32) for z in np.arange(Z0, Z1, 32)]; out = []
@@ -255,6 +285,7 @@ cls = np.full(len(faces), 'grass', dtype=object)
 def mark(g, name):
     if g.is_empty: return
     t = STRtree(polys(g)); i, j = t.query(rep, predicate='intersects'); cls[i] = name
+mark(layers['site'], 'sand')
 for k in ['wood', 'paved', 'park', 'sand', 'tartan', 'sandcourt', 'court', 'turf', 'trail', 'stream', 'water', 'foot', 'ped', 'side', 'stair', 'road']: mark(layers[k], k)
 mark(band_poly, 'wall'); mark(solid, 'building'); m = (FX < X0) | (FX > X1) | (FZ < Z0) | (FZ > Z1); cls[m] = 'building'
 print(collections.Counter(cls))
@@ -269,7 +300,10 @@ for ti, (L, s0, s1, h0, h1, k, wi) in enumerate(tread):
         if not (b[0] <= p.x <= b[2] and b[1] <= p.y <= b[3]): continue
         d = L.distance(p)
         if d < best[n] - 1e-6 and s0 - .3 <= L.project(p) <= s1 + .3 and d <= ways[wi]['w'] / 2 + .3:
-            s = min(k - 1, max(0, int(flats[ti].of(L.project(p)) * k))); best[n] = d; tid[i] = ti * 1000 + s + 1; up_ = h1 > h0; TV[n] = h0 + (h1 - h0) * ((s + (1 if up_ else 0)) / k)
+            s = min(k - 1, max(0, int(flats[ti].of(L.project(p)) * k))); up_ = h1 > h0; be = ways[wi]['t'].get('bench'); side_ = be and d > be; s = min(k - 1, s // 3 * 3 + 2) if side_ else s; best[n] = d; tid[i] = ti * 1000 + s + 1 + (500 if side_ else 0); TV[n] = h0 + (h1 - h0) * ((s + (1 if up_ else 0)) / k)
+for n, i in enumerate(si):
+    for j, (p, y) in enumerate(TIERP):
+        if p.covers(rep[i]) and tier.covers(rep[i]): tid[i] = 900001 + j; TV[n] = y; best[n] = 0
 for n, i in enumerate(si):
     if best[n] > 1e8: grp[i] = 1  # 주인 없는 계단 조각은 보행면으로
     else: tval[tid[i]] = TV[n]
@@ -298,7 +332,9 @@ V = np.array(V); g = V[:, 2].astype(int); XY = V[:, :2]; Y = np.zeros(len(V)); l
 # 중심선에서 먼 면(광장, 모서리)은 매끈하게 풀린 표고장에서 읽는다
 def Hs(p):
     h, d = Hc(p, soft=2); k = np.clip(d / .25, 0, 1); k = k * k * (3 - 2 * k); return np.where(k > 0, np.nan_to_num(h) * k, 0) + (gfield(p[:, 0], p[:, 1]) - .1) * (1 - k)
-m = g == 0; Y[m] = Hs(XY[m]); m = g == 1; Y[m] = Hs(XY[m]) + lift(XY[m]); m = g == 3; Y[m] = [tval[int(t)] for t in V[m, 3]]
+m = g == 0; Y[m] = Hs(XY[m]); m = g == 1; Y[m] = Hs(XY[m]) + lift(XY[m]); pinned = np.zeros(len(V), bool)
+for p, y in FLATP: q_ = m.copy(); q_[m] = shapely.dwithin(p, shapely.points(XY[m]), .02); Y[q_] = y + .015; pinned |= q_
+m = g == 3; Y[m] = [tval[int(t)] for t in V[m, 3]]
 # 길 면의 기울기 한도: 높이가 다른 길이 맞붙은 자리를 넓게 펴서 절벽이 생기지 않게 한다. 연석 높이는 유지한다
 TR = np.array(tri); at = collections.defaultdict(dict)
 for i, (x, z, a, t) in enumerate(V): at[(round(x, 2), round(z, 2))].setdefault(int(a), []).append(i)
@@ -319,16 +355,18 @@ for it in range(1500):
     if it % 100 == 0: print('slope pass', it, int(hit.sum()), round(float(np.abs(ov).max()), 2))
     ac = np.zeros(len(Y)); ct = np.zeros(len(Y)); a_, b_ = ed[hit].T; np.add.at(ac, a_, ov[hit] / 2); np.add.at(ac, b_, -ov[hit] / 2); np.add.at(ct, a_, 1); np.add.at(ct, b_, 1)
     dz = Y[tc] - Y[ta] * (1 - tt_) - Y[tb] * tt_; o3 = np.sign(dz) * np.maximum(np.abs(dz) - LIM * tal - .002, 0); q_ = np.abs(o3) > 0; np.add.at(ac, tc[q_], -o3[q_] * .5); np.add.at(ct, tc[q_], 1); np.add.at(ac, ta[q_], o3[q_] * .5 * (1 - tt_[q_])); np.add.at(ct, ta[q_], 1); np.add.at(ac, tb[q_], o3[q_] * .5 * tt_[q_]); np.add.at(ct, tb[q_], 1)
-    e_ = Y[pair[:, 1]] - Y[pair[:, 0]] - kerb; q_ = np.abs(e_) > .002; np.add.at(ac, pair[q_, 0], e_[q_] / 2); np.add.at(ac, pair[q_, 1], -e_[q_] / 2); np.add.at(ct, pair[q_].ravel(), 1); Y += 1.3 * ac / np.maximum(ct, 1)
+    e_ = Y[pair[:, 1]] - Y[pair[:, 0]] - kerb; q_ = np.abs(e_) > .002; np.add.at(ac, pair[q_, 0], e_[q_] / 2); np.add.at(ac, pair[q_, 1], -e_[q_] / 2); np.add.at(ct, pair[q_].ravel(), 1); ac[pinned] = 0; Y += 1.3 * ac / np.maximum(ct, 1)
     if hit.sum() < 5 or max(np.abs(ov).max(), np.abs(o3).max(), np.abs(e_).max()) < .03: break
-print('slope moved', int((np.abs(Y - Y0) > .05).sum()), round(float(np.abs(Y - Y0).max()), 2)); hend = {}
+print('slope moved', int((np.abs(Y - Y0) > .05).sum()), round(float(np.abs(Y - Y0).max()), 2)); hend, ends_ = {}, {}
 for ti, t_, ix in ends:
     if ix: hend[ti, t_] = float(np.median(Y[ix]))
 for ti, (L, s0, s1, h0, h1, k, wi) in enumerate(tread):
     a_, b_ = hend.get((ti, 1), h0), hend.get((ti, k), h1)
     if abs(a_ - h0) > 2.5 or abs(b_ - h1) > 2.5: print('계단 끝 차이 큼', ways[wi]['id'], round(a_ - h0, 2), round(b_ - h1, 2))
-    for s_ in range(k): tval[ti * 1000 + s_ + 1] = a_ + (b_ - a_) * (s_ + (1 if b_ > a_ else 0)) / k if k > 1 else (a_ + b_) / 2
+    ends_[ti] = (a_, b_)
+    for s_ in range(k): tval[ti * 1000 + s_ + 1] = tval[ti * 1000 + s_ + 501] = a_ + (b_ - a_) * (s_ + (1 if b_ > a_ else 0)) / k if k > 1 else (a_ + b_) / 2
 m = g == 3; Y[m] = [tval[int(t)] for t in V[m, 3]]
+pickle.dump([dict(wi=wi, s0=s0, s1=s1, k=k, s=fl.s[::5], h=ends_[ti][0] + (ends_[ti][1] - ends_[ti][0]) * fl.e[::5]) for ti, ((L, s0, s1, h0, h1, k, wi), fl) in enumerate(zip(tread, flats))], open(W + 'stairs.pkl', 'wb'))
 m = g == 4
 for a, l in WLEV: q_ = m.copy(); q_[m] = shapely.dwithin(a, shapely.points(XY[m]), .1); Y[q_] = l
 m = g == 2; P = XY[m].copy()
@@ -345,7 +383,7 @@ for q_, d_ in at.items():
     if 1 in d_: ref = raw[d_[1][0]]
     elif 0 in d_: ref = raw[d_[0][0]] + float(lift(np.array(q_))[0])
     elif 3 in d_: r_ = [raw[i] for i in d_[3]]; ref = float(np.clip(raw[j], min(r_), max(r_) + .1)) if min(r_) - .45 < raw[j] < max(r_) + .45 else None
-    elif 4 in d_: ref = max(raw[j], raw[d_[4][0]] + .3)
+    elif 4 in d_: ref = max(raw[j], raw[d_[4][0]] + .1)
     if ref is not None and (abs(raw[j] - ref) < .6 or 4 in d_): Y[j] = ref; snapped += 1
 log('snapped', snapped)
 # ---- 7. 수직면(연석·챌판·옹벽) ----

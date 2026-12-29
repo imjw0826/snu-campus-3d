@@ -11,15 +11,17 @@ E = osm(); dem = np.load(W + 'dem.npz'); H = dem['H']; ST = float(dem['step']); 
 def base(p): p = np.atleast_2d(p); return map_coordinates(H, [(p[:, 1] - dz) / ST, (p[:, 0] - dx) / ST], order=1, mode='nearest')
 c, f, _ = campus()
 BLD = [dict(id=b['id'], number=b.get('number'), name=b['name'], parent=b.get('parent'), h=b['height'], poly=Polygon([f(p) for p in b['footprint']], [[f(p) for p in h] for h in b.get('holes', [])]).buffer(0)) for b in c['buildings']]
-TOP = [b for b in BLD if not b['parent']]
+
 WALK = {'footway', 'path', 'steps', 'pedestrian', 'cycleway', 'track'}
 def lanes(t):
     try: return int(t.get('lanes', 0))
     except ValueError: return 0
 WIDTH = {}  # 사진·항공사진을 눈으로 보고 고친 폭: way id → m
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read())
+BLD = [b for b in BLD if b['id'] not in OPEN]; TOP = [b for b in BLD if not b['parent']]
 def width(e):
     t = e['tags']; h = t['highway']; n = lanes(t)
+    if e['id'] in RETYPE: return RETYPE[e['id']][1]
     if e['id'] in WIDTH: return WIDTH[e['id']]
     if t.get('width'):
         try: return max(1.6, float(t['width'].split()[0]))
@@ -36,6 +38,7 @@ ways = []
 for e in E:
     t = e.get('tags', {})
     if e['type'] != 'way' or 'highway' not in t or 'p' not in e or t.get('indoor') == 'yes' or e['id'] in DROP: continue
+    if e['id'] in RETYPE: t = e['tags'] = {**t, 'highway': RETYPE[e['id']][0], **RETYPE[e['id']][2]}
     if t.get('area') == 'yes' and e['nodes'][0] == e['nodes'][-1]: continue
     h = t['highway']
     if h in ('construction', 'proposed', 'elevator', 'platform'): continue
@@ -56,7 +59,10 @@ if any(None in w['nodes'] for w in ways):
             if n is None:
                 d, j = tr.query(w['p'][i])
                 if d < 2.5: w['nodes'][i] = ks[j]; w['p'][i] = nid[ks[j]]
-                else: fresh -= 1; w['nodes'][i] = fresh; nid[fresh] = w['p'][i]
+                else:
+                    m = next((k for k in range(-2, fresh - 1, -1) if k in nid and math.dist(nid[k], w['p'][i]) < .6), None)
+                    if m is None: fresh -= 1; m = fresh; nid[m] = w['p'][i]
+                    w['nodes'][i] = m; w['p'][i] = nid[m]
 # --- 끊긴 끝 잇기: 막다른 보행로 끝이 다른 길에서 가까우면(건물 사이를 지나지 않고) 연결선을 넣는다
 deg = collections.Counter(n for w in ways for n in w['nodes']); 
 btree = STRtree([b['poly'] for b in TOP])
@@ -183,6 +189,11 @@ for b in TOP:
         L_ = LineString(w['c']).intersection(b['poly'])
         if L_.is_empty or L_.length < 1.4: continue
         room += [(a, lo, lo + c_ - 2.5) for a in w['s'] if pg.contains(Point(pts[a])) and abs(hb[a] - lo) < 5.6]
+walkable = {a for w in ways if w['type'] != 'steps' and not w['bridge'] for a in w['s']}
+for name, pg, y in FLAT:
+    pg = Polygon(pg).buffer(.4); q = [a for a in walkable if pg.contains(Point(pts[a]))]; print('flat', name, len(q)); room = [r_ for r_ in room if r_[0] not in q] + [(a, y, y) for a in q]
+    for a in q: eq([(a, 1)], y, 8)
+for p_, y in PIN: a = int(np.argmin(np.hypot(*(pts - p_).T))); eq([(a, 1)], y, 8); room.append((a, y, y))
 room = list(set(room)); print('passage nodes', len(room)); owner = {}
 for wi, w in enumerate(ways):
     for a in w['s']: owner.setdefault(a, wi)
@@ -210,7 +221,7 @@ for it in range(6):
             l = np.hypot(*(pts[b] - pts[a])); g = (h[b] - h[a]) / l if l > .3 else 0
             if abs(g) > lim: A2.append([(b, 1 / l), (a, -1 / l)]); R2.append(np.sign(g) * lim * .97); W2.append(25 * (it + 1)); over += 1
     for a, lo, hi in room:
-        if not lo - .02 < h[a] < hi + .02: A2.append([(a, 1)]); R2.append(min(max(h[a], lo + .02), hi - .02)); W2.append(400 * (it + 1)); over += 1
+        if not lo - .02 < h[a] < hi + .02: A2.append([(a, 1)]); R2.append(min(max(h[a], lo + .02), hi - .02) if hi > lo else lo); W2.append(400 * (it + 1)); over += 1
     print('iter', it, 'over limit', over)
     if not A2 or it == 5: break
     k0 = A.shape[0]; r = [k for k, q in enumerate(A2) for _ in q]; A = sp.vstack([A, sp.csr_matrix(([b for q in A2 for _, b in q], (r, [a for q in A2 for a, _ in q])), (len(A2), n))]).tocsr(); rhs = np.r_[rhs, R2]; wt = np.r_[wt, W2]
