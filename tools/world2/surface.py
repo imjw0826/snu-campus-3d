@@ -386,6 +386,8 @@ for q_, d_ in at.items():
     elif 4 in d_: ref = max(raw[j], raw[d_[4][0]] + .1)
     if ref is not None and (abs(raw[j] - ref) < .6 or 4 in d_): Y[j] = ref; snapped += 1
 log('snapped', snapped)
+for ids in MERGED:  # 상판 밑의 땅은 끝까지 상판보다 낮게
+    w, sd = (next(w for w in ways if w['id'] == i) for i in ids[:2]); L = LineString(w['c']); j = np.where((g == 2) & shapely.intersects_xy(L.buffer(w['w'] / 2 + sd['w'], cap_style='flat').buffer(.06), XY[:, 0], XY[:, 1]))[0]; ss = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(w['c'], w['c'][1:])])]; Y[j] = np.minimum(Y[j], np.interp(shapely.line_locate_point(L, shapely.points(XY[j])), ss, w['h']) - .6)
 # ---- 7. 수직면(연석·챌판·옹벽) ----
 VQ = []
 for e, L in edge.items():

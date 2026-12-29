@@ -149,14 +149,15 @@ for wi, w in enumerate(ways):
             if q.geom_type != 'LineString' or q.length < 1.2: continue
             t = np.arange(0, q.length, 1.0).tolist() + [q.length]; pp = [q.interpolate(a) for a in t]; railing([(a.x, a.y) for a in pp], [hs(L.project(a)) + .08 for a in pp], .92, gap=1.0 if rise / L.length > .2 else 1.8); nst += 1
 up = [code[k] for k in ('side', 'foot', 'ped', 'paved', 'road', 'park', 'court', 'sandcourt')]; nr = 0; VN = []
+DZ = unary_union([LineString(m['c']).buffer(m['w'] / 2 + next(w['w'] for w in ways if w['id'] == g[1]) + 1.2, cap_style='square') for g in MERGED for m in ways if m['id'] == g[0]])  # 찻길 다리 자리: 상판 난간은 따로 만든다
 for a1, b1, a2, b2, d, f1, f2 in VQ:
     a1, b1, a2, b2, f1, f2 = map(int, (a1, b1, a2, b2, f1, f2)); hi, lo, fh = (f1, f2, f1) if V[a1, 2] + V[b1, 2] > V[a2, 2] + V[b2, 2] else (f2, f1, f2); A, B = ((a1, b1) if hi == f1 else (a2, b2)); 
-    if d > .9 and FC[hi] in up and math.dist(V[A, :2], V[B, :2]) > .3 and FC[lo] != code['stair']: railing(V[[A, B], :2], V[[A, B], 2], 1.05, 'metal', 2.0, 2); nr += 1
+    if d > .9 and FC[hi] in up and math.dist(V[A, :2], V[B, :2]) > .3 and FC[lo] != code['stair'] and not DZ.contains(Point(*(V[A, :2] + V[B, :2]) / 2)): railing(V[[A, B], :2], V[[A, B], 2], 1.05, 'metal', 2.0, 2); nr += 1
 for L in LD['walls']:  # 땅과 땅 사이 옹벽: 윗단이 길 가까이면 난간
     t = np.arange(0, L.length, 2.).tolist() + [L.length]; run = []; Lb = L.buffer(.01)
     for s in t:
         p = L.interpolate(s); q = L.interpolate(min(L.length, s + .3)) if s < L.length - .3 else L.interpolate(s - .3); d = np.array([q.x - p.x, q.y - p.y]); d /= np.hypot(*d) + 1e-9; n = np.array([-d[1], d[0]]); a, b = gf(p.x + n[0] * 1.9, p.y + n[1] * 1.9), gf(p.x - n[0] * 1.9, p.y - n[1] * 1.9)
-        if abs(a - b) > 1.2: sg = 1 if a > b else -1; run.append((p.x + sg * n[0] * .32, p.y + sg * n[1] * .32, max(a, b)))
+        if abs(a - b) > 1.2 and not DZ.contains(p): sg = 1 if a > b else -1; run.append((p.x + sg * n[0] * .32, p.y + sg * n[1] * .32, max(a, b)))
         else:
             if len(run) > 1: railing([r[:2] for r in run], [r[2] for r in run], 1.05, 'metal', 2, 2); nr += 1
             run = []
@@ -190,7 +191,10 @@ log('stair rails', nst, 'edge rails', nr)
 # ---- 찻길 다리: 차도와 양쪽 보도를 한 상판으로 ----
 DECK = []
 for ids in MERGED:
-    w, *sd = [next(w for w in ways if w['id'] == i) for i in ids]; r = w['w'] / 2; sw = sd[0]['w']; p = np.array(w['c']); d0, d1 = p[1] - p[0], p[-1] - p[-2]; d0, d1 = d0 / np.hypot(*d0), d1 / np.hypot(*d1); p = np.r_[[p[0] - d0 * .6], p, [p[-1] + d1 * .6]]; h = np.r_[w['h'][0], w['h'], w['h'][-1]]
+    w, *sd = [next(w for w in ways if w['id'] == i) for i in ids]; r = w['w'] / 2; sw = sd[0]['w']; p = np.array(w['c']); h = np.array(w['h'])
+    for e in (0, -1):  # 양 끝은 이어지는 찻길의 선형과 높이를 따라 3m 겹친다
+        v = next(v for v in ways if v is not w and v['type'] not in ('footway', 'path', 'steps') and min(math.dist(v['c'][k], w['c'][e]) for k in (0, -1)) < .1); o = 1 if math.dist(v['c'][0], w['c'][e]) < .1 else -1; vc, vh = np.array(v['c'])[::o], np.array(v['h'])[::o]; vs = np.r_[0, np.cumsum(np.hypot(*np.diff(vc, axis=0).T))]; x = np.array([1., 2., 3.]); q, qh = np.c_[np.interp(x, vs, vc[:, 0]), np.interp(x, vs, vc[:, 1])], np.interp(x, vs, vh) + .015
+        p, h = (np.r_[q[::-1], p], np.r_[qh[::-1], h]) if e == 0 else (np.r_[p, q], np.r_[h, qh])
     t = np.gradient(p, axis=0); t /= np.hypot(*t.T)[:, None]; n = np.c_[-t[:, 1], t[:, 0]]; at = lambda i, o, dy: (p[i][0] + n[i][0] * o, h[i] + .02 + dy, p[i][1] + n[i][1] * o); W_ = r + sw; dk = code['deck']; DECK.append(LineString(p).buffer(W_ + .3, cap_style='flat')); strip = lambda i, a, b, ya, yb, c: quad(at(i, a, ya), at(i + 1, a, ya), at(i + 1, b, yb), at(i, b, yb), c)
     for i in range(len(p) - 1):
         strip(i, r, -r, 0, 0, code['road']); strip(i, W_, r, .15, .15, code['side']); strip(i, -r, -W_, .15, .15, code['side']); strip(i, r, r, .15, 0, code['kerb']); strip(i, -r, -r, 0, .15, code['kerb'])
