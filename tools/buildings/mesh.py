@@ -1,0 +1,259 @@
+"""World-axis glTF. Static surfaces share a mesh, repeated bays share a local prototype."""
+
+import json
+import struct
+from functools import lru_cache
+from math import atan2, cos, hypot, sin
+
+import mapbox_earcut as ear
+import numpy as np
+from shapely.geometry.polygon import orient
+
+
+@lru_cache(None)
+def color(hexcode):
+    return tuple(round(255 * ((n / 255 + 0.055) / 1.055) ** 2.4) for n in bytes.fromhex(hexcode)) + (255,)
+
+
+def parts(p):
+    if p.geom_type == "Polygon":
+        if not p.is_empty and p.area > 0.01:
+            yield orient(p, -1)
+    elif hasattr(p, "geoms"):
+        for child in p.geoms:
+            yield from parts(child)
+
+
+def edges(p):
+    for poly in parts(p):
+        for ring in (poly.exterior, *poly.interiors):
+            for a, b in zip(ring.coords, list(ring.coords)[1:]):
+                dx, dz = b[0] - a[0], b[1] - a[1]
+                w = hypot(dx, dz)
+                if w > 0.01:
+                    yield Wall(a[0], a[1], dx / w, dz / w, w)
+
+
+class Wall:
+    def __init__(self, x, z, c, s, w=0):
+        self.x, self.z, self.c, self.s, self.w = x, z, c, s, w
+
+    def xy(self, u, d=0):
+        return self.x + self.c * u - self.s * d, self.z + self.s * u + self.c * d
+
+    def pt(self, u, y, d=0):
+        x, z = self.xy(u, d)
+        return x, y, z
+
+    def box(self, m, u, y, d, w, h, t, col):
+        m.box(*self.pt(u, y, d), w, h, t, col, self.c, self.s)
+
+
+class Mesh:
+    def __init__(self):
+        self.vertices = []
+        self.colors = []
+        self.indices = []
+        self.instances = {}
+
+    def quad(self, a, b, c, d, col):
+        i = len(self.vertices)
+        self.vertices.extend((a, b, c, d))
+        self.colors.extend([color(col)] * 4)
+        if a != b and b != c:
+            self.indices.extend((i, i + 1, i + 2))
+        if a != d and c != d:
+            self.indices.extend((i, i + 2, i + 3))
+
+    def box(self, x, y, z, w, h, t, col, c=1, s=0):
+        a, b = c * w / 2, s * w / 2
+        e, f = -s * t / 2, c * t / 2
+        i = len(self.vertices)
+        for Y in (y - h / 2, y + h / 2):
+            self.vertices.extend(
+                [
+                    (x - a - e, Y, z - b - f),
+                    (x + a - e, Y, z + b - f),
+                    (x + a + e, Y, z + b + f),
+                    (x - a + e, Y, z - b + f),
+                ]
+            )
+        self.colors.extend([color(col)] * 8)
+        self.indices.extend(
+            i + k
+            for k in (
+                0,
+                1,
+                2,
+                0,
+                2,
+                3,
+                4,
+                7,
+                6,
+                4,
+                6,
+                5,
+                0,
+                4,
+                5,
+                0,
+                5,
+                1,
+                1,
+                5,
+                6,
+                1,
+                6,
+                2,
+                2,
+                6,
+                7,
+                2,
+                7,
+                3,
+                3,
+                7,
+                4,
+                3,
+                4,
+                0,
+            )
+        )
+
+    def beam(self, a, b, w, t, col):
+        delta = np.subtract(b, a)
+        n = np.linalg.norm(delta)
+        if n < 0.001:
+            return
+        axis = delta / n
+        side = np.cross(axis, (0, 1, 0) if abs(axis[1]) < 0.999 else (1, 0, 0))
+        side /= np.linalg.norm(side)
+        up = np.cross(axis, side) * w / 2
+        side *= t / 2
+        corners = [
+            tuple(p + u * side + v * up) for p in (a, b) for u, v in ((1, 1), (1, -1), (-1, -1), (-1, 1))
+        ]
+        for k in range(4):
+            j = (k + 1) % 4
+            self.quad(corners[k], corners[j], corners[j + 4], corners[k + 4], col)
+        self.quad(*corners[:4], col)
+        self.quad(*corners[4:], col)
+
+    def cap(self, p, y, col, down=False):
+        for poly in parts(p):
+            rings = [list(r.coords)[:-1] for r in (poly.exterior, *poly.interiors)]
+            v = np.array([pt for ring in rings for pt in ring], dtype=float)
+            tri = ear.triangulate_float64(v, np.cumsum(list(map(len, rings)), dtype=np.uint32))
+            i = len(self.vertices)
+            self.vertices.extend((x, y, z) for x, z in v)
+            self.colors.extend([color(col)] * len(v))
+            self.indices.extend(((tri if down else tri[::-1]) + i).tolist())
+
+    def block(self, p, lo, hi, col, roof=None):
+        self.cap(p, hi, roof or col)
+        if lo > 0:
+            self.cap(p, lo, col, True)
+        for e in edges(p):
+            self.quad(e.pt(0, lo), e.pt(e.w, lo), e.pt(e.w, hi), e.pt(0, hi), col)
+
+    def instance(self, key, make, e, u, y, d, w, h):
+        if key not in self.instances:
+            self.instances[key] = (make(), [], [], [])
+        _, tr, rot, sc = self.instances[key]
+        tr.append(e.pt(u, y, d))
+        a = -atan2(e.s, e.c) / 2
+        rot.append((0, sin(a), 0, cos(a)))
+        sc.append((w, h, 1))
+
+    def save(self, path):
+        # Quantize to 5 mm. Four shorts per position keep strides 4-byte aligned.
+        binary = bytearray()
+        views = []
+        acc = []
+        meshes = []
+        nodes = []
+
+        def add(arr, kind, typ, normalized=False):
+            arr = np.ascontiguousarray(arr)
+            v = {
+                "buffer": 0,
+                "byteOffset": len(binary),
+                "byteLength": arr.nbytes,
+                "target": 34963 if kind == "SCALAR" else 34962,
+            }
+            if kind == "VEC3" and typ == 5122:
+                v["byteStride"] = 8
+            views.append(v)
+            binary.extend(arr.tobytes())
+            binary.extend(bytes(-len(binary) % 4))
+            a = {"bufferView": len(views) - 1, "componentType": typ, "count": len(arr), "type": kind}
+            if normalized:
+                a["normalized"] = True
+            if kind == "VEC3":
+                a.update(min=arr.min(axis=0)[:3].tolist(), max=arr.max(axis=0)[:3].tolist())
+            acc.append(a)
+            return len(acc) - 1
+
+        tris = 0
+        for m, tr, rot, sc in [(self, None, None, None), *self.instances.values()]:
+            p = np.array(m.vertices)
+            node = {"mesh": len(meshes)}
+            if tr:
+                attrs = {
+                    k: add(np.array(a, "<f4"), kind, 5126)
+                    for k, a, kind in [
+                        ("TRANSLATION", tr, "VEC3"),
+                        ("ROTATION", rot, "VEC4"),
+                        ("SCALE", sc, "VEC3"),
+                    ]
+                }
+                node["extensions"] = {"EXT_mesh_gpu_instancing": {"attributes": attrs}}
+                pos = add(p.astype("<f4"), "VEC3", 5126)
+            else:
+                assert np.abs(p).max() < 163.83, path
+                node["scale"] = [0.005] * 3
+                pos = add(np.pad(np.rint(p * 200).astype("<i2"), ((0, 0), (0, 1))), "VEC3", 5122)
+            nodes.append(node)
+            colors = add(np.array(m.colors, "u1"), "VEC4", 5121, True)
+            small = len(p) < 65535
+            idx = add(np.array(m.indices, "<u2" if small else "<u4"), "SCALAR", 5123 if small else 5125)
+            meshes.append(
+                {
+                    "primitives": [
+                        {"attributes": {"POSITION": pos, "COLOR_0": colors}, "indices": idx, "material": 0}
+                    ]
+                }
+            )
+            tris += len(m.indices) // 3 * (len(tr) if tr else 1)
+        ext = ["KHR_mesh_quantization"] + (["EXT_mesh_gpu_instancing"] if self.instances else [])
+        data = {
+            "asset": {
+                "version": "2.0",
+                "copyright": "Map geometry © OpenStreetMap contributors, ODbL / Overture Maps",
+            },
+            "extensionsUsed": ext,
+            "extensionsRequired": ext,
+            "scene": 0,
+            "scenes": [{"nodes": list(range(len(nodes)))}],
+            "nodes": nodes,
+            "meshes": meshes,
+            "materials": [
+                {
+                    "doubleSided": True,
+                    "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.77},
+                }
+            ],
+            "buffers": [{"byteLength": len(binary)}],
+            "bufferViews": views,
+            "accessors": acc,
+        }
+        header = json.dumps(data, separators=(",", ":")).encode()
+        header += b" " * (-len(header) % 4)
+        path.write_bytes(
+            struct.pack("<4sIII4s", b"glTF", 2, 28 + len(header) + len(binary), len(header), b"JSON")
+            + header
+            + struct.pack("<I4s", len(binary), b"BIN\0")
+            + binary
+        )
+        return tris, path.stat().st_size, len(nodes)
