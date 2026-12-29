@@ -255,8 +255,11 @@ def research(m):
     for x in (-25, -16, -7, 2):
         for z in (34, 44):
             column(m, x, z, 7.6, 0.59)
-    m.slab(-12, 4.35, 40, 34, 0.57, 13, "aaa499")
-    m.slab(-12, 4.73, 45, 34, 0.23, 2.7, "738554")
+    # The front deck opens around the stair, which stays under the overhang.
+    m.slab(-12, 4.35, 36.4, 34, 0.57, 5.8, "aaa499")
+    for x, w in ((-17.5, 23), (3, 4)):
+        m.slab(x, 4.35, 42.9, w, 0.57, 7.2, "aaa499")
+        m.slab(x, 4.73, 45, w, 0.23, 2.7, "738554")
     m.slab(9, 4.28, -38, 42, 0.58, 17, "b5aea2")
     m.slab(10, 4.63, -44, 39, 0.18, 3, "809569")
     for e in edges(p):
@@ -309,7 +312,6 @@ def research(m):
     for z in (-29, -1, 27):
         m.slab(15, 13.7, z, 4.5, 27.4, 5, "ccc6b7")
         m.slab(17.35, 14, z, 0.24, 24, 2, GLASS)
-    m.entry(9)
 
 
 def engineering34(m):
@@ -753,9 +755,9 @@ def finish(m):
             for x in range(6, 15, 2):
                 m.slab(x, 4.37, -10.77, 0.1, 2.66, 0.15, IVORY)
         else:
-            stairs(m, -5, 56, 12, 4.35, -9)
-            m.slab(-5, 4.19, 45, 12, 0.37, 6, "b6b3a8")
-            m.slab(-5, 5.8, 42.1, 9, 3.1, 0.43, GLASS)
+            # Set back between the piers: the road runs right along this face.
+            stairs(m, -2.5, 48.3, 6.8, 4.63, -9)
+            m.slab(-2.5, 6, 31.7, 9, 2.8, 0.43, GLASS)
     if n == "62-1":
         m.slab(-8, 13.09, 0, 45, 0.14, 10.4, "7d865c")
         for x in range(-44, 50, 11):
