@@ -543,7 +543,13 @@ class Model(Mesh):
             self.top(p, height, False)
         if self.kind in ("shed", "utility") and self.w * self.d < p.area * 1.25:
             vault(self, 0, 0, self.w + 0.52, self.d + 0.5, height, 0.19 * min(self.d, 10), "78878b", 2)
-        if self.kind != "utility":
+        if n == "932":
+            from landmarks import portal
+
+            portal(self, 12, -11.2, (0, -1), 0.85)
+            self.slab(12, 0.38, -10.69, 4.45, 1, 1.97, "a4a198")
+            self.slab(12, 2.37, -10.62, 4.1, 3.12, 1.39, "405960")
+        elif self.kind != "utility":
             self.entry()
         return height
 
@@ -807,8 +813,12 @@ def engineering(m):
                 )
     if first:
         m.door = m.axis.xy(-44, -20)
-    m.entry(10)
+    if not first:
+        m.entry(10)
     if first:
+        from landmarks import portal
+
+        portal(m, -44, -20.35, (0, -1), 0, 8)
         for x in (-52, -36):
             m.slab(x, 31.5, -20.62, 1.85, 53.1, 1.08, "293747")
             for i in range(14):
@@ -816,13 +826,12 @@ def engineering(m):
                 m.slab(x, 6.65 + 3.81 * i, -21.3, 1.5, 0.14, 0.41, "c0c6cb")
         for i in range(29):
             m.slab(-44, 5.2 + 1.83 * i, -20.34, 35, 0.11, 0.14, "273744")
-        m.slab(-44, 4.46, -23.7, 23, 0.28, 8, "74979f")
-        for k in range(8):
-            m.slab(-44, 4.42 + k * 0.37, -27.48 + k * 0.88, 23, 0.18, 1.07, "628995")
+        m.span((-44, 4.48, -27.48), (-44, 7.28, -19.88), 0.26, 23, "7599a4")
         for j in range(9):
-            m.slab(-54 + j * 2.5, 4.63, -23.7, 0.12, 0.14, 8, dark)
+            m.span((-54 + j * 2.5, 4.68, -27.48), (-54 + j * 2.5, 7.48, -19.88), 0.13, 0.13, dark)
+        m.slab(-44, 4.44, -27.48, 23, 0.31, 0.27, silver)
         for x in (-52, -36):
-            m.slab(x, 1.85, -26.8, 0.29, 5.2, 0.29, dark)
+            m.slab(x, 2, -26.8, 0.29, 5.64, 0.29, dark)
     else:
         for i in range(5):
             for s in (-1, 1):
@@ -899,7 +908,17 @@ def halls(m):
         m.facade(p, 6, 16.65, 3)
         m.top(p, 16.65)
         m.slab(17, 6.09, -42, 21, 0.58, 4, white)
-        m.slab(17, 3, -30.72, 19, 6, 0.27, "38383a")
+        from landmarks import portal
+
+        m.slab(17, 3, -30.86, 19, 6, 0.46, "60858a")
+        for x in range(9, 26, 2):
+            m.slab(x, 2.84, -31.17, 0.12, 5.62, 0.2, white)
+        portal(m, 17, -31.42, (0, -1), 0, 6)
+        m.slab(17, 0.01, -37.5, 17.6, 0.18, 13, "a76e5b")
+        for x in range(9, 26, 2):
+            m.slab(x, 0.112, -37.5, 0.075, 0.04, 13, "d4b7a3")
+        for z in range(-44, -30, 2):
+            m.slab(17, 0.112, z, 17.6, 0.04, 0.074, "d4b7a3")
         for s in (-1, 1):
             m.slab(17 + s * 9.34, 2.94, -36, 1, 6, 12, "7d4942")
         m.slab(17, 5.66, -37, 18.4, 0.72, 9, "ede9df")
@@ -940,6 +959,21 @@ def halls(m):
         m.top(high, 20.2)
         m.top(low, 16.3)
         m.facade(p.intersection(m.rect(-76, -18, 22, 40)), 20.2, 24.3, 1, "glass")
+        for e in edges(p):
+            if e.w < 19:
+                continue
+            x, z = e.xy(e.w / 2)
+            u = (x - m.axis.x) * m.axis.c + (z - m.axis.z) * m.axis.s
+            if abs(u) > 74:
+                h = 24.6 if u < 0 else 17.3
+                for side in (-1, 1):
+                    e.box(m, e.w * (0.5 + side * 0.295), h / 2, 0.89, e.w * 0.41, h, 2.47, "d7d4cb")
+                e.box(m, e.w / 2, h / 2, 1.08, e.w * 0.186, h, 1.56, "485964")
+                for i in range(1, int(h / 4) + 1):
+                    e.box(m, e.w / 2, 4 * i, 1.96, e.w * 0.186, 0.28, 0.38, "adaea8")
+            elif e.w > 36:
+                for j in range(1, 5):
+                    e.box(m, e.w / 2, 4.72 + j * 3.84, 0.62, e.w, 0.47, 1.41, "d7d3c7")
         m.entry(9)
     elif n == "71":
         m.base(p, 5, 2, True)
