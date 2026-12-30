@@ -420,7 +420,9 @@ for num in ('111', '21', '61', '7'):  # 문 앞 차막이: 7동은 노란색, �
         else: tube(at(0, 0, -.2), at(0, 0, .72), .12, .11, code['greystone'], 10)
         put['bollard'] += 1
 for num, tx, a_, k_, th_ in (('103', '閣章奎', 1.55, .58, .62), ('85', '수의과대학', 1.2, .72, .29)):  # 이름 새긴 자연석
-    r = spot(num, 3.2, 1.3, far_)
+    r = spot(num, 3.2, 1.3, far_) if num != '85' else None
+    if num == '85':  # 계단 앞을 가리지 않게 왼쪽 풀밭 가장자리에 세운다(자리는 추정)
+        q = np.array([150.6, -780.6]); n = np.array([.78, .626]); t = np.array([-n[1], n[0]]); g_ = float(gf(*q)); CARS.append(LineString([q - t * 1.3, q + t * 1.3]).buffer(.55, cap_style='flat')); r = q, t, n, g_, (lambda u, v, k, q=q, t=t, n=n, g_=g_: (q[0] + t[0] * u + n[0] * v, g_ + k, q[1] + t[1] * u + n[1] * v))
     if r:
         q, t, n, g_, at = r; U_ = np.linspace(0, math.tau, 23)[:-1]; RS = np.random.default_rng(int(num)); lift = .62 if num == '85' else .12
         prof = np.array([(a_ * math.copysign(abs(math.cos(v)) ** .75, math.cos(v)) * RS.uniform(.93, 1.05), lift + k_ + k_ * math.copysign(abs(math.sin(v)) ** .8, math.sin(v)) * (RS.uniform(.94, 1.06) - .16 * math.cos(v))) for v in U_]); mk = prof[:, 1].mean()
@@ -503,6 +505,14 @@ for p, y, num in net['pads']:
     else:
         q = [f_ + t * 2.6 + n * .5, f_ + t * 2.6 + n * 3.4, f_ + t * 9.5 + n * 3.4]
         if solidp.distance(LineString(q[1:])) > .5 and not LY['road'].intersects(LineString(q)): railing(q, [gf(*v) for v in q], 1.05, 'dark', gap=1.3, bars=2); CARS.append(LineString(q).buffer(.08)); wall(LineString([f_ + t * 3.2 + n * 4.1, f_ + t * 9.5 + n * 4.1]), .5, .5, .35, 'redpave')
+# 85동 큰 계단 오른쪽: 계단 옆벽을 따라 올라가는 화단과 낮은 돌벽, 주목과 회양목(사진 085/web-google-02). 치수는 추정
+BED = []; _o = [(164.9, -798.6), (164.1, -795.4), (163.7, -792.6), (163.0, -790.2), (161.0, -788.6)]; _i = [(160.6, -798.6), (161.7, -795.4), (162.3, -792.6), (162.3, -790.9), (160.9, -789.4)]
+wall(LineString(_o), .55, .55, .26, 'stair'); wall(LineString([_o[0], _i[0]]), .55, 1.0, .26, 'stair'); _P = lambda a, h: (a[0], gf(*a) + h, a[1])
+for k in range(4): quad(_P(_o[k], .44), _P(_o[k + 1], .44), _P(_i[k + 1], .60 + .3 * (k < 2)), _P(_i[k], .85), code['grass'])
+CARS.append(Polygon(_o + _i[::-1]).buffer(.13)); DOORK = [((163.9, -797.4), 3.4, 2), ((163.0, -794.0), 2.9, 2), ((162.6, -791.6), 2.2, 2)]
+for (x_, z_), h_, k_ in DOORK: BED.append((x_, gf(x_, z_) + .45, z_, h_, k_))
+for a_ in np.linspace(.04, .96, 13): _q = np.array(LineString(_o).interpolate(a_, normalized=True).coords[0]); _c = np.array(LineString(_i).interpolate(a_, normalized=True).coords[0]); _q = _q + (_c - _q) / max(.3, math.dist(_q, _c)) * .5; BED.append((_q[0], gf(*_q) + .3, _q[1], .62, 4))
+BED += [(x_, gf(x_, z_) - .05, z_, h_, 4) for x_, z_, h_ in ((145.0, -797.0, 1.0), (145.6, -794.6, .9), (146.6, -792.4, 1.0), (147.4, -790.4, .8), (148.2, -788.4, .8), (149.0, -786.9, .7), (153.0, -319.2, 1.0), (154.2, -318.7, .9), (155.6, -319.1, 1.0), (157.2, -319.8, .9), (158.9, -320.5, 1.0), (160.3, -320.9, .9), (161.3, -320.7, .8))]  # 85동 계단 왼쪽 비탈과 53동 위 길의 드러난 돌 옆면
 # 사람이 걷는 길과 차가 다니는 길
 WALKS = []
 for w in ways:
@@ -520,7 +530,7 @@ pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars
 
 pickle.dump([np.array(r_.coords).tolist() for r_ in RAILS], open(W + 'rails.pkl', 'wb'))
 # 113동: 남쪽 길가 화단 옹벽과 우거진 떨기나무(거리 사진 248°), 북쪽 마당에서 테라스(해발 85.89m, B 모형)로 오르는 바깥 계단. 계단은 모형에 테라스가 있을 때만 놓는다
-PLANT = []
+PLANT = [*BED]
 def planter(pts, h0, h1, th, c, back, bush_):  # 옹벽 뒤를 흙으로 채우고 떨기나무를 심는다
     L_ = LineString(pts); wall(L_, h0, h1, th, c); n_ = max(1, int(L_.length / 1.5))
     for i in range(n_):

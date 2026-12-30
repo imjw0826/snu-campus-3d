@@ -19,6 +19,7 @@ def one(b):
         L = math.dist(u, v)
         if L < 5: continue
         t = (v - u) / L; nn = np.array([t[1], -t[0]]); f = np.abs(n[:, 0] * nn[0] + n[:, 2] * nn[1]) > .97; s = (T[f][:, :, [0, 2]] - u) @ t; d = (T[f][:, :, [0, 2]] - u) @ nn; y = T[f][:, :, 1]; ok = (d.max(1) < 2.6) & (d.min(1) > -3.5) & (s.max(1) > 0) & (s.min(1) < L)
+        front = (d.max(1) > .7) & (d.min(1) < 9) & (s.max(1) > 0) & (s.min(1) < L); FS, FD, FY = s[front], d[front].max(1), y[front]  # 벽 앞으로 나온 차양과 기둥
         s, d, y, g_, cc = s[ok], d[ok].mean(1), y[ok], glass[f][ok], C[f][ok]
         if not len(s): continue
         solid_top = y.max(); den = (y[:, 1] - y[:, 2]) * (s[:, 0] - s[:, 2]) + (s[:, 2] - s[:, 1]) * (y[:, 0] - y[:, 2]); den = np.where(abs(den) < 1e-9, 1e9, den)
@@ -35,7 +36,7 @@ def one(b):
                         gl = g_[i].mean(); col = cc[i].mean(0)
                         if np.ptp(cc[i].mean(1)) > .2: continue
                         P = u + t * s0 + nn * (q.max() + .3); far = [P + nn * r for r in (3, 8, 16, 26)]; blocked = solid.intersects(LineString([P + nn * .5, P + nn * 12])); reach = min((r for r, z in zip((3, 8, 16, 26), far) if shapely.dwithin(way, Point(z), 2.5)), default=60)
-                        sc = dn * .55 + gl * 14 + e * .35 + (8 if blocked else 0) + reach * .12 - 2.2 * float(nn @ (ent - c0)) / (np.linalg.norm(ent - c0) + 1) + (1.25 - H) * 5 - min(L, 14) * .05 * (L < 26); cand.append((sc, float(P[0] - nn[0] * .3), yc, float(P[1] - nn[1] * .3), nn.tolist(), H, float(col.mean()), gl > .5)); break
+                        sc = dn * .55 + gl * 14 + e * .35 + (8 if blocked else 0) + reach * .12 + 9 * bool(((FS.max(1) > s0 - w / 2) & (FS.min(1) < s0 + w / 2) & (FY.max(1) > yc - H / 2 - .45 * FD) & (FY.min(1) < yc + H / 2)).any()) - 2.2 * float(nn @ (ent - c0)) / (np.linalg.norm(ent - c0) + 1) + (1.25 - H) * 5 - min(L, 14) * .05 * (L < 26); cand.append((sc, float(P[0] - nn[0] * .3), yc, float(P[1] - nn[1] * .3), nn.tolist(), H, float(col.mean()), gl > .5)); break
     cand.sort(key=lambda q: q[0]); res = []
     for q in cand:
         if len(res) < 2 and all(np.dot(q[4], r[4]) < .5 for r in res) and (not res or q[0] < res[0][0] + 7) and not (q[7] and res): res.append(q)
