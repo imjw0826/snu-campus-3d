@@ -31,6 +31,7 @@ STROKES = {
     "9": "064640000343",
     "E": "40000646 0333",
     "N": "06004640",
+    "&": "461120310305162644",
     "G": "400006464323",
     "P": "06003041423303",
     "I": "0040 2026 0646",
@@ -64,6 +65,21 @@ HANGUL = {
     "奎": "1282 404204 4284 2575 1787 0999 4549",
     "章": "4041 1181 2232 6263 0393 2474772724 2575 0898 4749",
     "閣": "0009 0040 4043 0141 0343 9099 5090 5053 5191 5393 4426 3565 6527 4578 3767693937",
+    "국": "108084 0595 5557 178789",
+    "제": "0050 3104 3164 6169 9099 5565",
+    "보": "2025 7075 2272 2575 5558 0898",
+    "근": "108083 0595 171989",
+    "백": "1014 4044 1242 1444 6065 9095 6393 178789",
+    "주": "1080 5014 5084 0696 5659",
+    "년": "101555 7076 4272 4474 171989",
+    "기": "105017 8089",
+    "념": "101454 7075 4171 4373 1686891916",
+    "악": "20100103144443413020 7075 7292 178789",
+    "사": "3009 3169 8089 8595",
+    "방": "1014 4044 1242 1444 7075 7292 466677786949383746",
+    "범": "1014 4044 1242 1444 8085 5282 1686891916",
+    "센": "2105 2145 6066 9096 4363 171989",
+    "터": "50101858 1454 8089 5484",
     "원": "3021234353615030 0565 3537 9087 7494 171999",
 }
 
@@ -87,7 +103,16 @@ def lettering(m, frame, label, u, y, d, height, tint):
                 for x, t in zip(line[::2], line[1::2])
             ]
             for a, b in itertools.pairwise(pts):
+                start = len(m.indices)
                 m.beam(a, b, step * 0.88, step * 0.65, tint)
+                # The side of each stroke towards the wall is never seen.
+                depth = [
+                    sum(m.vertices[i][2] * frame.c - m.vertices[i][0] * frame.s for i in m.indices[k : k + 6])
+                    for k in range(start, len(m.indices), 6)
+                ]
+                if depth:
+                    k = start + 6 * depth.index(min(depth))
+                    del m.indices[k : k + 6]
 
 
 def bevel_box(m, e, u, y, d, w, h, t, r, col):
@@ -175,18 +200,17 @@ def engineering_entrance(m):
 
     # Main west entrance at the mapped 301 door, below the central glazing.
     e = Wall(*m.axis.xy(-44, -20.35), -m.axis.c, -m.axis.s)
-    portal(m, -44, -20.35, (0, -1), 0, 8)
-    for u in (-7, 7):
-        e.box(m, u, 1.84, 0.09, 5.92, 3.72, 0.29, "47616b")
-    for u in (*range(-10, -4), *range(5, 11)):
+    portal(m, -44, -20.35, (0, -1), 0, 13)
+    for u in (-8.3, 8.3):
+        e.box(m, u, 1.84, 0.09, 3.4, 3.72, 0.29, "47616b")
+    for u in (*range(-10, -6), *range(7, 11)):
         e.box(m, u, 1.86, 0.29, 0.064, 3.73, 0.16, "b3bcbc")
     if not m.lod:
-        for u in (-3, -1, 1, 3):
+        for u in (-5, -3, -1, 1, 3, 5):
             e.box(m, u, 1.14, 0.432, 0.056, 0.72, 0.087, "d6d6c8")
-        # Dark solid end frames flanking the transparent entrance canopy.
+        # Black beam from the outer post back to the wall; the ends stay open.
         for u in (-9.44, 9.44):
-            e.box(m, u, 1.89, 3.97, 0.33, 3.87, 5.49, "283437")
-            e.box(m, u, 3.82, 3.97, 1.97, 0.38, 5.49, "313a39")
+            e.box(m, u, 3.82, 3.97, 0.5, 0.38, 5.49, "313a39")
     # Recesses run from the soffit to the parapet. Floor edges stop at each jamb.
     for u in (-11.7, 11.7):
         e.box(m, u, 31.76, 0.12, 1.89, 53.1, 0.37, "21303b")
@@ -226,7 +250,7 @@ def engineering_entrance(m):
             m.beam(p, q, 0.13, 0.13, "33444b")
     bevel_box(m, e, 0, 4.01, 7.17, 21.25, 1.07, 0.39, 0.071, "283639")
     for u in (-9.44, 9.44):
-        bevel_box(m, e, u, 1.35, 6.66, 0.62, 5.27, 0.64, 0.066, "242c32")
+        m.beam(e.pt(u * 1.07, -1.2, 7.1), e.pt(u, 4, 6.66), 0.44, 0.44, "2a2b2b")
     lettering(m, e, "301", -3.75, 4.01, 7.43, 0.5, "e2e2da")
     lettering(m, e, "ENGINEERING", 0.85, 4.01, 7.43, 0.46, "d89b4a")
     for i in range(3):

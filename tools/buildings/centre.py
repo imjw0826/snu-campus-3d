@@ -206,6 +206,7 @@ def union(m):
 def ground(m, p, h):
     """Shops face the plaza; the street sides are walls with grouped lights."""
     core = p.buffer(-1.1, join_style=2).difference(m.cut)
+    m.cores.append(core)
     m.block(core, -8, h, "cfcabd")
     for e in edges(core.simplify(0.05)):
         if e.w < 4:
@@ -234,6 +235,7 @@ def ground(m, p, h):
         for j in range(n):
             u = (j + 0.5) * e.w / n
             if not m.cut.intersects(geo.Point(e.xy(u, -0.45)).buffer(0.45)):
+                m.piers.append(e.xy(u, -0.45))
                 e.box(m, u, (h - 7) / 2, -0.45, 0.7, h + 7, 0.7, PLASTER)
 
 

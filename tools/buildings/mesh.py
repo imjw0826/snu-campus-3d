@@ -145,6 +145,12 @@ class Mesh:
                 0,
             )
         )
+        bottom, top = y - h / 2 < -5, False
+        if h > 1 and max(w, t) < 0.16:
+            # The ends of a slender mullion or post are never seen.
+            bottom = top = True
+        if bottom:  # Buried feet of piers and foundations included.
+            del self.indices[-36 : -24 if top else -30]
 
     def beam(self, a, b, w, t, col):
         if self.lod and max(w, t) < 0.17:

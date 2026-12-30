@@ -457,6 +457,8 @@ class Model(Mesh):
             b["name"] if b["name"].isdigit() else "919" if b["name"].startswith("919") else ""
         )
         self.doors = []
+        self.cores, self.piers = [], []
+        self.shut = geo.Polygon()
         if n == "303":
             haedong.configure(self)
             return
@@ -683,6 +685,7 @@ class Model(Mesh):
         if core.is_empty:
             core = p
         core = core.difference(self.cut)
+        self.cores.append(core)
         self.block(core, -8, 0, "827f76")
         self.facade(core, 0, h, 1, "shop" if self.kind != "utility" else "utility", dark, silver)
         if piers:
@@ -708,6 +711,7 @@ class Model(Mesh):
                         if any(self.rect(x, 11.45, 3.22, 5.92).covers(pier) for x in (-5.48, 14.1)):
                             continue
                     if not self.cut.intersects(geo.Point(e.xy(u, -0.48)).buffer(0.48)):
+                        self.piers.append(e.xy(u, -0.48))
                         e.box(self, u, (h - 7) / 2, -0.48, 0.66, h + 7, 0.66, self.trim)
 
     def top(self, p, h, plant=True):
@@ -789,6 +793,40 @@ class Model(Mesh):
         if dy:
             self.vertices[start:] = [(x, y + dy, z) for x, y, z in self.vertices[start:]]
 
+    def seat(self, f):
+        """Doorway on the recessed ground-floor wall behind `f`, midway between piers.
+
+        Returns the wall frame and how far the wall still lies behind it.
+        """
+        best = None
+        for e in itertools.chain.from_iterable(edges(core.simplify(0.05)) for core in self.cores):
+            if e.w < 3.3 or e.c * f.c + e.s * f.s < 0.97:
+                continue
+            u = (f.x - e.x) * e.c + (f.z - e.z) * e.s
+            gap = (f.z - e.z) * e.c - (f.x - e.x) * e.s
+            if not -0.1 < gap < 3.2:
+                continue
+            for j in range(-28, 29):
+                v = u + j * 0.25
+                if not 1.6 <= v <= e.w - 1.6:
+                    continue
+                at = geo.Point(e.xy(v))
+                if self.shut.distance(at) < 1.7:
+                    continue
+                near = [q for q in self.piers if at.distance(geo.Point(q)) < 5]
+                if any(abs((x - e.x) * e.c + (z - e.z) * e.s - v) < 1.95 for x, z in near):
+                    continue
+                if best is None or abs(j) < best[0]:
+                    best = abs(j), Wall(*e.xy(v), e.c, e.s), gap
+        if best is None:
+            return f, 0
+        # The tensioned roof of 302 is centred on its door.
+        if self.n == "302":
+            return f, max(0, best[2])
+        if best[2] <= 0.7:
+            return Wall(*best[1].xy(0, best[2]), f.c, f.s), max(0, best[2])
+        return best[1], 0
+
     def entry(self, wide=5):
         if not self.lod:
             start = len(self.vertices)
@@ -805,6 +843,12 @@ class Model(Mesh):
             point = geo.Point(-330 - self.x, 101 - self.z)
         if self.n == "502":
             point = geo.Point(-336 - self.x, 56 - self.z)
+        if self.n == "13":
+            # Clear of the glazed link that meets the brick wall at the corner.
+            point = geo.Point(119.7 - self.x, 102.2 - self.z)
+        if self.n == "946":
+            # The stair towers close the west corner; the first open bay is south.
+            point = geo.Point(539.8 - self.x, -541.5 - self.z)
         options = []
         for e in edges(self.p.simplify(0.08)):
             if e.w < 3.6:
@@ -820,7 +864,7 @@ class Model(Mesh):
         distance, u, e = min(options, key=lambda row: row[0])
         if distance > wide + 2:
             return
-        f = Wall(*e.xy(u), e.c, e.s)
+        f, gap = self.seat(Wall(*e.xy(u), e.c, e.s))
         wide = min(wide, e.w - 0.16)
         # A mapped opening on the photographed frontage, never a nearest-path guess.
         if self.n == "140" and any(
@@ -841,7 +885,7 @@ class Model(Mesh):
         style = self.kind
         if self.n == "302":
             # The tensioned roof is generated with the engineering wing.
-            f.box(self, 0, 1.73, 0.02, 7.64, 3.44, 0.2, "425a61")
+            f.box(self, 0, 1.73, 0.02 - gap / 2, 7.64, 3.44, 0.2 + gap, "425a61")
             glazing(self, f, 6.71, 0, 0.13)
             for u in (-3.43, 3.43):
                 f.box(self, u, 1.73, 0.21, 0.17, 3.47, 0.31, "a7aaa5")
@@ -879,7 +923,7 @@ class Model(Mesh):
         if self.n in LISTED:
             self.doors.append(f.pt(0, SILLS.get(self.n, 0), 0.41))
         # A shallow framed pair replaces the box projecting through end walls.
-        f.box(self, 0, 1.45, 0.16, 2.91, 2.91, 0.49, "3e585e")
+        f.box(self, 0, 1.45, 0.16 - gap / 2, 2.91, 2.91, 0.49 + gap, "3e585e")
         for i in (-1, 0, 1):
             f.box(self, i * 1.41, 1.45, 0.45, 0.095, 2.91, 0.13, silver)
         for i in (-1, 1):
@@ -1059,6 +1103,26 @@ def museum(m):
     core = m.rect(11, 0, 38, 18.6)
     m.base(core, 7)
     m.slab(-8, 2.23, -4.2, 1, 4.46, 9, white)
+    # web-google-01: a black drawing on the white wall, lit glass doors to its
+    # right and a glass balustrade along that side of the paving.
+    from detail import lettering
+
+    f = Wall(*m.axis.xy(-8.5, -4.2), -m.axis.s, m.axis.c)
+    if not m.lod:
+        ring = [f.pt(0.4 + 1.5 * cos(i * pi / 8), 1.75 + 0.75 * sin(i * pi / 8), 0.03) for i in range(17)]
+        for a, b in itertools.pairwise(ring):
+            m.quad(f.pt(0.4, 1.75, 0.03), b, a, a, "2d2d2e")
+        f.box(m, 0.75, 1.8, 0.05, 0.6, 0.34, 0.03, "d9d8d3")
+        lettering(m, f, "MUSEUM", 0.1, 3.0, 0.06, 0.42, "2d2d2e")
+        for i in range(6):
+            m.slab(-28.3 + i * 3.3, 0.62, 11.5, 3.2, 0.96, 0.05, "a9c4c0")
+            m.slab(-29.9 + i * 3.3, 0.62, 11.5, 0.07, 1.02, 0.09, "b9bfbc")
+        m.slab(-20, 1.13, 11.5, 20, 0.06, 0.1, "c9cdca")
+    from landmarks import portal
+
+    portal(m, -8.35, 3.1, (-1, 0), 0.14, 4.2)
+    for i in range(7):
+        m.slab(-8.62, 1.7, 1.1 + i * 0.667, 0.1, 3.1, 0.09, "eef0ec")
     pt = m.axis.pt
     m.slab(0, 20.16, 0, 60.6, 0.42, 24.65, "cdd2cf")
     for x, X, y, Y in [(-30, -8, 8.6, 3.7), (-8, 30, 3.7, 0.15)]:
@@ -1446,7 +1510,7 @@ def engineering(m):
                 )
 
 
-def passage(m, p, rise=0):
+def passage(m, p, rise=0, clear=None):
     # Span between floor levels that exist above grade on both buildings.
     rise = max(0, rise)
     m.facade(p, 4.6 + rise, 11.7 + rise, 2, "shop", "88999b", white)
@@ -1457,6 +1521,8 @@ def passage(m, p, rise=0):
             continue
         e.box(m, e.w / 2, 8.1 + rise, 0, e.w, 0.32, 0.72, white)
         for u in [2, e.w - 2]:
+            if clear and geo.Point(e.xy(u, -0.5)).distance(geo.Point(clear[0] - m.x, clear[1] - m.z)) < 4.6:
+                u += 7.5 if u < e.w / 2 else -7.5  # Not in front of the doors of 22.
             e.box(m, u, -1 + rise / 2, -0.5, 0.48, 11 + rise, 0.48, stone)
 
 
@@ -1837,13 +1903,16 @@ def build(m):
     elif n in ("301", "302"):
         engineering(m)
     elif n in ("252", "253", "254"):
-        passage(m, m.p)
+        passage(m, m.p, clear=(-75.4, 193.3) if n == "253" else None)
     else:
         halls(m)
     from landmarks import finish
 
     finish(m)
     side_doors(m)
+    if n == "39" and not m.lod:
+        # The low doorway left of the stair comes after the main door above it.
+        m.doors.append(m.axis.pt(-15.2, -0.32, 46.55))
     fit_out(m)
     if n != "gate":
         accents(m)
