@@ -231,7 +231,7 @@ def dormitory(m, p, lo, hi, count, wall, blank=None):
             for i, (a, b) in enumerate(itertools.pairwise(spots)):
                 if (i * 7 + j * 5 + i * j) % 9 == 0:
                     face(m, e, a[0] + 0.8, b[0] - 0.8, y + 0.95, y + 2.37, 0.03, "87482b")
-        if not m.lod and e.w > 12:
+        if not m.lod and e.w > 12 and m.n != "901":
             for u in (e.w * 0.34, e.w * 0.78):
                 e.box(m, u, (lo + hi) / 2, 0.09, 0.13, hi - lo, 0.13, "4b403a")
 
@@ -285,6 +285,30 @@ def student(m):
                 run = 1.15 + round(rise / 0.17) * 0.32
                 f.box(m, side * 2.46, rise / 2 + 0.27, run / 2, 0.3, rise + 1.19, run, "deddd6")
                 f.box(m, side * 2.21, 1.76 + rise, 2.14, 0.14, 3.51, 0.14, "dadacb")
+            if n == "921":
+                # web-naver-01: a second, much lower green roof curls
+                # down over the rack to the left of the stair.
+                profile = [
+                    (-5.94, 0.86),
+                    (-5.94, 1.95),
+                    (-5.8, 2.42),
+                    (-5.5, 2.73),
+                    (-5.09, 2.87),
+                    (-3.46, 2.87),
+                    (-3.02, 2.7),
+                    (-2.8, 2.35),
+                ]
+                for (u, y), (v, h) in itertools.pairwise(profile):
+                    m.quad(f.pt(u, y, 0.35), f.pt(v, h, 0.35), f.pt(v, h, 5.21), f.pt(u, y, 5.21), "4e9d86")
+                    for d in (0.36, 1.97, 3.58, 5.19):
+                        m.beam(f.pt(u, y, d), f.pt(v, h, d), 0.08, 0.08, "b3b9ae")
+                for d in (0.36, 1.97, 3.58, 5.19):
+                    f.box(m, -5.94, 0.17, d, 0.1, 1.46, 0.1, "a9b2ac")
+                f.box(m, -5.61, 0.14, 2.78, 0.48, 0.25, 4.96, "9c9f9a")
+                for i in range(8):
+                    d = 0.58 + i * 0.62
+                    m.beam(f.pt(-5.8, 0.29, d), f.pt(-5.35, 0.85, d), 0.055, 0.055, "d4d6cb")
+                    m.beam(f.pt(-5.35, 0.85, d), f.pt(-5.16, 0.13, d), 0.055, 0.055, "d4d6cb")
             if n == "922":
                 # web-naver-01: a broad flat beige canopy hides the green arch.
                 f.box(m, 0, rise + 3.3, inset + 0.35, 6.1, 0.42, 3.2, "cbb393")
@@ -302,7 +326,10 @@ def student(m):
                         return f.pt(2.41 * cos(t), rise + 3.34 + 0.83 * sin(t), d)
 
                     m.quad(pt(a, -0.45), pt(a, 2.77), pt(b, 2.77), pt(b, -0.45), "5fb596")
-                    m.beam(pt(a, 2.77), pt(b, 2.77), 0.085, 0.11, "3f8b6c")
+                    for d in (0.03, 1.39, 2.77):
+                        m.beam(pt(a, d), pt(b, d), 0.085, 0.11, "3f8b6c")
+                    if j % 2 == 0:
+                        m.beam(pt(a, -0.45), pt(a, 2.77), 0.06, 0.06, "3c7b67")
             else:
                 f.box(m, 0, rise + 3.48, 1.5, 5.3, 0.31, 3.85, "373736")
         return
@@ -356,7 +383,7 @@ def student(m):
                         "dorm",
                     )
             f.box(m, 3.2, (ground + height) / 2 + 0.6, 0.03, 1.05, height - ground - 1.4, 0.14, "51706f")
-            for j in range(1, m.count if not m.lod else 0):
+            for j in range(1, m.count - 1 if not m.lod else 0):
                 f.box(m, 3.2, ground + j * 3.14, 0.08, 1.1, 0.62, 0.12, "d6d4ca")
                 f.box(m, 3.2, ground + j * 3.14 + 1.5, 0.1, 1.05, 0.06, 0.08, "d6d4ca")
             dormitory(m, mid, low, height - 6.28, 3, wall, tower)
@@ -368,19 +395,41 @@ def student(m):
             corners = [(-13, -1), (-13, 3.6), (9, 3.6), (9, -5.7), (5.02, -5.7), (5.02, -1)]
             hall = geo.Polygon([f.xy(u, d) for u, d in corners])
             m.block(hall, -8, 0.2, "796657")
-            skin(m, hall, 0.2, 4.16, 1, "6d8a80", "cafe", 2)
+            # The sign, recess and ramp all meet below the left tower pier.
+            # Keep the opening clear of the curtain wall and of the tower base.
+            lobby = Wall(*f.xy(-5.4, 3.6), f.c, f.s)
+            notch = recess(m, lobby, 4.8, 2.64)
+            m.block(hall.difference(notch), 0.2, 3.97, "53625c")
+            m.block(hall, 3.97, 4.16, "79988a")
             f.box(m, -2, 4.28, 1.45, 23, 0.38, 5.71, "d4d3c8")
             f.box(m, 7.2, 4.28, -3.55, 4.4, 0.38, 4.3, "d4d3c8")
-            f.box(m, 3, 3.77, 3.85, 7, 0.69, 0.44, "6c483b")
-            for u in (0, 6):
-                f.box(m, u, 1.86, 3.82, 0.75, 3.8, 0.53, "704a39")
-            entry(m, Wall(*f.xy(3, 3.71), f.c, f.s), 4.2, 1.36, 0, True, grade=-1.19)
-            f.box(m, 3, 0.04, 4.33, 6, 0.25, 1.13, "b2ac9d")
-            m.beam(f.pt(0, 0.03, 4.6), f.pt(-13, -1.31, 4.6), 0.26, 1.75, "afa99e")
-            m.beam(f.pt(0, 1.03, 5.46), f.pt(-13, -0.31, 5.46), 0.09, 0.09, "777675")
+            if m.lod:
+                return
+            # Split the front run at the jambs so a partial pane cannot
+            # intrude into either side of the opening.
+            for e in edges(hall):
+                if e.w < 3:
+                    continue
+                runs = [(0, 5.2), (10, 22)] if e.w > 21 else [(0, e.w)]
+                for start, end in runs:
+                    count = round((end - start) / 1.55)
+                    span = (end - start) / count
+                    for i in range(count):
+                        u = start + (i + 0.5) * span
+                        m.instance("cafe", lambda: unit("cafe"), e, u, 0.2, 0, span, 3.94)
+            # The ground rises to the south. The last bay is reached from
+            # the higher pavement, with a ramp down to the northern forecourt.
+            entry(m, lobby, 3.75, depth=2.33, verified=True, sign=False, grade=0.88)
+            lobby.box(m, 0, 0.47, -0.58, 4.84, 0.82, 4.18, "ada99d")
+            lobby.box(m, 0, 3.92, 0.04, 4.86, 0.39, 0.14, "739287")
+            for u in (-2.39, 2.39):
+                lobby.box(m, u, 2.24, 0.06, 0.1, 2.8, 0.16, "dadcd2")
+            m.beam(lobby.pt(2.38, 0.78, 0.76), lobby.pt(13.6, -0.07, 0.76), 0.2, 1.5, "afa99e")
+            m.beam(lobby.pt(2.38, 1.8, 1.47), lobby.pt(13.6, 0.95, 1.47), 0.07, 0.07, "82817b")
             for j in range(7):
-                f.box(m, -2 * j, 0.55 - 0.206 * j, 5.46, 0.07, 1, 0.07, "737374")
-            lettering(m, f, "SNU CAFETERIA", -6, 4.28, 4.36, 0.29, "373930")
+                lobby.box(m, 2.38 + 1.87 * j, 1.31 - 0.142 * j, 1.47, 0.06, 1, 0.06, "82817b")
+            lettering(m, f, "SNU", -6.7, 4.28, 4.36, 0.32, "ffffff")
+            lettering(m, f, "CAFETERIA", -4.4, 4.28, 4.36, 0.29, "295f96")
             return
         dormitory(m, p, ground, height, m.count - 1, wall)
         if arcade or n in ("900", "902", "903", "905"):
@@ -657,8 +706,36 @@ def research(m):
         m.slab(11, 12.4, -17, 19, 24.9, 4.53, "4b85a3")
         for i in range(6):
             m.slab(11, i * 4.1 + 0.17, -19.33, 19, 0.14, 0.18, "c8d0ca")
-        m.slab(11, 4, -19.16, 13, 0.53, 6.6, IVORY)
-        portal(m, 11, -19.59, (0, -1), 0, 6.36)
+        # The southern apron is 1.7 m above the survey anchor. The
+        # location of the service entrance on this side is still inferred.
+        m.slab(11, 5.52, -19.16, 13, 0.53, 6.6, IVORY)
+        portal(m, 11, -19.59, (0, -1), 1.76, 6.36)
+        m.slab(11, 1.37, -20.22, 7.1, 0.78, 1.6, "aea99d")
+        # Northwest court: a lower glass lobby in the re-entrant corner.
+        lobby = m.rect(-1.8, 7.45, 8.9, 5.5)
+        m.block(lobby, -8, 8.6, "3d6478", ROOF)
+        m.slab(-1.8, 3.52, 10.6, 10.1, 0.35, 5.7, IVORY)
+        if not m.lod:
+            for e in edges(lobby):
+                for i in range(round(e.w / 1.5) + 1):
+                    e.box(m, i * e.w / round(e.w / 1.5), 6.14, 0.04, 0.085, 4.93, 0.11, "bcc7c7")
+                for y in (4.2, 4.53, 6.5, 8.6):
+                    e.box(m, e.w / 2, y, 0.05, e.w, 0.09, 0.12, "ccd0cc")
+            # The southern glazing has fine silvery pressure caps and
+            # narrow operable transoms between full-height blue panes.
+            south = Wall(*m.axis.xy(11, -19.3), -m.axis.c, -m.axis.s)
+            for i in range(13):
+                south.box(m, -9.5 + i * 19 / 12, 14.95, 0.15, 0.08, 19.96, 0.12, "c9d3d2")
+            for j in range(1, 6):
+                y = j * 4.1 + 0.17
+                face(m, south, -9.48, 9.48, y + 0.09, y + 0.44, 0.04, "344959")
+                for h in (y + 0.48, y + 2.31):
+                    south.box(m, 0, h, 0.1, 19, 0.068, 0.11, "bcc6c5")
+            for x in (-5.7, 2.1):
+                m.slab(x, 1.09, 11.4, 0.55, 4.59, 0.63, IVORY)
+            f = Wall(*m.axis.xy(-1.8, 10.36), m.axis.c, m.axis.s)
+            entry(m, f, 5.2, rise=0.68, verified=True, grade=-0.63)
+            m.slab(-1.8, 0, 10.57, 6.4, 0.1, 1.1, "bdb9ae")
     elif n == "946":
         m.base(m.p, 4.2, 1.7, True)
         skin(m, m.p, 4.2, 43.8, 12, "c99c84", "ribbon", 3.33)

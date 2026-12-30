@@ -337,11 +337,28 @@ def substation(m):
     block = m.rect(17.1, 0, 20.2, 22.6)
     hall = m.p.difference(m.rect(20, 0, 26, 30))
     turn = block.buffer(-2.2, join_style=2).buffer(2.2, quad_segs=4)
-    m.block(turn, -9, 18.6, stone, ROOF)
+    if m.lod:
+        m.block(turn, -9, 18.6, stone, ROOF)
+    else:
+        from elevations import recess
+
+        garage = recess(m, local(m, 17.1, -11.3, "z", -1), 8.8, 2.5)
+        m.block(turn.difference(garage), -9, 3.39, stone)
+        m.block(turn, 3.39, 18.6, stone, ROOF)
+        m.cap(turn.intersection(garage), 3.39, "776d60", down=True)
     for x in (9.5, 24.7):
         for z in (-8.8, 8.8):
             m.block(geo.Point(m.axis.xy(x, z)).buffer(2.3, quad_segs=5), 16, 20, stone, ROOF)
-    m.block(hall, -9, 11.2, stone, ROOF)
+    # The long side of the service wing has four inset roll-up doors.
+    e = max((e for e in edges(hall) if side(m, "z", -1)(e)), key=lambda e: e.w)
+    bays = [Wall(*e.xy((i + 0.5) * e.w / 4), e.c, e.s) for i in range(4)]
+    if m.lod:
+        m.block(hall, -9, 11.2, stone, ROOF)
+    else:
+        pocket = geo.union_all([recess(m, bay, 5.3, 0.78) for bay in bays])
+        m.block(hall.difference(pocket), -9, 6.23, stone)
+        m.block(hall, 6.23, 11.2, stone, ROOF)
+        m.cap(hall.intersection(pocket), 6.23, "786e62", down=True)
     coping(m, hall, 11.2, "bcae9c", 0.3, 0.08)
     for y in (3.6, 7.2, 18.2):
         belt(m, turn, y, 0.18, 0.05, "b89f86", 0.5)
@@ -366,19 +383,36 @@ def substation(m):
                 f.box(m, -3.85 + 7.7 * i / 6, 12.1, 0.12, 0.09, 7.5, 0.08, "35504e")
             for j in range(1, 7):
                 f.box(m, 0, 8.35 + 7.5 * j / 7, 0.12, 7.7, 0.09, 0.08, "35504e")
-    e = max((e for e in edges(hall) if side(m, "z", -1)(e)), key=lambda e: e.w)
-    n = 4
-    for i in range(n):
-        u = (i + 0.5) * e.w / n
-        e.box(m, u, 3.4, 0.04, 4.7, 5.6, 0.14, "b7afa1")
-        if not m.lod:
-            for j in range(9):
-                e.box(m, u, 0.9 + 0.62 * j, 0.12, 4.6, 0.04, 0.03, "8f887c")
-        for y in (7.4, 8.9):
-            row(m, e, y, 1.1, [(u - 0.8, 1.1), (u + 0.8, 1.1)], "green")
+    for i, bay in enumerate(bays):
+        if m.lod:
+            face(m, bay, -2.65, 2.65, 0.32, 6.23, 0.06, "b7afa1")
+            continue
+        # The grade along the road is inferred. Extend shutters below zero.
+        face(m, bay, -2.65, 2.65, -1.5, 6.23, -0.74, "e1ded5")
+        for j in range(25):
+            y = 6.07 - j * 0.29
+            face(m, bay, -2.61, 2.61, y, y + 0.028, -0.72, "99978f")
+        for u in (-2.58, 2.58):
+            bay.box(m, u, 2.5, -0.66, 0.13, 7.43, 0.21, "969287")
+        bay.box(m, 0, 6.28, 0.12, 5.86, 0.33, 0.58, "bfb39f")
+        bay.box(m, 0, 6.09, 0.14, 5.51, 0.07, 0.42, "696358")
+        for y in (7.19, 8.89):
+            row(m, e, y, 1.23, [((i + 0.5) * e.w / 4 + u, 1.36) for u in (-1.51, 0, 1.51)], "green")
+    # The stone tower has one deep, shaded service opening on this side.
+    if not m.lod:
+        f = local(m, 17.1, -11.3, "z", -1)
+        face(m, f, -4.4, 4.4, -1.5, 3.39, -2.46, "373632")
+        f.box(m, 0, -0.18, -1.24, 8.8, 0.38, 2.58, "89877e")
+        for x in (-4.5, 4.5):
+            f.box(m, x, 1.31, 0.31, 0.53, 4.37, 0.72, stone)
+        f.box(m, 0, 3.54, 0.29, 9.52, 0.41, 0.88, stone)
+        for x in (-2.8, -1.4, 0, 1.4, 2.8):
+            f.box(m, x, 1.4, -2.38, 0.09, 3.85, 0.09, "585551")
     if not m.lod:
         for k in range(1, 12):
             for e in edges(turn):
+                if k < 3 and side(m, "z", -1)(e):
+                    continue
                 if e.w > 5 and k * 1.55 < 18:
                     face(m, e, 0, e.w, k * 1.55, k * 1.55 + 0.025, 0.012, "a4998a")
     f = local(m, 27.2, 0, "x", 1)
@@ -400,6 +434,9 @@ def substation(m):
             f.pt(-4, y1 + 0.2, d1),
             "a9ada8",
         )
+        if not m.lod:
+            for i in range(-4, 5):
+                m.beam(f.pt(i, y0 - 0.04, d0), f.pt(i, y1 - 0.04, d1), 0.1, 0.065, "4d514f")
     f.box(m, 0, 4.05, 2.82, 8, 0.24, 0.1, "b5b8b2")
 
 
@@ -837,18 +874,82 @@ def panel_halls(m):
     shell(m, m.p, h, wall)
     coping(m, m.p, h, "8f9496", 0.18, 0.08)
     levels = [3.7 * j for j in range(m.count)]
-    punch(m, m.p, levels, 1.15, 1.6, 5.6, 1.25, "strip", group=3, gap=0.12, least=5)
+    short = side(m, "x", 1)
+    punch(
+        m,
+        m.p,
+        levels,
+        1.15,
+        1.6,
+        5.6,
+        1.25,
+        "strip",
+        group=3,
+        gap=0.12,
+        least=5,
+        only=lambda e: (
+            not ((m.n == "41" and short(e)) or (m.n == "47" and (side(m, "z", 1)(e) or side(m, "x", -1)(e))))
+        ),
+    )
     if not m.lod:
         for e in edges(m.p):
             for k in range(1, int(h / 0.95) + 1):
                 face(m, e, 0, e.w, k * 0.95, k * 0.95 + 0.025, 0.014, "878c8e")
             for i in range(1, int(e.w / 2.8) + 1):
                 face(m, e, i * 2.8, i * 2.8 + 0.025, 0, h, 0.014, "878c8e")
+    if m.n == "41":
+        # web-google-01: a capped, windowless shaft separates the short
+        # banks of aluminium sashes. Its orientation is an estimate.
+        gable = next(e for e in edges(m.p) if short(e))
+        e = Wall(*gable.xy(gable.w / 2), gable.c, gable.s)
+        for y in (1.02, 5.13):
+            for u, count in ((-3.83, 2), (3.2, 4)):
+                face(m, e, u - count * 0.54, u + count * 0.54, y, y + 1.94, 0.06, "73919a")
+                if not m.lod:
+                    for j in range(count + 1):
+                        e.box(m, u + (j - count / 2) * 1.08, y + 0.97, 0.11, 0.09, 1.94, 0.14, "deded8")
+                    for level in (y, y + 1.94):
+                        e.box(m, u, level, 0.1, count * 1.08 + 0.08, 0.08, 0.19, "d9d9d4")
+        e.box(m, -0.67, 1.82, -0.76, 2.24, 16.1, 2.54, "ced0cc")
+        e.box(m, -0.67, 9.91, -0.76, 2.33, 0.13, 2.61, "92999b")
+        e.box(m, 0, 8.12, 0.08, 12.42, 0.48, 0.24, "949d9f")
+        if not m.lod:
+            for j in range(1, 10):
+                e.box(m, -0.67, j * 0.95, 0.51, 2.23, 0.024, 0.04, "8f9290")
+            e.box(m, 1.56, 0.75, 0.16, 2.14, 1.24, 0.19, "405572")
+            lettering(m, e, "41", 1.56, 0.78, 0.28, 0.44, "f1ecdc")
     if m.n == "47":
-        m.slab(-7, h / 2 - 3, 4.6, 4.4, h + 8, 3.6, "a19d94")
-        row(m, local(m, -7, 6.42), 0, 0, [], "strip")
-        for j in range(m.count):
-            m.slab(-7, 1.9 + 3.6 * j, 6.42, 0.7, 1.7, 0.1, "5a6e76")
+        # The observation hall has a concrete fin at the south end,
+        # deep bands of silver sash on the road side, and a solid stair bay.
+        m.slab(-7, h / 2 - 3, 4.6, 4.4, h + 8, 3.6, "b8b4aa")
+        m.slab(-11.3, 3.64, 0.21, 1.56, 19.4, 0.39, "bab9b0")
+        for f, left, right, pitch in (
+            (local(m, 0, 6.3), -4.86, 10.72, 1.36),
+            (local(m, -11.28, 0, "x", -1), -5.86, -0.37, 1.14),
+            (local(m, -11.28, 0, "x", -1), 0.69, 5.87, 1.22),
+        ):
+            width = right - left
+            for k in range(3):
+                y = k * 3.7
+                end = right if k or width < 10 else 5.1
+                face(m, f, left, end, y + 0.6, y + 3.13, 0.05, "718993")
+                if m.lod:
+                    continue
+                for level in (0.59, 2.68, 3.14):
+                    f.box(m, (left + end) / 2, y + level, 0.13, end - left, 0.1, 0.19, "c6cbca")
+                count = round((end - left) / pitch)
+                for j in range(count + 1):
+                    f.box(m, left + j * (end - left) / count, y + 1.87, 0.19, 0.09, 2.59, 0.24, "d2d5d1")
+                f.box(m, (left + right) / 2, y + 3.55, 0.24, width + 0.16, 0.46, 0.62, "c7c9c6")
+            if not m.lod:
+                for u in (left, right):
+                    f.box(m, u, 7.75, 0.29, 0.19, 8.34, 0.71, IVORY)
+        if not m.lod:
+            for x in (-8.56, -5.47):
+                m.slab(x, 1.26, 6.64, 0.95, 0.83, 0.62, "858885")
+                m.slab(x, 1.26, 6.99, 0.79, 0.65, 0.1, "484e4e")
+            for i in range(3):
+                m.slab(-7, 1.9 + 3.6 * i, 6.42, 0.7, 1.7, 0.1, "5a6e76")
     m.entry()
 
 
@@ -884,7 +985,7 @@ def living(m):
     brick, grey, court = "a9775d", "b5b3ad", 8.9
     top = court + 21.7
     left = m.p.intersection(m.rect(-11.6, -20, 24, 40))
-    right = m.p.difference(m.rect(-11.6, -20, 24.02, 40))
+    right = m.p.difference(m.rect(-11.6, -20, 24, 40))
     for p, wall in ((left, brick), (right, grey)):
         m.block(p, -9, 7.76, "a59c90")
         m.block(p.difference(m.cut), 7.76, 12.55, wall)
@@ -913,15 +1014,22 @@ def living(m):
                 else:
                     spots = [((i + 0.5) * w, w - 0.7) for i in range(n)]
                 if k == len(levels) - 1:
-                    spots = evenly(e.w, 2.6, 0.95)
+                    if wall == brick:
+                        spots = evenly(e.w, 4.6, 0.79, 2, 0.22)
+                    else:
+                        spots = evenly(e.w, 3.6, 2.98)
                 row(m, e, y + 1, 1.75, spots, "teal")
                 if not m.lod and y > court:
                     for d in (0.55, 2.95):
                         e.box(
                             m, e.w / 2, y + d, 0.05, e.w, 0.16, 0.12, "d2c9ba" if wall == brick else "9b9b97"
                         )
-    f = local(m, -6, -10.7)
-    lettering(m, f, "222", 0, top - 0.95, 0.16, 1.1, "2f5f9a")
+    f = local(m, -18.96, -10.7)
+    if not m.lod:
+        # Leave a clear brick band between the top window pairs and the coping.
+        lettering(m, f, "222", 0, top - 0.45, 0.23, 0.77, "2864b2")
+        for j in range(1, 5):
+            f.box(m, -4.04 + j * 4.68, 21.45, 0.11, 0.14, 17.8, 0.25, "b99882")
     m.entry(5.5)
 
 

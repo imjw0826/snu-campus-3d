@@ -2,6 +2,8 @@
 Local x follows the long survey axis unless the recorded box is rotated (30, 35).
 """
 
+import itertools
+
 import shapely as geo
 from detail import glazing, lettering
 from mesh import Mesh, Wall, color, edges
@@ -522,6 +524,16 @@ def humanities(m):
             for y in (13.6, 18.6):
                 face(m, side, 1, 1.5, y, y + 1.1, 0.03, "4a5a60")
             m.slab(-31.6, 16.9, 9.6, 3.2, 0.2, 2, "e4e6e4")
+        if not m.lod:
+            # The pond gable carries the building number high on its corner.
+            gable_end = max(
+                (e for e in edges(m.p) if -e.s * m.axis.c + e.c * m.axis.s > 0.98), key=lambda e: e.w
+            )
+            lettering(m, gable_end, "1", 1.45, 13.84, 0.15, 0.86, "ede8db")
+            for y in (3.9, 7.8, 11.7):
+                for v in (0.44, 1.87, 3.24):
+                    m.slab(31.3, y + 1.52, v, 0.14, 2.33, 0.087, "c3c3ba")
+                m.slab(31.3, y + 2.1, 1.87, 0.15, 0.09, 2.86, "c3c3ba")
         # n-b34f3844: three narrow landings on the solid pond gable.
         for y in (3.9, 7.8, 11.7):
             m.slab(31.41, y, 1.9, 2.23, 0.28, 3.88, LIME)
@@ -935,6 +947,15 @@ def studios(m):
     m.block(base, -8, 4.56, wall)
     if n in ("52", "52-1") and not m.lod:
         for e in edges(base):
+            if 5 < e.w < 12:
+                # Several returns are shorter than a shutter bay. Preserve
+                # the opening behind the pier and leave the door path clear.
+                for u in (e.w * 0.27, e.w * 0.73):
+                    if geo.Point(e.xy(u)).distance(geo.Point(m.door)) < 5.4:
+                        continue
+                    face(m, e, u - 1, u + 1, 1.06, 3.38, 0.07, "697b79")
+                    e.box(m, u, 2.22, 0.11, 0.08, 2.34, 0.12, "453d37")
+                    e.box(m, u, 2.66, 0.11, 2, 0.08, 0.12, "453d37")
             if e.w < 12:
                 continue
             face(m, e, 1, 5, 0.05, 3.57, 0.07, "797977")
@@ -990,7 +1011,26 @@ def studios(m):
         u = min(max(geo.LineString([e.xy(0), e.xy(e.w)]).project(at), 3), e.w - 3)
         entry(m, Wall(*e.xy(u), e.c, e.s), 2.6, sign=False)
         if not m.lod:
+            # Narrow projecting brick pilasters with regularly spaced vents.
+            for side in edges(p.simplify(0.23)):
+                if side.w < 8:
+                    continue
+                pos = 1.74
+                side.box(m, pos, 8.06, 0.11, 0.71, 7.06, 0.36, wall)
+                for j in range(9):
+                    face(m, side, pos - 0.08, pos + 0.08, 4.97 + j * 0.73, 5.09 + j * 0.73, 0.31, "362f2a")
+                if n == "52-1" and side.w > 15 and -side.s > 0.65:
+                    lettering(m, side, n, side.w - 2.05, h - 0.78, 0.14, 0.65, "e4ddd3")
+        if not m.lod:
             m.doors.append(e.pt(u, 0, 0.2))
+            for sign in (-1, 1):
+                c = u + sign * 2.22
+                if 0.75 < c < e.w - 0.75:
+                    face(m, e, c - 0.62, c + 0.62, 1.21, 3.26, 0.08, "738686")
+                    e.box(m, c, 2.53, 0.13, 1.26, 0.08, 0.11, "3d3430")
+            e.box(m, u, 3.44, 0.13, 3.63, 0.24, 0.49, "634e42")
+            for side in (-1, 1):
+                e.box(m, u + side * 1.48, 1.71, 0.08, 0.17, 3.42, 0.35, "67534b")
     elif n not in ("50", "54"):
         m.entry()
 
@@ -1014,7 +1054,7 @@ def utilities(m):
     if n == "15-1":
         # web-google-01 looks at the wall towards the road: a two-storey porch on
         # tall white columns around the passage, a car deck under its left half.
-        from punched import local, row
+        from punched import local
 
         white, porch = "dadbd6", m.rect(-30, -0.8, 7, 21.6)
         front = local(m, -31.62, 0, "x", -1)
@@ -1042,10 +1082,40 @@ def utilities(m):
         for u in (-7.4, 7):
             for i in range(4):
                 front.box(m, u + (i - 1.5) * 1.55, 12, 0.02, 0.6, 2.7, 0.6, "4a565a")
-        row(m, front, 2.4, 1.7, [(-17.6, 10.6)], "strip")
-        front.box(m, -17.6, -0.1, 0.03, 10.6, 2.9, 0.1, "33383a")
+        # Fit the parking strip to the slightly skewed wall. The signed
+        # coordinates here are relative to the porch, not a full wall edge.
+        edge = min(
+            edges(m.p),
+            key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(geo.Point(front.xy(-17.6))),
+        )
+        px, pz = front.xy(-17.6)
+        offset = (px - edge.x) * edge.c + (pz - edge.z) * edge.s
+        parking = Wall(*edge.xy(offset), edge.c, edge.s)
+        face(m, parking, -5.3, 5.3, 1.54, 4.15, 0.06, "4d676f")
+        if not m.lod:
+            for j in range(8):
+                parking.box(m, -5.3 + j * 10.6 / 7, 2.84, 0.11, 0.09, 2.62, 0.16, "b5bdbc")
+            parking.box(m, 0, 1.49, 0.17, 10.91, 0.17, 0.44, white)
+            for j in range(1, 6):
+                front.box(m, 0.5, 5.42 + j * 0.53, -4.95, 5.52, 0.05, 0.12, "849696")
+            for j in range(4):
+                front.box(m, -2.28 + j * 1.85, 7.02, -4.93, 0.09, 3.3, 0.13, white)
+            for j in range(4):
+                face(m, parking, -8.4, 43.1, 9.8 + j * 1.22, 9.83 + j * 1.22, 0.024, "c7c9c6")
+            for j in range(21):
+                u = -7.9 + 2.52 * j
+                face(m, parking, u, u + 0.026, 8.83, 14.64, 0.028, "c7c9c6")
+            # Raised glass stair head and setback return behind the right parapet.
+            m.slab(-19.5, 17.08, 18.4, 7.8, 4.86, 8.4, "b7c0c1")
+            m.slab(-19.5, 19.57, 18.4, 8.1, 0.16, 8.7, white)
+            m.slab(-23.45, 15.97, 18.4, 0.13, 2.58, 8.21, "7b939e")
+            for j in range(6):
+                m.slab(-23.54, 15.97, 14.33 + j * 1.63, 0.12, 2.58, 0.08, white)
+            for j in range(2):
+                m.slab(-23.54, 17.32 + j * 1.05, 18.4, 0.11, 0.07, 8.38, white)
+        parking.box(m, 0, -0.1, 0.03, 10.6, 2.9, 0.1, "33383a")
         for i in range(4):
-            front.box(m, -22.7 + i * 3.4, -0.1, 0.1, 0.34, 3, 0.2, "c9cbc7")
+            parking.box(m, -5.1 + i * 3.4, -0.1, 0.1, 0.34, 3, 0.2, "c9cbc7")
         for e in edges(m.p):
             if e.w > 3:
                 e.box(m, e.w / 2, 15.2, -0.12, e.w, 1.1, 0.05, "8fccbb")
@@ -1129,15 +1199,21 @@ def institutes(m):
             if e.w < 0.4:
                 continue
             if n == "57" and k == m.count - 1:
+                from punched import porthole
+
                 count = max(1, round(e.w / 3.88))
                 for i in range(count):
                     a, b = i * e.w / count, (i + 1) * e.w / count
-                    u, v = (a, b) if i % 2 else (b, a)
+                    if not m.lod and e.w > 12:
+                        center = 0.73 * a + 0.27 * b
+                        m.instance("round57", porthole, e, center, y + 3.04, 0.08, 0.76, 0.76)
+                        face(m, e, a + 0.06, b - 0.06, y + 0.34, y + 1.27, 0.1, "7193ad")
+                        e.box(m, a, y + 2.05, 0.12, 0.1, 4.1, 0.28, "a4acb2")
                     m.quad(
-                        e.pt(u, y + 0.26, 0.07),
-                        e.pt(v, y + 0.26, 0.07),
-                        e.pt(v, y + 3.92, 0.07),
-                        e.pt(v, y + 3.92, 0.07),
+                        e.pt(a, y + 0.26, 0.07),
+                        e.pt(b, y + 0.26, 0.07),
+                        e.pt(b, y + 3.92, 0.07),
+                        e.pt(b, y + 3.92, 0.07),
                         "657ea1" if i % 3 else "8297bb",
                     )
                 continue
@@ -1169,14 +1245,31 @@ def institutes(m):
         m.slab(-13, h + 2.1, 10.05, 21, 1.23, 0.15, "578a8f")
         m.slab(-13, h + 3.09, 4, 23, 0.26, 13, LIME)
     if n == "57":
-        arc = geo.Polygon(
-            [m.axis.xy(x, 8.8 + 4.24 * (1 - (x / 18) ** 2)) for x in range(-18, 19, 3)]
-            + [m.axis.xy(18, 7), m.axis.xy(-18, 7)]
-        )
-        m.block(arc, 3.84, 10.2, "d8d9d1", "b3b4b2")
-        for e in edges(arc):
-            if e.w < 4:
-                face(m, e, 0, e.w, 6.69, 7.99, 0.054, "68868f")
+        # The convex lecture hall faces the southwest road. Two broken
+        # ribbons follow the curve above a shaded, column-supported base.
+        west = max(edges(p), key=lambda e: e.w)
+        center = Wall(*west.xy(west.w / 2), west.c, west.s)
+        count = 8 if m.lod else 16
+        section = [
+            (i * 26 / count - 13, 0.31 + 4.1 * (1 - (2 * i / count - 1) ** 2)) for i in range(count + 1)
+        ]
+        arc = geo.Polygon([center.xy(x, d) for x, d in [(-13, -0.3), *section, (13, -0.3)]])
+        m.block(arc, 3.84, 12.03, "d8d9d1", "b3b4b2")
+        for j, ((x, z), (X, Z)) in enumerate(itertools.pairwise(section)):
+            a, b = center.xy(x, z), center.xy(X, Z)
+            w = ((X - x) ** 2 + (Z - z) ** 2) ** 0.5
+            e = Wall(*a, (b[0] - a[0]) / w, (b[1] - a[1]) / w, w)
+            if j in (0, count - 1):
+                continue
+            for y in (5.37, 9.47):
+                gap = 0.49 if not m.lod and j in (4, 8, 12) else 0.04
+                face(m, e, gap, w - 0.04, y, y + 1.28, 0.056, "718890")
+                if not m.lod:
+                    e.box(m, w / 2, y - 0.04, 0.06, w, 0.11, 0.22, "c5c7c2")
+                    e.box(m, w / 2, y + 0.64, 0.08, 0.06, 1.28, 0.07, "acb5b6")
+        if not m.lod:
+            for u in (-8.4, 0, 8.4):
+                center.box(m, u, -0.07, 2.06, 0.91, 7.88, 0.98, LIME)
         m.block(p.buffer(1.25, join_style=2, mitre_limit=1.3), h, h + 0.49, LIME, "939d9c")
     m.entry()
 
