@@ -4,6 +4,7 @@ import itertools
 from math import cos, pi, sin
 
 import shapely as geo
+from detail import lettering
 from elevations import ROOF, face
 from mesh import Mesh, Wall, edges
 
@@ -110,6 +111,9 @@ def engineering28(m):
     front = min(edges(m.p), key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(geo.Point(m.door)))
     wide = front.w - 4
     hall = (front, 2.6 + wide / 2, wide, -0.6, 3.35, 1.3)
+    # Glass storey well inside the pilotis, its corners rounded.
+    core = m.p.buffer(-2.6).intersection(rect(*low).buffer(-3.6)).buffer(-3).buffer(3, quad_segs=3)
+    # The piloti floor is one level all round; the pavement outside is graded to it.
     m.block(m.p, -9, -0.6, "a9a8a2")
     carved(m, m.p, -0.6, deck, [hall], STONE, roof="b3b1a9")
     door = (f.x - front.x) * front.c + (f.z - front.z) * front.s
@@ -121,13 +125,11 @@ def engineering28(m):
     for e in edges(m.p):
         if e.w > 7 and e.s * a.c - e.c * a.s != 0 and (e.c * a.c + e.s * a.s) > -0.5:
             e.box(m, e.w / 2, deck + 0.5, -0.2, e.w - 0.4, 1.0, 0.3, STONE)
-    # Glass storey well inside the pilotis, its corners rounded.
-    core = m.p.buffer(-2.6).intersection(rect(*low).buffer(-3.6)).buffer(-3).buffer(3, quad_segs=3)
     m.block(core, deck, soffit, PANE, underside=False)
     for e in edges(core) if not m.lod else ():
         n = max(1, round(e.w / 1.55))
         for i in range(n):
-            e.box(m, i * e.w / n, (deck + soffit) / 2, 0.03, 0.08, soffit - deck, 0.12, "343a3c")
+            e.box(m, i * e.w / n, (deck + soffit) / 2, 0.05, 0.08, soffit - deck, 0.12, "343a3c")
         e.box(m, e.w / 2, 6.3, 0.03, e.w, 0.07, 0.12, "343a3c")
     u0, u1, d0, d1 = low
     solid = m.p.buffer(-0.5)
@@ -192,6 +194,7 @@ def engineering28(m):
     panes(m, street, -4.1, 15.3, 14.4, 17.3, 0.65, 1.0, transom=15.3)
     panes(m, east, 5.85, 7.35, y0, y1, 0.38, 1.5, transom=15.1)
     panes(m, west, -6.5, 6.5, 14.9, 17.3, 0.65, 1.3, transom=15.7)
+    lettering(m, east, "28", -9.9, 16.4, 0.1, 1.5, "2f4fa3")
     # Roof frame over the plant, seen above the slits.
     for u in range(-18, -5, 3):
         m.span((u, roof, 5.6), (u, roof + 1.7, 5.6), 0.14, 0.14, "4b4e50")

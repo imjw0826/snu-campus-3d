@@ -441,6 +441,15 @@ def accents(m):
                     if abs(j - e.w / 2) < 4.58:
                         continue
                     e.box(m, j, 7.4, 0.66, 0.73, 14.8, 1.62, "d3c9b9")
+                    if not m.lod and j + 6 < e.w and abs(j + 3 - e.w / 2) > 4.58:
+                        # Grey brick parts the upper lights into two; below them
+                        # each bay keeps one narrower, deeper opening.
+                        for k in (1, 2):
+                            y = 4.08 + 3.507 * k + 1.75
+                            e.box(m, j + 3, y, 0.1, 1.5, 3.1, 0.3, "77716c")
+                            for s in (-2.3, 2.3):
+                                e.box(m, j + 3 + s, y, 0.1, 0.7, 3.1, 0.3, "77716c")
+                        e.box(m, j + 1.1, 5.85, 0.5, 0.36, 3.1, 1.1, "d3c9b9")
     elif n == "65":
         # web-naver-01: a deep dark porch under a ribbed metal band, stone on its
         # left, and the plum panel wall of the hall above.
@@ -478,6 +487,7 @@ def roadside_science(m):
     m.block(m.p.difference(cut), -10, 7.25, "bcb9b6")
     m.block(m.p, 7.25, 25.7, "b98b70", "787b75")
     porch = geo.Point(-311.7 - m.x, 31.5 - m.z)
+    way500 = geo.Point(-302.1 - m.x, 82 - m.z)
     for e in edges(m.p):
         if e.w < 3:
             continue
@@ -497,6 +507,7 @@ def roadside_science(m):
             if (
                 m.cut.intersects(geo.Point(e.xy(j)).buffer(0.94))
                 or geo.Point(e.xy(j)).distance(geo.Point(-322 - m.x, 54 - m.z)) < 4.5
+                or geo.Point(e.xy(j)).distance(way500) < 3.2
             ):
                 continue
             m.beam(e.pt(j, -0.55, 1.53), e.pt(j, 7.27, 0.47), 0.95, 0.73, "c2bdb5")
@@ -504,7 +515,11 @@ def roadside_science(m):
                 continue
             u = j + pitch / 2
             for y, h in ((1.85, 1.48), (4.55, 0.68)):
-                if y < 3 and geo.Point(e.xy(u)).distance(porch) < 3:
+                if (
+                    geo.Point(e.xy(u)).distance(way500) < 5.5
+                    or y < 3
+                    and geo.Point(e.xy(u)).distance(porch) < 3
+                ):
                     continue
                 face(m, e, u - 2.61, u + 2.61, y - h / 2, y + h / 2, 0.03, "454a4c")
                 if not m.lod:
@@ -524,6 +539,14 @@ def roadside_science(m):
         f.box(m, -3.2 + i * 1.28, 0.8, 0.08, 0.09, 4.2, 0.12, "8d9694")
     f.box(m, 0, 3, 0.45, 6.7, 0.24, 0.9, "c2bdb5")
     entry(m, f, 2.56, sign=False, grade=-1.15)
+    # Main way into 500 from the eastern road, through this link. Place estimated.
+    east = frontage(m, -302.1, 82, 6)
+    face(m, east, -2.9, 2.9, 0.2, 4.6, 0.06, "35424a")
+    for u in (-2.9, -1.75, 1.75, 2.9):
+        east.box(m, u, 2.8, 0.1, 0.1, 3.4, 0.14, "8d9694")
+    east.box(m, 0, 4.55, 0.7, 6.6, 0.28, 1.5, "c2bdb5")
+    entry(m, east, 3.2, depth=-0.12, verified=True, sign=False, grade=1.3)
+    lettering(m, east, "500", 0, 4.98, 0.6, 0.5, "4a4e50")
     # Warning stripes along both sides of the one-way ramp.
     for x in (-40.77, -31.23):
         for y, tint in ((-0.9, "d9a63a"), (-0.74, "4a3a34")):

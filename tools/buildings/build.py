@@ -280,7 +280,7 @@ def palette(n, b):
         "142",
         "143",
     ):
-        return "brick", "93594b" if n in ("58", "109") else "805648", "d5cec0"
+        return "brick", "5a362f" if n == "58" else "93594b" if n == "109" else "805648", "d5cec0"
     if n.isdigit() and 900 <= int(n) < 940:
         k = int(n)
         if k < 919:
@@ -1226,7 +1226,12 @@ def kwanjeong(m):
     gallery = m.rect(-20, -0.2, 48.2, 12.8)
     screen = m.rect(13, 0, 18, 10.2)
     podium = m.rect((61 + south - 1.2) / 2, -0.2, south - 62.2, 10.6).difference(m.cut.buffer(0.4))
-    for p, h in ((pier, 18), (screen, 14), (podium, soffit)):
+    # web-naver-02: the lower doors stand inside a square hole in the dark stone.
+    mouth = Wall(*m.axis.xy(72.6, 5.1), m.axis.c, m.axis.s)
+    from carving import carved
+
+    carved(m, podium, -11, soffit, [(mouth, 0, 9.4, -8.75, -4.15, 1.7)], granite, roof=granite)
+    for p, h in ((pier, 18), (screen, 14)):
         m.block(p, -11, h, granite)
     m.block(gallery, -11, 1.1, granite)
     m.facade(gallery, 1.1, 9.2, 2, "glass", "568c90", dark)
@@ -1360,7 +1365,18 @@ def kwanjeong(m):
             if e.w < 3:
                 continue
             for k in range(1, int((h + 9) / 1.8)):
-                e.box(m, e.w / 2, h - k * 1.8, 0.012, e.w, 0.05, 0.03, "565451")
+                y = h - k * 1.8
+                gap = (mouth.x - e.x) * e.c + (mouth.z - e.z) * e.s
+                if (
+                    p is podium
+                    and geo.Point(e.xy(gap)).distance(geo.Point(mouth.x, mouth.z)) < 0.2
+                    and y < -4.1
+                ):
+                    # The courses stop at the jambs of the lower doorway.
+                    for l, r in ((0, gap - 4.7), (gap + 4.7, e.w)):
+                        e.box(m, (l + r) / 2, y, 0.012, r - l, 0.05, 0.03, "565451")
+                    continue
+                e.box(m, e.w / 2, y, 0.012, e.w, 0.05, 0.03, "565451")
     end = Wall(*m.axis.xy(-51.1, 0), -m.axis.s, m.axis.c)
     for y in (5.2, 8.7, 12.2):
         for u in (-1.6, -0.8, 0, 0.8, 1.6):
@@ -1368,23 +1384,28 @@ def kwanjeong(m):
     # Splayed opening of the lower entrance, with the raised name stone.
     f = Wall(*m.axis.xy(72.6, 5.1), m.axis.c, m.axis.s)
     ground = -8.75
-    f.box(m, 0, ground + 2.35, 0.03, 9.4, 4.7, 0.1, "2e3130")
-    for u, w in ((-4.9, 0.7), (4.6, 0.5)):
-        f.box(m, u, ground + 2.4, 0.34, w, 4.8, 0.8, "5c5a57")
-    f.box(m, -0.1, ground + 4.95, 0.34, 10.3, 0.5, 0.8, "5c5a57")
+    for u, w in ((-5.0, 0.6), (5.0, 0.6)):
+        f.box(m, u, ground + 2.4, 0.1, w, 4.8, 0.4, "4f4d4a")
+    f.box(m, 0, ground + 4.85, 0.1, 10.6, 0.5, 0.4, "4f4d4a")
+    outer, f = f, Wall(*f.xy(0, -1.6), f.c, f.s)
+    m.quad(
+        *(outer.pt(u, ground + 0.02, d) for u, d in ((-4.7, 0.3), (4.7, 0.3), (4.7, -1.7), (-4.7, -1.7))),
+        "8a8883",
+    )
     for u in (-3.2, 0, 3.2):
         glazing(m, Wall(*f.xy(u), f.c, f.s), 3.1, ground, 0.16)
-    f.box(m, 0, ground + 3.05, 0.2, 9.2, 0.12, 0.2, "c3c5c2")
+    f.box(m, 0, ground + 3.05, 0.2, 9.3, 0.12, 0.2, "c3c5c2")
     # web-naver-02 has an exhibition banner here; model the fanlight behind it.
-    face(m, f, -4.4, 4.4, ground + 3.15, ground + 4.6, 0.12, "5b7684")
+    face(m, f, -4.6, 4.6, ground + 3.15, ground + 4.55, 0.12, "34474f")
     for u in (-3.2, 0, 3.2):
-        f.box(m, u, ground + 3.85, 0.17, 0.09, 1.5, 0.1, "c3c5c2")
+        f.box(m, u, ground + 3.85, 0.17, 0.09, 1.4, 0.1, "8b9090")
+    m.doors.append(f.pt(0, ground, 0.2))
+    f = outer
     f.box(m, -7.4, ground + 3.2, 0.1, 2.6, 0.95, 0.16, "4c4a45")
     lettering(m, f, "관정도서관", -7.4, ground + 3.35, 0.2, 0.36, "c7a45c")
     lettering(m, f, "KWANJEONG", -7.4, ground + 2.95, 0.2, 0.18, "c7a45c")
     f.box(m, 7.6, ground + 1.3, 1.5, 3, 2.7, 0.45, "5c5a57")
     lettering(m, f, "관정관", 7.6, ground + 2, 1.74, 0.62, "d5d2ca")
-    m.doors.append(f.pt(0, ground, 0.2))
     f = Wall(*m.axis.xy(-40, -6.66), -m.axis.c, -m.axis.s)
     entry(m, f, 5, depth=-0.3, sign=False)
 
@@ -1562,6 +1583,112 @@ def link(m, other):
     passage(m, p, min(3.6, Model(records[other], True).grade() - m.grade()))
 
 
+def north58(m):
+    """058/web-naver-01, web-google-02: unbroken dark brick, a parapet that drops
+    at the bay, a tower over the left end, and one folded bay between small lights
+    under white hoods."""
+    from elevations import face
+
+    brick, glass, hood = "4f2f29", "4f8d90", "e4e3dc"
+    f = Wall(*m.axis.xy(17, -42.3), -m.axis.c, -m.axis.s)
+    # u runs right as seen from the square; the porch is centred on 0.
+    f.box(m, -9.0, 11.95, 0.0, 17.6, 11.7, 0.9, brick)
+    f.box(m, 12.4, 11.45, 0.0, 25.2, 10.7, 0.9, brick)
+    for u, w in ((-13.85, 8.0), (17.45, 15.2)):
+        f.box(m, u, 2.9, 0.0, w, 6.5, 0.9, brick)
+    m.block(m.rect(28.6, -36.6, 12.4, 10.4), 16.65, 20.6, brick, "8d8a84")
+    f.box(m, -9.0, 17.86, 0.0, 17.8, 0.14, 1.0, "3b231f")
+    f.box(m, 12.4, 16.86, 0.0, 25.3, 0.14, 1.0, "3b231f")
+    if m.lod:
+        f.box(m, 0, 12.6, 0.8, 5, 2.9, 1.3, glass)
+        return
+    # Sparse lights: one left of the bay, pairs with hoods far right.
+    for u, y, w in ((-12.5, 11.4, 1.5), (9.2, 11.3, 1.2), (13.2, 11.3, 1.5), (15.1, 11.3, 1.5)):
+        face(m, f, u - w / 2, u + w / 2, y - 1.0, y + 1.0, 0.47, glass, (0.6, 0.7, 1.05, 0.95))
+        f.box(m, u, y - 1.04, 0.5, w + 0.1, 0.1, 0.14, "3c4a4c")
+        f.box(m, u, y + 0.35, 0.49, w, 0.06, 0.06, "2f3a3c")
+    for u, y in ((19.6, 11.3), (22.2, 11.3), (13.2, 7.6), (19.6, 7.6), (15.1, 2.2), (20.0, 2.2)):
+        face(m, f, u - 0.75, u + 0.75, y - 0.9, y + 0.9, 0.47, glass, (0.6, 0.7, 1.05, 0.95))
+        f.box(m, u, y + 0.3, 0.49, 1.5, 0.06, 0.06, "2f3a3c")
+    for u in (14.15, 20.9):
+        f.box(m, u, 12.5, 0.62, 4.4, 0.24, 0.5, hood)
+
+    def prism(u, lo, hi, half, out):
+        # Two panes meeting at a mullion that stands out from the wall.
+        tip, l, r = f.pt(u, lo, 0.45 + out), f.pt(u - half, lo, 0.45), f.pt(u + half, lo, 0.45)
+        rise = hi - lo
+        up = [(q[0], q[1] + rise, q[2]) for q in (tip, l, r)]
+        m.quad(l, tip, up[0], up[1], glass)
+        m.quad(tip, r, up[2], up[0], "3f7478")
+        for a, b in zip((tip, l, r), up, strict=True):
+            m.beam(a, b, 0.11, 0.11, "dfe2dd")
+        for y in (lo, (lo + hi) / 2, hi):
+            for s in (-1, 1):
+                m.beam(f.pt(u + s * half, y, 0.45), f.pt(u, y, 0.45 + out), 0.09, 0.09, "dfe2dd")
+        for y, t in ((lo - 0.3, 0.55), (hi + 0.25, 0.5)):
+            shape = [f.xy(u - half - 0.12, 0.4), f.xy(u + half + 0.12, 0.4), f.xy(u, 0.62 + out)]
+            m.block(geo.Polygon(shape), y - t / 2, y + t / 2, hood)
+
+    prism(0, 10.9, 13.7, 1.75, 1.7)
+    prism(0, 14.5, 17.3, 1.15, 1.2)
+    f.box(m, 0, 18.0, 0.5, 2.7, 0.9, 1.5, hood)
+    for s in (-1, 1):
+        for i in range(2):
+            u = s * (2.5 + i * 0.85)
+            face(m, f, u - 0.36, u + 0.36, 11.2, 13.2 - i * 0.5, 0.48, glass, (0.6, 0.7, 1.05, 0.95))
+        f.box(m, s * 3.25, 13.45, 0.72, 3.0, 0.4, 0.75, hood)
+    # The same motif, smaller, high on the tower.
+    t = Wall(*m.axis.xy(28.6, -41.85), -m.axis.c, -m.axis.s)
+    face(m, t, -1.0, 1.0, 17.9, 19.6, 0.06, glass, (0.6, 0.7, 1.05, 0.95))
+    t.box(m, 0, 19.8, 0.5, 2.7, 0.24, 1.1, hood)
+    from detail import lettering
+
+    lettering(m, f, "58", -15.4, 15.6, 0.52, 1.5, "d9d8d2")
+
+
+def cafe111(m, p):
+    """111/n-a7e2270c, web-google-01, web-naver-02: a brick end, a long shopfront
+    with its door near the open corner, and a white post under the raised floor.
+    The back wall is not photographed."""
+    from carving import cylinder
+    from elevations import face
+
+    steel, brick = "62696c", "7d5141"
+    m.block(p, -8, 0, "8d8a82")
+    room = m.rect(-1.0, -0.5, 13.8, 7.6)
+    m.block(room, 0, 3.65, "3c5358", underside=False)
+    m.block(m.rect(-6.5, 0, 2.85, 8.68), 0, 3.65, brick, underside=False)
+    m.block(p.buffer(0.45, join_style=2), 3.65, 4.05, steel)
+    m.facade(p, 4.05, 7.45, 1, "shop", "5b5049", "6f665d")
+    m.block(p.buffer(0.75, join_style=2), 7.45, 7.72, steel, "8f9290")
+    front = Wall(*m.axis.xy(0, 3.3), m.axis.c, m.axis.s)
+    if m.lod:
+        return
+    for e in edges(p):
+        for i in range(round(e.w / 1.0) + 1):
+            if i % 3 != 2:
+                e.box(m, min(i, e.w - 0.1), 5.75, 0.2, 0.09, 3.35, 0.26, "9a7352")
+        for k in range(5):
+            e.box(m, e.w / 2, 6.3 + k * 0.2, 0.27, e.w, 0.05, 0.12, "a98663")
+    for e in edges(room):
+        count = max(1, round(e.w / 1.25))
+        for i in range(count + 1):
+            e.box(m, i * e.w / count, 1.85, 0.04, 0.07, 3.6, 0.1, "2e3336")
+        for y in (0.1, 0.95, 2.55):
+            e.box(m, e.w / 2, y, 0.04, e.w, 0.07, 0.1, "2e3336")
+    # Thin sign board under the soffit; the tenant's name is left off.
+    front.box(m, 0.2, 3.2, 0.5, 8.6, 0.42, 0.12, "272523")
+    # The door stands forward of the glass, level with the terrace of the corner.
+    from precincts import entry
+
+    door = Wall(*m.axis.xy(4.5, 3.75), m.axis.c, m.axis.s)
+    face(m, door, -1.5, 1.5, 0, 3.6, -0.1, "2b3032")
+    entry(m, door, 2.5, depth=-0.05, verified=True, sign=False)
+    face(m, door, -1.25, 1.25, 3.02, 3.6, 0.16, "2b2624")
+    for x, z in ((7.2, 3.5), (7.2, -3.5)):
+        cylinder(m, m.axis.pt(x, 0, z), m.axis.pt(x, 3.68, z), 0.24, "dddcd6", 12)
+
+
 def halls(m):
     n = m.n
     p = m.p
@@ -1582,14 +1709,18 @@ def halls(m):
         m.slab(17, 3, -30.86, 19, 6, 0.46, "60858a")
         for x in range(9, 26, 2):
             m.slab(x, 2.84, -31.17, 0.12, 5.62, 0.2, white)
-        portal(m, 17, -31.42, (0, -1), 0, 6)
+        portal(m, 17, -31.42, (0, -1), 0, 5)
+        # Dark brick closes the porch left of the glass, with a notice board on it.
+        m.slab(23.4, 3, -31.1, 6.4, 6, 0.5, "41261f")
+        if not m.lod:
+            m.slab(23.2, 1.9, -31.4, 3.4, 1.3, 0.12, "3a3f42")
         m.slab(17, 0.01, -37.5, 17.6, 0.18, 13, "a76e5b")
         for x in range(9, 26, 2):
             m.slab(x, 0.112, -37.5, 0.075, 0.04, 13, "d4b7a3")
         for z in range(-44, -30, 2):
             m.slab(17, 0.112, z, 17.6, 0.04, 0.074, "d4b7a3")
         for s in (-1, 1):
-            m.slab(17 + s * 9.34, 2.94, -36, 1, 6, 12, "7d4942")
+            m.slab(17 + s * 9.34, 2.94, -36, 1, 6, 12, "472a25")
         if not m.lod:
             from detail import lettering
 
@@ -1610,22 +1741,7 @@ def halls(m):
         if m.lod:
             for x in (10, 24):
                 m.slab(x, -0.45, -42, 0.76, 13.1, 0.76, white)
-        m.slab(17, 11.45, -42.25, 27, 9.9, 0.8, "905044")
-        for u in (5.9, 28.1):
-            m.slab(u, 10.8, -42.71, 1.6, 2.76, 0.2, "57807c")
-        for y in (11, 15.5):
-            m.slab(17, y, -42.85, 7, 2.52, 0.57, "659999")
-            for s in (-1, 1):
-                m.box(
-                    *m.axis.pt(17 + s * 1.04, y, -43.52),
-                    2.46,
-                    2.62,
-                    0.28,
-                    "76a9ac",
-                    cos(m.b["box"]["angle"] + s * 0.52),
-                    sin(m.b["box"]["angle"] + s * 0.52),
-                )
-            m.slab(17, y + 1.4, -43, 7.6, 0.18, 2.2, white)
+        north58(m)
     elif n == "16":
         low = p.intersection(m.rect(61, 0, 66, 100))
         high = p.difference(low)
@@ -1731,15 +1847,7 @@ def halls(m):
                 )
         m.entry(9)
     elif n == "111":
-        m.base(p, 3.65, 1.14)
-        m.block(p.buffer(0.36, join_style=2), 3.65, 4, stone)
-        m.facade(p, 4, 7.45, 1, "shop", "765345", "ae9b80")
-        for e in edges(p):
-            e.box(m, e.w / 2, 7.58, 0, e.w + 1, 0.23, 1.4, white)
-            for i in range(round(e.w / 2)):
-                e.box(m, i * 2, 5.72, 0.32, 0.17, 3.46, 0.38, "956e50")
-        m.slab(-5, 1.51, 0, 4, 4.3, 7, "8a5e49")
-        m.entry(3.6)
+        cafe111(m, p)
     elif n in ("916", "917"):
         # Stepped shoulders on opposite sides of the recessed balcony stack.
         m.base(p, 4.1, 0.6)
