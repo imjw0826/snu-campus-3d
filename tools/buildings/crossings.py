@@ -24,6 +24,8 @@ def service(m, streets):
     p = p.simplify(0.08).intersection(m.rect(0, 0, 17, 7))
     m.block(p, -8, 3.06, "9a9589", "70716c")
     m.block(p, 3.06, 3.26, "817f77", "767974")
+    e = max(edges(p), key=lambda e: e.w)
+    lettering(m, e, "120", e.w / 2, 2.25, 0.06, 0.38, "eee6d9")
 
 
 def screen():

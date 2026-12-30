@@ -29,6 +29,10 @@ def grandstand(m):
             y = -6 + (i + 1) * 0.17
             m.slab(13.06 * s, (y - 8) / 2, 5.5 - 0.287 * i, 2.02, y + 8, 0.31, "c6c1b7")
         m.span((14 * s, -5, 5.6), (14 * s, 1.8, -5.7), 0.08, 0.09, GLASS)
+    from detail import lettering
+    from mesh import Wall
+
+    lettering(m, Wall(*m.axis.xy(0, -5.5), -m.axis.c, -m.axis.s), "149", 0, 0.71, 1.05, 0.19, "3c4241")
     m.slab(0, 0.72, -5.51, 28, 0.28, 2, IVORY)
     for x in range(-12, 13, 4):
         m.slab(x, -2.2, 4.3, 0.085, 2.23, 0.085, GLASS)
@@ -58,7 +62,7 @@ def learning(m):
             m.slab(x + i, 9.25, -30.99, 0.087, 12.8, 0.13, "c3d3c7")
     for y in (3, 7.3, 11.5, 15.68):
         m.slab(-4.5, y, -31.06, 30, 0.19, 0.38, IVORY)
-    stairs(m, 0, -36, 10, 1.36, 4.65)
+    stairs(m, 0, -34, 8.7, 1.36, 2.65)
     m.slab(0, 0.64, -30.93, 11, 1.44, 1.58, IVORY)
     portal(m, 0, -31.38, (0, -1), 1.36, 7.8)
     m.slab(0, 5.02, -31.23, 13, 0.69, 3.6, "b6b8ae")
@@ -135,7 +139,7 @@ def research_park(m):
             m.block(m.rect(0, 0, 34, 33), y, y + 3.88, "40596a")
             for s in (-1, 1):
                 # Continuous curved reveal in the terracotta skin.
-                m.slab(s * 11.3, y + 1.94, 0, 13, 3.88, 35.5, "813c37")
+                m.slab(s * 11.3, y + 1.94, 0, 13, 3.88, 35.5, "684339")
                 segments = 1 if m.lod else 5
                 for j in range(segments):
                     f = i + (j + 0.5) / segments
@@ -147,7 +151,7 @@ def research_park(m):
                         4.82 - inner,
                         3.88 / segments,
                         35.5,
-                        "813c37",
+                        "684339",
                     )
                 for f in (-1, 1):
                     m.slab(s * (gap + 2.8), y + 1.94, 17.81 * f, 1.08, 3.62, 0.19, "617583")
@@ -155,7 +159,7 @@ def research_park(m):
                 m.slab(0, y, 0, 2 * gap, 0.15, 34, "b8b5a9")
         m.slab(0, 27.66, 0, 35.8, 0.28, 35.65, "857870")
     elif m.n == "942":
-        m.base(m.p, 4, 1.46, True)
+        m.base(m.p, 4, 1.46, False)
         m.facade(m.p, 4, 23.6, 5, "glass", "334c56", "536567")
         for x in (-26, -12, 21):
             m.slab(x, 12, -10.7, 6.14, 24.6, 14.6, "c8b69f")
@@ -163,18 +167,15 @@ def research_park(m):
             m.slab(12, 4 * i, -18.2, 8.7, 0.37, 3.4, "decdb7")
             m.slab(12, 4 * i + 0.68, -19.82, 8.72, 1.05, 0.19, "7b8f92")
         m.slab(18, 12.1, -12.6, 3.2, 24.7, 14.4, "cabbab")
-    else:
-        m.block(m.p, -8, 21.4, "d8d6ce", ROOF)
-        for e in edges(m.p):
-            if e.w < 4:
-                continue
-            for j in range(2, int(e.w) - 1, 3):
-                for k in range(5):
-                    e.box(m, j, 2.34 + k * 4.2, 0.07, 1.32, 2.03, 0.21, "56717d")
-        m.facade(m.rect(7, 13, 18, 7), 0, 20.65, 5, "glass", "658999", "9cb0ba")
-        m.slab(36, 4, 14, 18, 8, 10, "bdbaae")
-        m.facade(m.rect(36, 15, 16, 9), 8, 15.6, 2, "glass", "668f9b", "aabac4")
-        m.slab(36, 15.81, 15, 17, 0.45, 10, IVORY)
+    if m.n == "942":
+        from precincts import entry, frontage
+
+        f = frontage(m, 757, -619, 8)
+        f.box(m, 0, -0.45, -0.76, 7.1, 8.27, 1.84, "628188")
+        for j in range(-3, 4):
+            f.box(m, j, 1.63, 0.24, 0.084, 3.85, 0.16, "bdc8c7")
+        entry(m, f, 4.8, 0.34, depth=-0.31, grade=-4.47)
+        f.box(m, 0, -0.58, 1.27, 7.14, 0.38, 3.93, IVORY)
     if m.n != "942":
         m.entry(6)
 
@@ -209,11 +210,12 @@ def curtain(m):
         if e.w < 3:
             continue
         for k in range(5):
-            e.box(m, e.w / 2, 4.1 + 3.9 * k, 0.36, e.w + 0.35, 0.32, 0.89, IVORY)
+            e.box(m, e.w / 2, 4.1 + 3.9 * k, 0.36, e.w + 0.35, 0.32, 0.89, "42494a" if language else IVORY)
         if language:
             for i in range(1, int(e.w), 5):
-                e.box(m, i, 11.9, 0.45, 0.23, 15.9, 1, IVORY)
+                e.box(m, i, 11.9, 0.45, 0.23, 15.9, 1, "444b4d")
         elif e.w > 15:
+            e.box(m, e.w / 2, 2, -1.13, e.w - 0.3, 4, 0.36, "61808a")
             for i in range(int(e.w * 0.68)):
                 e.box(m, 1 + i * 0.54, 11.81, 0.65, 0.19, 15.78, 1.16, "984b3d")
     if language:
@@ -250,7 +252,6 @@ models = {
     "68": power,
     "945": research_park,
     "942": research_park,
-    "950": research_park,
     "139": metal_labs,
     "137-1": curtain,
     "143": curtain,
@@ -269,7 +270,6 @@ finishes = {
     "24": ("ribbon", "875748", "d6cfbf"),
     "43-1": ("ribbon", "745750", "b7b3a8"),
     "49": ("pier", "d7d8d4", "bfbfba"),
-    "139-1": ("ribbon", "967a68", "bba697"),
     "140": ("ribbon", "cfc9bd", "aaa9a6"),
     "142": ("brick", "bf836a", "a97565"),
     "924": ("pier", "795244", "95634d"),
@@ -293,7 +293,15 @@ def accents(m):
             for i in range(1, int(e.w) - 1, 2):
                 e.box(m, i, 9.5, 0.53, 0.37, 11.51, 1.37, "b48959")
             e.box(m, e.w / 2, 3.87, 0.69, e.w + 1, 0.46, 2.5, IVORY)
-        m.slab(0, h + 0.87, 0, 20, 0.56, 24, IVORY)
+        m.slab(0, h + 1.91, 0, 25, 0.41, 25, IVORY)
+        for side in (-1, 1):
+            m.slab(0, h / 2 + 1, side * 10.68, 13, h + 1.86, 1.37, "556f78")
+            if not m.lod:
+                for x in range(-44, 46, 4):
+                    if abs(x) < 8:
+                        continue
+                    for u in (-0.51, 0.51):
+                        m.slab(x + u, 9.52, side * 10.82, 0.81, 10.78, 0.57, "3f4547")
         for s in (-1, 1):
             m.slab(s * 8, 9.58, 0, 0.33, 11.69, 21.99, "674d40")
             for x in range(13, 46, 4):
@@ -324,16 +332,22 @@ def accents(m):
             m.slab(41.2, 2.5, z, 4.8, 1.4, 1.32, "8b8271")
             m.slab(41.2, 3.25, z, 4.65, 0.27, 1.21, "79835b")
     elif n == "140":
-        m.slab(21, 3.6, 6.8, 13, 0.59, 6, "b9b8ae")
+        m.block(geo.Point(m.axis.xy(21.9, 6.8)).buffer(5.42, quad_segs=7), 3.38, 3.9, "c5c7c2")
+        for e in edges(m.p):
+            if e.w > 14 and e.xy(e.w / 2)[1] < -4:
+                for j in range(2, int(e.w), 6):
+                    e.box(m, j, 10, 0.43, 0.22, 17, 0.73, "52738d")
+                for y in (4, 11.1, 18.35):
+                    e.box(m, e.w / 2, y, 0.46, e.w, 0.17, 0.78, "4d7593")
         for x in (16, 26):
             column(m, x, 8.7, 3.71, 0.28, IVORY)
-    if n in ("16", "25-1", "39", "49"):
+    if n in ("16", "25-1"):
         if n == "16":
             wing = m.p.intersection(m.rect(61, 0, 66, 100))
             for p, y in ((wing, 16.3), (m.p.difference(wing), 20.2)):
                 m.cap(p, y + 0.055, "798d76")
         else:
-            m.cap(m.p, (26.8 if n == "39" else h + 0.24) + 0.085, "758d78")
+            m.cap(m.p, h + 0.325, "758d78")
 
 
 def roadside_science(m):
@@ -357,7 +371,10 @@ def roadside_science(m):
                 for dx in (2, 4, 6):
                     if j + dx < e.w:
                         e.box(m, j + dx, 16.44, 0.193, 0.065, 18.5, 0.056, "8b827e")
-            if m.cut.intersects(geo.Point(e.xy(j)).buffer(0.94)):
+            if (
+                m.cut.intersects(geo.Point(e.xy(j)).buffer(0.94))
+                or geo.Point(e.xy(j)).distance(geo.Point(-322 - m.x, 54 - m.z)) < 4.5
+            ):
                 continue
             m.beam(e.pt(j, -0.55, 1.53), e.pt(j, 7.27, 0.47), 0.95, 0.73, "c2bdb5")
             if j + 6.4 > e.w or m.cut.intersects(geo.LineString([e.xy(j), e.xy(j + 6.4)])):
