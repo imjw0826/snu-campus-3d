@@ -5,6 +5,7 @@ import itertools
 import shapely as geo
 from detail import lettering
 from mesh import Mesh, Wall, edges
+from social import communication, dure
 
 IVORY = "dedbd0"
 ROOF = "898a80"
@@ -30,7 +31,7 @@ def window_bay():
     from elevations import face
 
     a, e = Mesh(), Wall(0, 0, 1, 0)
-    face(a, e, -0.4, 0.4, 0.06, 0.94, 0.09, "4d8580", (0.75, 1, 0.8, 0.45))
+    face(a, e, -0.4, 0.4, 0.06, 0.94, 0.09, "3d6b68", (0.75, 1, 0.8, 0.45))
     for x, w in ((0.04, 0.03), (-0.4, 0.03), (0.4, 0.03)):
         face(a, e, x - w / 2, x + w / 2, 0.04, 0.96, 0.12, "4b463d")
     face(a, e, -0.4, 0.4, 0.92, 1, 0.12, "4b463d")
@@ -45,6 +46,18 @@ def window_bay():
             "746b5d",
         )
     a.quad((-0.5, 0.02, 0), (0.5, 0.02, 0), (0.5, 0, 0.62), (-0.5, 0, 0.62), "a89f8d")
+    return a
+
+
+def band_rib():
+    """Concrete rib down the face of a parapet, under a window pier."""
+    a, e = Mesh(), Wall(0, 0, 1, 0)
+    from elevations import face
+
+    face(a, e, -0.12, 0.12, 0, 0.93, 0.17, "a39c8d", (0.95, 0.95, 0.8, 0.8))
+    for x in (-0.12, 0.12):
+        q = ((x, 0, 0), (x, 0, 0.17), (x, 0.93, 0.17), (x, 0.93, 0))
+        a.quad(*(q if x > 0 else q[::-1]), "827968")
     return a
 
 
@@ -89,47 +102,38 @@ def library(m):
     # parapet. Counted in web-naver-01 and n-589c483a.
     from elevations import face
 
-    skin = p.buffer(0.58, join_style=2)
+    # The parapets stand in front of the glass, with short ribs under every pier.
+    skin = p.buffer(0.62, join_style=2)
+    wall = p.buffer(-0.3, join_style=2)
     row, base, head = 4.1, 9.6, 23.5
-    m.block(p, base, head, "8a8272", ROOF)
-    for k in range(3):
-        m.block(skin, base + k * row, base + k * row + (1.6 if not k else 2.3), "b3ab98")
-    m.block(skin, base + 3 * row + 0.1, 25.1, "a69e8c", ROOF)
+    m.block(wall, base + 0.1, head, "7d7565", ROOF, underside=False)
+    bands = [(base, base + 1.6)] + [(base + k * row, base + k * row + 2.3) for k in (1, 2)]
+    for k, (lo, hi) in enumerate(bands):
+        m.block(skin, lo, hi, "979184", "858075", underside=k == 0)
+    m.block(skin, base + 3 * row + 0.1, 25.1, "857f72", ROOF)
     for e in edges(skin):
         if m.lod:
             for k in range(3):
                 y = base + k * row + (1.6 if not k else 2.3)
                 face(m, e, 0.5, e.w - 0.5, y, base + (k + 1) * row, -0.3, "4d8580")
             continue
-        # Rain streaks under every sill and down from the coping.
-        for lo, hi, tint, shade in (
-            (base, base + 1.6, "b9b19d", (0.95, 0.95, 0.76, 0.76)),
-            (base + row, base + row + 2.3, "bfb7a4", (1.02, 0.98, 0.74, 0.7)),
-            (base + 2 * row, base + 2 * row + 2.3, "bfb7a4", (1.02, 0.98, 0.7, 0.74)),
-            (base + 3 * row + 0.1, 25.1, "aea693", (1.04, 1, 0.6, 0.64)),
-        ):
-            mid = lo + (hi - lo) * 0.62
-            face(m, e, 0, e.w, lo, mid, 0.012, tint, (shade[0], shade[1], 1, 1))
-            face(m, e, 0, e.w, mid, hi, 0.012, tint, (1, 1, shade[2], shade[3]))
-            for y in (mid,) if hi - lo < 2.4 else (lo + 0.95, lo + 1.9):
-                face(m, e, 0, e.w, y, y + 0.035, 0.018, "766f61")
         n = max(1, round(e.w / 2.65))
         w = e.w / n
+        # Water marks begin at each coping and die out about a metre down.
+        for lo, hi in bands:
+            face(m, e, 0, e.w, hi - 0.85, hi, 0.012, "979184", (1, 1, 0.62, 0.66))
+        face(m, e, 0, e.w, 23.9, 25.1, 0.012, "857f72", (1, 1, 0.5, 0.54))
         for j in range(n):
-            for k in range(3):
-                y = base + k * row + (1.6 if not k else 2.3)
-                h = base + (k + 1) * row - y + (0.1 if k == 2 else 0)
-                m.instance("library", window_bay, e, (j + 0.5) * w, y, -0.57, w, h)
-            if j and w * n > 5:
-                for lo, hi in (
-                    (base, base + 1.6),
-                    (base + row, base + row + 2.3),
-                    (base + 2 * row, base + 2 * row + 2.3),
-                ):
-                    face(m, e, j * w - 0.03, j * w + 0.03, lo, hi, 0.02, "6f6859")
+            for k, (_, hi) in enumerate(bands):
+                h = base + (k + 1) * row - hi + (0.1 if k == 2 else 0)
+                m.instance("library", window_bay, e, (j + 0.5) * w, hi, -0.86, w, h)
+            if not j:
+                continue
+            for lo, hi in bands:
+                m.instance("rib", band_rib, e, j * w, lo, 0, 1, hi - lo)
         rail(m, e, 24.5, -0.35, "a09a8b")
     for x in (-22, 20):
-        m.slab(x, 26.6, 1, 21, 3, 18, "d4d1c6")
+        m.slab(x, 26.6, 1, 21, 3, 18, "cbc7ba")
         m.slab(x, 28.15, 1, 21.6, 0.2, 18.5, IVORY)
     m.slab(-12, 5.65, -37, 18, 0.83, 12, "bcae98")
     for x in (-19.5, -4.5):
@@ -250,21 +254,24 @@ def humanities(m):
 
 def archive(m):
     # The raised reading pavilion sits on a planted one-storey archive podium.
-    m.block(m.p, -8, 4.5, "716f68", "98988a")
+    m.block(m.p, -8, 4.5, "62625e", "98988a")
     for e in edges(m.p):
-        e.box(m, e.w / 2, 4.82, 0, e.w, 0.68, 0.42, "6e6d65")
-        rail(m, e, 5.14, 0, "605f55")
+        # Granite lintel, a course of grey brick, granite coping, then the rail.
+        e.box(m, e.w / 2, 4.86, 0, e.w, 0.72, 0.42, "55483f")
+        e.box(m, e.w / 2, 5.28, 0, e.w + 0.1, 0.14, 0.56, "85847e")
+        rail(m, e, 5.34, 0, "8d9290")
         if e.w > 16:
-            e.box(m, e.w / 2, 1.73, 0.15, e.w * 0.86, 2.98, 0.25, "39474a")
+            e.box(m, e.w / 2, 4.05, 0.28, e.w, 0.9, 0.5, "85847e")
+            e.box(m, e.w / 2, 1.73, 0.15, e.w * 0.86, 2.98, 0.25, "2a3237")
             for i in range(2, int(e.w) - 1, 3):
                 # The eastern porch has its own glazing and mullions.
                 x, z = e.xy(i)
                 dx, dz = x - m.axis.x, z - m.axis.z
                 if dx * m.axis.c + dz * m.axis.s > 34 and -11 < dz * m.axis.c - dx * m.axis.s < 22:
                     continue
-                e.box(m, i, 1.75, 0.34, 0.18, 3.5, 0.3, "97968b")
-    m.slab(15, 3.46, -29.6, 34, 0.76, 4.4, "797671")
-    m.slab(32, 3.74, 4, 9, 0.56, 25, "797671")
+                e.box(m, i, 1.75, 0.3, 0.09, 2.98, 0.12, "4b4e50")
+    m.slab(15, 3.46, -29.6, 34, 0.76, 4.4, "6b6b67")
+    m.slab(32, 3.74, 4, 9, 0.56, 25, "6b6b67")
     portal(m, 35.24, 5.5, (1, 0), 0, 6.4)
     if m.lod:
         from elevations import distant_entry
@@ -272,20 +279,20 @@ def archive(m):
         distant_entry(m, Wall(*m.axis.xy(35.24, 5.5), m.axis.s, -m.axis.c), 6.4, -0.22)
     for z in (-4.7, 15.7):
         # n-e3d484ae: glazing runs on beside the doors, under a tiled eave.
-        m.slab(34.95, 1.75, z, 0.5, 3.4, 12, "3f565c")
-        m.slab(35.25, 0.3, z, 0.5, 0.6, 12, "7d7a72")
+        m.slab(34.95, 1.75, z, 0.5, 3.4, 12, "2a3237")
+        m.slab(35.25, 0.3, z, 0.5, 0.6, 12, "5c5c58")
         for i in range(9 if not m.lod else 0):
             m.slab(35.24, 1.95, z - 6 + 1.5 * i, 0.1, 2.9, 0.12, "5d625f")
-        m.slab(35.4, 3.72, z, 1.7, 0.25, 12.3, "424648")
+        m.slab(35.1, 5.42, z, 1.5, 0.2, 12.3, "424648")
         if not m.lod:
             for i in range(42):
-                m.slab(35.4, 3.9, z - 5.87 + i * 0.286, 1.65, 0.19, 0.16, "535454")
+                m.slab(35.1, 5.58, z - 5.87 + i * 0.286, 1.45, 0.17, 0.16, "4b4e50")
     # Broad stone fascia with three raised characters above the doors.
-    m.slab(36.25, 4.4, 5.5, 0.5, 1.05, 25, "a59c8d")
-    m.slab(36.3, 3.84, 5.5, 0.7, 0.12, 25.2, "6e675d")
+    m.slab(36.25, 4.12, 5.5, 0.5, 1.05, 25, "85847e")
+    m.slab(36.3, 3.56, 5.5, 0.7, 0.12, 25.2, "5c5c58")
     name = Wall(*m.axis.xy(36.5, 5.5), m.axis.s, -m.axis.c)
     for i, ch in enumerate("奎章閣"):
-        lettering(m, name, ch, 1.9 * (i - 1), 4.4, 0.05, 0.8, "35312c")
+        lettering(m, name, ch, 1.9 * (i - 1), 4.12, 0.05, 0.78, "2b2a28")
     m.slab(-20, 6.4, 16, 23, 4, 21, "938d82")
     m.slab(-20, 8.52, 16, 24, 0.37, 22, "5c5c55")
     for x in (-27, -21, -15):
@@ -300,7 +307,7 @@ def archive(m):
         (12.36, 1.28, 33, 45, "746e65"),
         (14.3, 2.7, 31, 43, "38474b"),
     ]:
-        p = m.rect(6, 0, w - 4, d - 4).buffer(2, quad_segs=6)
+        p = m.rect(6, 0, w - 7, d - 7).buffer(3.5, quad_segs=6)
         m.block(p, y - h / 2, y + h / 2, col)
         if y == 14.3:
             for e in edges(p):
@@ -749,17 +756,19 @@ def science502(m):
     for e in edges(base):
         if e.w < 9:
             continue
-        e.box(m, e.w / 2, 3.7, 0.07, e.w * 0.79, 1.07, 0.21, "494e50")
+        e.box(m, e.w / 2, 3.2, 0.07, e.w * 0.79, 1.7, 0.21, "3c474d")
+        for j in range(0 if m.lod else round(e.w * 0.395) + 1):
+            e.box(m, e.w * 0.105 + j * 2, 3.2, 0.2, 0.09, 1.7, 0.08, "dfe0dc")
         for j in range(1, int(e.w), 4):
             if geo.Point(e.xy(j)).distance(geo.Point(-336 - m.x, 56 - m.z)) < 4 or m.cut.intersects(
                 geo.Point(e.xy(j)).buffer(0.95)
             ):
                 continue
             m.beam(e.pt(j, -0.65, 1.14), e.pt(j, 6.83, 0.29), 0.85, 0.65, "b7b7ba")
-    m.facade(m.p, 6.8, 27.2, 6, "ribbon", "b98562", "a67962")
+    m.facade(m.p, 6.8, 27.2, 6, "ribbon", "a88a6e", "a48667")
     for x in (-30.5, 30.5):
         for i in range(6):
-            m.slab(x, 7.51 + 3.4 * i, 0, 1.41, 1.43, 29.1, "b88263")
+            m.slab(x, 7.51 + 3.4 * i, 0, 1.41, 1.43, 29.1, "a88a6e")
             m.slab(x, 9.17 + 3.4 * i, 0, 1.17, 1.91, 27.4, "46555a")
     # Dark cornice and a set-back grey top floor.
     m.block(m.p.buffer(0.45, join_style=2), 27.2, 27.6, "45423f", ROOF)
@@ -1346,9 +1355,16 @@ def hillside(m):
     for e in edges(m.p):
         if e.w < 1:
             continue
-        bays = max(1, round(e.w / 3.5))
+        # Only the long room fronts are tiled. The ends are plain beige render.
+        end = e.w < 17 and not (m.lod and e.w < 3)
+        bays = max(1, round(e.w / (5.4 if end else 3.5)))
         w = e.w / bays
-        if not m.lod:
+        if end:
+            face(m, e, 0, e.w, 3.85 if e.w > 9.5 and e.w < 13 else 0, h, 0.02, "cdae8d", (0.94, 0.94, 1, 1))
+            if not m.lod:
+                for k in range(1, m.count):
+                    face(m, e, 0, e.w, k * 3.85 + 0.3, k * 3.85 + 0.33, 0.03, "a78c70")
+        elif not m.lod:
             # Continuous beams and piers instead of one solid per room.
             for k in range(1, m.count):
                 e.box(m, e.w / 2, k * 3.85 + 0.08, 0.08, e.w, 0.31, 0.6, "cfb393")
@@ -1362,7 +1378,7 @@ def hillside(m):
             grade = max(0, min(13, 6.85 - 0.42 * z + max(0, abs(x) - 29) * 0.15))
             if z > 11 and x > 15:
                 grade = 0 if x > 21 else 2.4
-            wall = "94705f"
+            wall = "83604f"
             for k in range(m.count):
                 y = k * 3.85
                 if not k and m.cut.intersects(geo.Point(e.xy(u)).buffer(w / 2)):
@@ -1378,20 +1394,48 @@ def hillside(m):
                             "50616a",
                         )
                     continue
-                face(m, e, u - w / 2, u + w / 2, y, y + 3.85, 0.03, "988e81" if buried else wall)
-                if buried:
+                if not end:
+                    face(m, e, u - w / 2, u + w / 2, y, y + 3.85, 0.03, "988e81" if buried else wall)
+                if buried or (end and j % 2 and bays > 2):
                     continue
                 # The windows flank a dark vertical panel between pairs.
                 center = u + (0.08 if j % 2 == 0 else -0.08) * w
                 m.instance("room918", hillside_window, e, center, y, 0, w, 1)
         e.box(m, e.w / 2, h, 0.15, e.w + 0.26, 0.48, 0.92, IVORY)
     m.top(m.p, h, False)
+    # The hall runs on along the turning circle: four piers, tall lights on two
+    # floors and a segmental crown. Its exact length on this side is estimated.
+    from carving import carved, panes
+
+    side = frontage(m, 555.6, -56.4, 14)
+    hall = Wall(*f.xy(-9.92, 1.06), f.c, f.s)
+    corner = (hall.x - side.x) * side.c + (hall.z - side.z) * side.s
+    out = (hall.z - side.z) * side.c - (hall.x - side.x) * side.s + 0.4
+    shape = geo.Polygon([side.xy(corner + q, d) for q, d in ((0, -0.3), (-15, -0.3), (-15, out), (0, out))])
+    skin = Wall(*side.xy(corner - 7.5, out), side.c, side.s)
+    bays = [(-4.95, 4.1), (-0.1, 4.1), (4.75, 4.1)]
+    m.block(shape, -8, 0, "a89272")
+    holes = [(skin, u, w, 4.25, 7.2, 0.5) for u, w in bays]
+    holes += [(skin, u, w, 1.95 if u < 0 else 0.75, 3.45, 0.5) for u, w in bays]
+    carved(m, shape, 0, 7.95, holes, "d4b897")
+    for u, w in bays:
+        sill = 1.95 if u < 0 else 0.75
+        panes(m, skin, u - w / 2, u + w / 2, 4.25, 7.2, 0.45, 1.37, "473c36", (5.0, 5.75, 6.5), "67818a")
+        panes(m, skin, u - w / 2, u + w / 2, sill, 3.45, 0.45, 1.37, "473c36", 2.7, "516571")
+    for i in range(4 if m.lod else 10):
+        n = 4 if m.lod else 10
+        u, v = (-5 + 9.6 * t / n for t in (i, i + 1))
+        y, Y = (9.2 - 0.054 * (t + 0.2) ** 2 for t in (u, v))
+        m.quad(
+            skin.pt(u, 7.9, -0.5), skin.pt(v, 7.9, -0.5), skin.pt(v, Y, -0.5), skin.pt(u, y, -0.5), "c4a888"
+        )
+        m.quad(skin.pt(u, y, -0.5), skin.pt(v, Y, -0.5), skin.pt(v, Y, -1.6), skin.pt(u, y, -1.6), "b8a28b")
     # Two-storey glazed hall in a beige frame around the mapped door.
     # Three tall lights, with the door under the right-hand light.
     # The shallow segmental roof is set back behind the parapet.
     f = Wall(*f.xy(-4.85), f.c, f.s)
     sand = "d4b897"
-    f.box(m, 0.8, -0.04, -2.47, 12.5, 15.92, 7.04, sand)
+    f.box(m, 1.0, -0.04, -2.47, 12.1, 15.92, 7.04, sand)
     count = 6 if m.lod else 12
     for i in range(count):
         u = -4.6 + 10.8 * i / count
@@ -1419,30 +1463,7 @@ def hillside(m):
         entry(m, Wall(*f.xy(4.85, 1.35), f.c, f.s), 3.15, verified=True)
 
 
-def education67(m):
-
-    m.block(m.p, -0.34, 0.14, IVORY)
-    m.base(m.p, 4.6, 2.75, True)
-    m.facade(m.p, 4.6, 13.2, 2, "glass", "796e59", "695a4a")
-    for e in edges(m.p):
-        for j in range(1, int(e.w)):
-            if j % 11 in (2, 6, 7):
-                continue
-            e.box(m, j, 8.88, 0.31, 0.79, 8.57, 0.76, "b48458" if j % 3 else "c49a70")
-    m.top(m.p, 13.2)
-    m.slab(-4, -0.12, 18.5, 6, 0.38, 13, IVORY)
-    portal(m, -4, 12.82, (0, 1))
-    for i in range(28):
-        y = -4.8 + 4.8 * (i + 1) / 28
-        m.slab(8 - (i + 0.5) * 0.36, y - 0.14, 23.2, 0.38, 0.28, 3.44, "c8c5be")
-    for z in (21.51, 24.89):
-        m.span((8, -4.44, z), (-2.08, 0.36, z), 1.31, 0.26, IVORY)
-        m.span((8, -3.79, z), (-2.08, 1.01, z), 0.12, 0.16, "63878b")
-    for x in (-6, -2):
-        column(m, x, 23, 0, 0.36, "9b978a")
-
-
-special.update({"141": pharmacy, "223": economics, "918": hillside, "67": education67})
+special.update({"141": pharmacy, "223": economics, "918": hillside, "67": dure, "64": communication})
 
 
 def glass38(m):
