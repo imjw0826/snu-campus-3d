@@ -251,12 +251,39 @@ def recess(m, f, w, depth):
     )
 
 
+def distant_entry(m, f, width, depth, rise=0, grade=0):
+    """Keep an identifiable entrance while the close mesh streams in."""
+    y = grade + rise
+    face(m, f, -width / 2, width / 2, y, y + 3, -depth, "385965")
+    for u in (-width / 2, 0, width / 2):
+        face(m, f, u - 0.055, u + 0.055, y, y + 3, 0.05 - depth, "aab2b2")
+    face(m, f, -width / 2, width / 2, y + 2.4, y + 2.51, 0.05 - depth, "aab2b2")
+    if rise:
+        count = round(rise / 0.17)
+        for i in range(count):
+            h = rise * (1 - i / count)
+            start = 0.68 + i * 0.32 if i else -depth
+            end = 1 + i * 0.32
+            f.box(
+                m,
+                0,
+                grade + h / 2,
+                (start + end) / 2,
+                width + 0.87,
+                h,
+                end - start,
+                "c6c3ba" if i % 2 else "b4b1a8",
+            )
+
+
 def lobby(m, f, depth):
     from math import cos, pi, sin
 
     n = m.n
     _, _, width, rise, projection = FRONTS[n]
     if m.lod:
+        if n == "920":
+            distant_entry(m, f, width, depth - 0.72, rise)
         return
     # Keep the door ahead of the window frame on the recessed back wall.
     door = (
@@ -1279,9 +1306,19 @@ def annex(m):
     if n == "125-2":
         m.block(m.p, -8, 0, "827765")
         m.facade(m.p, 0, 7.73, 2, "brick", "8d5744", "754e43")
-        m.slab(15.9, 3.65, -7.25, 8.3, 0.55, 9.3, "413932")
-        m.slab(17.34, 1.85, -7.34, 0.61, 3.64, 6.32, "415a5e")
-        for z in (-10.73, -3.88):
+        m.slab(15.9, 3.65, -3.38, 8.3, 0.55, 9.3, "413932")
+        m.slab(17.34, 1.69, -3.38, 0.61, 3.38, 6.32, "393e3b")
+        f = Wall(*m.axis.xy(17.76, -3.38), m.axis.s, -m.axis.c)
+        from precincts import entry
+
+        entry(m, f, 3.46, verified=True, sign=False)
+        f.box(m, 0, -0.26, 0.68, 6.62, 0.56, 1.99, "b4ad9c")
+        for side in (-1, 1):
+            face(m, f, side * 2.49 - 0.55, side * 2.49 + 0.55, 0.18, 3.16, 0.04, "556d72")
+            f.box(m, side * 3.11, 1.67, 0.13, 0.21, 3.33, 0.5, "382f2a")
+        if not m.lod:
+            lettering(m, f, "125-2", 0, 3.67, 2.38, 0.31, "d3b487")
+        for z in (-6.8, 0.04):
             m.slab(19.33, 1.78, z, 0.29, 3.62, 0.29, STEEL)
         return
     m.ordinary()

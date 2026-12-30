@@ -1,6 +1,5 @@
 """Photo-specific sections. Dimensions and hidden elevations are estimates in survey-box axes."""
 
-from math import sin
 from random import Random
 
 import shapely as geo
@@ -130,34 +129,59 @@ def power(m):
 def research_park(m):
     if m.n == "945":
         m.base(m.p, 4.3, 2.3, True)
-        for i in range(6):
-            y = 4.3 + i * 3.88
-            gap = 2.7 + 1.3 * sin(i * 0.91)
-            m.block(m.rect(0, 0, 34, 33), y, y + 3.88, "40596a")
-            for s in (-1, 1):
-                # Continuous curved reveal in the terracotta skin.
-                m.slab(s * 11.3, y + 1.94, 0, 13, 3.88, 35.5, "684339")
-                segments = 1 if m.lod else 5
-                for j in range(segments):
-                    f = i + (j + 0.5) / segments
-                    inner = 2.7 + 1.3 * sin(f * 0.91)
-                    m.slab(
-                        s * (4.82 + inner) / 2,
-                        y + (j + 0.5) * 3.88 / segments,
-                        0,
-                        4.82 - inner,
-                        3.88 / segments,
-                        35.5,
-                        "684339",
-                    )
-                for f in (-1, 1):
-                    m.slab(s * (gap + 2.8), y + 1.94, 17.81 * f, 1.08, 3.62, 0.19, "617583")
-                    m.slab(s * 17.86, y + 1.94, 6 * f, 0.21, 2.72, 7, "56697a")
-                m.slab(0, y, 0, 2 * gap, 0.15, 34, "b8b5a9")
+        # Northwest face towards the roundabout: recessed stair glazing
+        # and narrow, uninterrupted slots between terracotta fins.
+        from elevations import face
+        from punched import local
+
+        m.block(m.rect(0, 0, 33.6, 33.4), 4.3, 27.6, "497587")
+        for sign in (-1, 1):
+            f = local(m, sign * 16.8, 0, "x", sign)
+            for u in (-1, 1):
+                for center, width in ((6.34, 5.1), (11.27, 3.08), (15.67, 3.98)):
+                    f.box(m, u * center, 15.94, 0.52, width, 23.28, 1.05, "744339")
+                if not m.lod:
+                    for x in (9.31, 13.25):
+                        face(m, f, u * x - 0.38, u * x + 0.38, 4.32, 27.53, 0.06, "7ea1ad")
+            face(m, f, -3.77, 3.77, 4.31, 27.57, 0.06, "719dae")
+            if not m.lod:
+                for j in range(7):
+                    f.box(m, -3.75 + j * 1.25, 15.94, 0.14, 0.095, 23.28, 0.16, "4b5758")
+                for j in range(1, 12):
+                    y = 4.3 + j * 1.94
+                    f.box(m, 0, y, 0.17, 7.53, 0.11 if j % 2 else 0.32, 0.21, "525e61")
+                    if not j % 2:
+                        for x in (-13.25, -9.31, 9.31, 13.25):
+                            f.box(m, x, y, 0.13, 0.83, 0.6, 0.21, "4f4540")
+            side = local(m, 0, 16.7 * sign, "z", sign)
+            for x in (-10.4, 10.4):
+                side.box(m, x, 15.94, 0.47, 13, 23.28, 1.07, "704038")
+            if not m.lod:
+                for j in range(6):
+                    side.box(m, 0, 4.4 + j * 3.88, 0.07, 7.82, 0.22, 0.19, "737c7b")
+                for x in (-2.6, -1.3, 0, 1.3, 2.6):
+                    side.box(m, x, 15.94, 0.08, 0.08, 23.28, 0.14, "44505a")
         m.slab(0, 27.66, 0, 35.8, 0.28, 35.65, "857870")
     elif m.n == "942":
         m.base(m.p, 4, 1.46, False)
-        m.facade(m.p, 4, 23.6, 5, "glass", "334c56", "536567")
+        # Recessed ribbon glazing. Keep the opaque spandrels outside
+        # the renderer's glass classification to break up the interior lights.
+        from elevations import face
+
+        m.block(m.p, 4, 23.6, "354c4a", ROOF)
+        for e in edges(m.p):
+            if e.w < 2:
+                continue
+            for k in range(5):
+                y = 4 + 3.92 * k
+                face(m, e, 0, e.w, y + 0.64, y + 3.81, 0.04, "406b71")
+                if not m.lod:
+                    e.box(m, e.w / 2, y + 0.48, 0.09, e.w, 0.17, 0.22, "394845")
+                    face(m, e, 0, e.w, y + 2.71, y + 2.79, 0.09, "354442")
+            if not m.lod:
+                count = round(e.w / 1.81)
+                for j in range(count + 1):
+                    e.box(m, e.w * j / count, 13.8, 0.09, 0.075, 19.6, 0.14, "425450")
         # Seen from the north-west court: stone tower and balconies at the outer
         # corner of the long wall, a second pair on the projecting left wing,
         # and a covered drive on columns under the glass between them.
