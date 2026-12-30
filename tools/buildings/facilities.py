@@ -60,11 +60,23 @@ def learning(m):
         for i in (-2, 0, 2):
             m.slab(x + i, 9.25, -30.99, 0.087, 12.8, 0.13, "c3d3c7")
     for y in (3, 7.3, 11.5, 15.68):
+        if y == 3:
+            for x, w in ((-13, 13), (8.5, 4)):
+                m.slab(x, y, -31.06, w, 0.19, 0.38, IVORY)
+            continue
         m.slab(-4.5, y, -31.06, 30, 0.19, 0.38, IVORY)
     stairs(m, 0, -34, 8.7, 1.36, 2.65)
     m.slab(0, 0.64, -30.93, 11, 1.44, 1.58, IVORY)
-    portal(m, 0, -31.38, (0, -1), 1.36, 7.8)
-    m.slab(0, 5.02, -31.23, 13, 0.69, 3.6, "b6b8ae")
+    # web-google-01: doors behind a grey stone porch with the blue sign on it.
+    portal(m, 0, -31.0, (0, -1), 1.36, 7.8)
+    for s in (-1, 1):
+        m.slab(s * 5.45, 2.2, -31.75, 2.1, 4.8, 2.3, "9fa2a1")
+        if not m.lod:
+            for i in (1.3, 2.6):
+                m.slab(s * i, 2.88, -31.24, 0.13, 3.04, 0.12, "eef0ee")
+    m.slab(0, 5.35, -31.75, 13, 1.75, 2.3, "9fa2a1")
+    porch = Wall(*m.axis.xy(0, -32.92), -m.axis.c, -m.axis.s)
+    lettering(m, porch, "CENTER FOR TEACHING & LEARNING", 0, 5.4, 0.04, 0.4, "2f4fa3")
     for x in (-19, 9):
         m.slab(x, 10, -32.1, 0.22, 13, 0.22, IVORY)
     for i in range(10):
@@ -101,7 +113,7 @@ def international(m):
     lettering(m, f, "CJ INTERNATIONAL CENTER", 0, 2.2, 0.06, 0.42, "f0ede4")
     for i, tint in enumerate(("e07b39", "d9a53a", "4f86c4")):
         f.box(m, -5.9 + 0.3 * i, 2.9 - 0.25 * (i % 2), 0.05, 0.36, 0.36, 0.08, tint)
-    portal(m, 20, -5.32, (0, -1))
+    portal(m, 21.5, -5.32, (0, -1))
 
 
 def power(m):
@@ -414,10 +426,21 @@ def accents(m):
                         continue
                     e.box(m, j, 7.4, 0.66, 0.73, 14.8, 1.62, "d3c9b9")
     elif n == "65":
-        m.slab(38, 4.4, 0, 2.4, 4.9, 18, "425154")
-        m.slab(40, 6.1, 0, 8, 0.7, 24, "333739")
-        m.slab(40.5, 2.06, 0, 5, 0.37, 18, "aeaa9d")
-        portal(m, 39.4, 0, (1, 0), 2.23, 7)
+        # web-naver-01: a deep dark porch under a ribbed metal band, stone on its
+        # left, and the plum panel wall of the hall above.
+        m.slab(37.2, 4.1, 0, 2, 4.2, 18, "2f383a")
+        m.slab(40.2, 6.05, 0, 8, 1.25, 24, "35393b")
+        m.slab(40.2, 2.06, 0, 6, 0.37, 18, "aeaa9d")
+        portal(m, 38.35, 0, (1, 0), 2.23, 7)
+        m.slab(39.8, 3.5, 9.6, 4.6, 3.9, 1.7, "a9a493")
+        m.slab(35.4, 9.1, -4.4, 3.2, 4.9, 15, "6b5753")
+        if not m.lod:
+            for i in range(41):
+                m.slab(44.21, 6.05, -11.9 + i * 0.595, 0.05, 1.22, 0.05, "24282a")
+            for i in range(1, 9):
+                m.slab(37.01, 6.7 + i * 0.53, -4.4, 0.03, 0.03, 15, "4d3d3b")
+            for z in (-7.5, -6, -4.6, 4.6, 6, 7.5):
+                m.slab(38.24, 3.75, z, 0.1, 3.2, 0.09, "8d9694")
         for z in (-10, 10):
             m.slab(41.2, 2.5, z, 4.8, 1.4, 1.32, "8b8271")
             m.slab(41.2, 3.25, z, 4.65, 0.27, 1.21, "79835b")
@@ -438,6 +461,7 @@ def roadside_science(m):
     # rows of lower lights stop at the ramp, including the overhead lintel.
     m.block(m.p.difference(cut), -10, 7.25, "bcb9b6")
     m.block(m.p, 7.25, 25.7, "b98b70", "787b75")
+    porch = geo.Point(-311.7 - m.x, 31.5 - m.z)
     for e in edges(m.p):
         if e.w < 3:
             continue
@@ -464,10 +488,27 @@ def roadside_science(m):
                 continue
             u = j + pitch / 2
             for y, h in ((1.85, 1.48), (4.55, 0.68)):
+                if y < 3 and geo.Point(e.xy(u)).distance(porch) < 3:
+                    continue
                 face(m, e, u - 2.61, u + 2.61, y - h / 2, y + h / 2, 0.03, "454a4c")
                 if not m.lod:
                     for x in (-2.6, -1.31, 0, 1.31, 2.6):
                         face(m, e, u + x - 0.042, u + x + 0.042, y - h / 2, y + h / 2, 0.08, "c2c2bc")
                     e.box(m, u, y - h / 2 - 0.03, 0.12, 5.35, 0.09, 0.34, "e1dfd7")
         e.box(m, e.w / 2, 25.93, 0.26, e.w + 0.57, 0.51, 1.09, "877466")
-    m.entry()
+    if m.lod:
+        return
+    from precincts import entry, frontage
+
+    # rv-naver from019deg: windows run up to the ramp; right of it the floor is
+    # dark glass behind the frame. The door in that glass is an estimate.
+    f = frontage(m, -311.7, 31.5, 7)
+    face(m, f, -3.2, 3.2, -1.3, 2.9, 0.04, "36454b")
+    for i in range(6):
+        f.box(m, -3.2 + i * 1.28, 0.8, 0.08, 0.09, 4.2, 0.12, "8d9694")
+    f.box(m, 0, 3, 0.45, 6.7, 0.24, 0.9, "c2bdb5")
+    entry(m, f, 2.56, sign=False, grade=-1.15)
+    # Warning stripes along both sides of the one-way ramp.
+    for x in (-40.77, -31.23):
+        for y, tint in ((-0.9, "d9a63a"), (-0.74, "4a3a34")):
+            m.slab(x, y, 0, 0.05, 0.16, 19, tint)

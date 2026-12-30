@@ -493,6 +493,9 @@ def lobby(m, f, depth):
                 f.box(m, 0, lintel - 0.05, 0.6 + i * 0.72, 7.67, 0.16, 0.085, "847f76")
         if n == "22":
             f.box(m, 0, lintel + 1.0, 0.62, width + 1.2, 0.9, 0.4, "dbd8cb")
+            # n-e438a79c. The bridge crosses the right end of the beam.
+            lettering(m, f, "22동", -2.1, lintel + 1.0, 0.85, 0.72, "2f4fa3")
+            f.box(m, 0, 0, 1.35, width + 1.6, 0.28, 1.9, "c0bdb4")
         if n == "17":
             # n-5614b3de: black metal legs lean back to the head of the glazed bay.
             for s in (-1, 1):
@@ -525,6 +528,25 @@ def lobby(m, f, depth):
                 f.box(m, x * width * 0.25, (height + lintel) / 2, 0.57, 0.096, height - lintel, 0.19, metal)
             for y in range(4, int(height) + 1, 3):
                 f.box(m, 0, y, 0.62, width + 0.16, 0.18, 0.26, metal)
+    if n == "10-1":
+        # web-naver-01: pale band with the name, narrow door leaves below it.
+        f.box(m, 0, lintel + 0.42, 0.72, width + 1.2, 0.72, 0.5, "d9dad5")
+        lettering(m, f, "10-1", -1.95, lintel + 0.42, 0.99, 0.4, "2c3560")
+        lettering(m, f, "교육정보관", 0.75, lintel + 0.42, 0.99, 0.46, "2c3560")
+        for i in range(1, 8):
+            if i % 2:
+                f.box(m, -width / 2 + i * width / 8, rise + 1.3, door + 0.06, 0.07, 2.4, 0.12, "a5aaa6")
+    if n == "920":
+        # web-naver-01: level side path with steel rails joining the landing
+        # from the right, and the blue board of the guard office on the left.
+        f.box(m, 6.75, rise - 0.6, 2.6, 7.6, 1.2, 1.4, "b9b7ae")
+        f.box(m, 3.4, rise - 0.6, 1.7, 0.95, 1.2, 3.2, "b9b7ae")
+        for y in (0.5, 0.95):
+            m.beam(f.pt(3, rise + y, 3.22), f.pt(10.5, rise + y, 3.22), 0.055, 0.055, STEEL)
+        for i in range(6):
+            f.box(m, 3 + i * 1.5, rise + 0.47, 3.22, 0.055, 0.96, 0.055, STEEL)
+        f.box(m, -5.66, 5, 2.03, 3.5, 0.85, 0.14, "2166b5")
+        lettering(m, f, "관악사방범센터", -5.66, 5, 2.12, 0.38, "f2f3f1")
     if n == "16-1":
         f.box(m, 0, rise - 0.23, -1.97, width + 0.55, 0.42, 0.78, LIME)
 
@@ -1116,6 +1138,7 @@ def studios(m):
         base = p.buffer(-2.3, join_style=2)
         for e in edges(p):
             if e.w > 6:
+                m.piers.append(e.xy(1.74, -0.32))
                 e.box(m, 1.74, 2, -0.32, 0.69, 4.6, 0.66, wall)
         if n == "52":
             # The road above stands a storey over the lower floor. Carry the
@@ -1185,6 +1208,19 @@ def studios(m):
             key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(at),
         )
         u = min(max(geo.LineString([e.xy(0), e.xy(e.w)]).project(at), 3), e.w - 3)
+        # Stand between the outer piers, not behind one.
+        u = min(
+            (3 + 0.1 * j for j in range(int((e.w - 6) * 10) + 1)),
+            key=lambda v: (
+                any(
+                    abs((x - e.x) * e.c + (z - e.z) * e.s - v) < 2.3
+                    and geo.Point(e.xy(v)).distance(geo.Point(x, z)) < 5
+                    for x, z in m.piers
+                ),
+                abs(v - u),
+            ),
+            default=u,
+        )
         entry(m, Wall(*e.xy(u), e.c, e.s), 2.6, sign=False)
         if not m.lod:
             # Narrow projecting brick pilasters with regularly spaced vents.
@@ -1214,18 +1250,40 @@ def studios(m):
 def utilities(m):
     n = m.n
     if n == "40":
-        m.block(m.p, -8, 4.9, "614637")
-        m.block(m.p, 4.9, 6.43, "cececa", ROOF)
-        for e in edges(m.p):
-            if e.w < 12:
-                continue
-            for i in (0.04, 0.48, 0.93):
-                e.box(m, e.w * i, 2.53, 0.23, 0.72, 5.07, 0.63, LIME)
-            e.box(m, e.w / 2, 4.91, 0.27, e.w + 0.31, 0.57, 0.77, LIME)
-            e.box(m, e.w * 0.27, 2.13, 0.04, 5.7, 4.26, 0.13, "636b6a")
-            if not m.lod:
-                for i in range(1, 22):
-                    face(m, e, e.w * 0.27 - 2.8, e.w * 0.27 + 2.8, i * 0.19, i * 0.19 + 0.042, 0.14, "a3aaa9")
+        # web-google-01: brick below a deep white band. The short west wall has
+        # one wide roller shutter under a thin canopy in its right-hand bay.
+        lip, h = 4.35, 6.43
+        m.block(m.p, -8, lip, "614637")
+        m.block(m.p, lip, h, "d6d6d1", ROOF)
+        for e in edges(m.p.simplify(0.5)):
+            west = -e.s < -0.9
+            piers = (
+                (0.36, e.w * 0.55, e.w - 0.36)
+                if e.w < 25
+                else [0.36 + i * (e.w - 0.72) / 7 for i in range(8)]
+            )
+            for u in piers if not m.lod else piers[::7]:
+                e.box(m, u, lip / 2 - 2, 0.1, 0.72, lip + 4, 0.34, "dcdcd7")
+            e.box(m, e.w / 2, lip + 0.12, 0.12, e.w + 0.24, 0.3, 0.36, "dcdcd7")
+            if west:
+                u = e.w * 0.55 + 4.05
+                face(m, e, u - 2.1, u + 2.1, 0, 3.75, 0.05, "8d9696")
+                if not m.lod:
+                    for i in range(1, 19):
+                        e.box(m, u, i * 0.2, 0.08, 4.2, 0.035, 0.07, "a3aaa9")
+                for v in (-2.17, 2.17):
+                    e.box(m, u + v, 1.9, 0.11, 0.14, 3.8, 0.2, "6f7675")
+                e.box(m, u, 3.97, 0.75, 5.1, 0.17, 1.5, "a9aca9")
+                m.doors.append(e.pt(u, 0, 0.1))
+            elif e.w > 25 and m.lod:
+                face(m, e, 0.9, e.w - 0.9, 2.95, 4.1, 0.04, "4b5a5e")
+            elif e.w > 25:
+                # Clerestory over ventilation panels along the photographed side.
+                for l, r in itertools.pairwise(piers):
+                    face(m, e, l + 0.5, r - 0.5, 2.95, 4.1, 0.04, "4b5a5e")
+                    face(m, e, l + 0.5, r - 0.5, 0.5, 2.75, 0.04, "8b7663")
+                    for v in (0, 0.33, 0.67, 1) if not m.lod else ():
+                        e.box(m, l + 0.5 + v * (r - l - 1), 3.52, 0.07, 0.07, 1.15, 0.08, "c9cbc6")
         return
     if n == "15-1":
         # web-google-01 looks at the wall towards the road: a two-storey porch on
@@ -1529,6 +1587,8 @@ def terraces(m):
         wing = m.p.buffer(0 if n == "26" else -0.98 + 0.35 * min(i, 3), join_style=2)
         if n == "24" and i == top - 1:
             wing = wing.difference(m.rect(-39, 0, 14, 28))
+        if not i:
+            m.cores.append(wing)
         m.facade(wing, 0 if i == 0 else 3.8 + (i - 1) * 3.6, 3.8 + i * 3.6, 1)
     h = 3.8 + (top - 1) * 3.6
     roof = wing.buffer(1.5, join_style=2)

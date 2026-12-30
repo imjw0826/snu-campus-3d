@@ -1041,7 +1041,7 @@ def research(m):
         skin(m, p, 4, 11.7, 2, "d2cfc6", "sand", 4.05)
         skin(m, p, 11.7, 18.6, 2, "bfc5c4", "glass", 2.17)
         m.block(p.buffer(0.22, join_style=3), 18.6, 19.1, "d6d5cf", "82947e")
-        entry(m, frontage(m, 194, -392, 5, p), 4, depth=0.8)
+        entry(m, m.seat(frontage(m, 188.2, -397.5, 5, p))[0], 3.6)
         garden_stair(m)
     elif n == "101":
         tower = m.rect(-18, 10, 8.5, 13.5)
@@ -1141,7 +1141,10 @@ def research(m):
             for x in (-5.7, 2.1):
                 m.slab(x, 1.09, 11.4, 0.55, 4.59, 0.63, IVORY)
             f = Wall(*m.axis.xy(-1.8, 10.36), m.axis.c, m.axis.s)
-            entry(m, f, 5.2, rise=0.68, verified=True, grade=-0.63)
+            entry(m, f, 5.2, rise=0.68, verified=True, sign=False, grade=-0.63)
+            # On the canopy edge, clear of the two posts.
+            f.box(m, 0, 3.52, 3.13, 1.5, 0.56, 0.1, "354855")
+            lettering(m, f, "943", 0, 3.52, 3.2, 0.36, "eceadf")
             m.slab(-1.8, 0, 10.57, 6.4, 0.1, 1.1, "bdb9ae")
     elif n == "946":
         m.base(m.p, 4.2, 1.7, True)
@@ -1156,6 +1159,7 @@ def research(m):
         for z in (-35, 32):
             m.slab(-16, 22, z, 8, 45, 16.2, "d6d6d0")
             m.slab(-20.1, 22, z, 1, 41, 4.26, "698991")
+            m.shut = m.shut.union(m.rect(-16, z, 9.4, 16.2))
         m.entry()
     elif n == "950":
         m.block(m.p, -10, 0, "a09f99")

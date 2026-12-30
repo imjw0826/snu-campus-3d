@@ -665,10 +665,22 @@ def gsis(m):
             f.pt(3 * cos(a), 4.45 + 1.1 * sin(a), 3.4),
             "7fa3a8",
         )
+    # Glass vestibule between the recessed wall and the doors, white framed.
+    f.box(m, 0, 1.55, -0.9, 5.5, 3.1, 1.62, "3e585e")
+    for u in (-2.72, 2.72) if not m.lod else ():
+        for d in (-1.5, -0.75):
+            f.box(m, u, 1.55, d, 0.12, 3.1, 0.1, "e6e8e5")
     entry(m, f, 5, sign=False)
+    lettering(m, f, "GRADUATE SCHOOL", 0, 3.14, 1.04, 0.15, "33373a")
     if not m.lod:
         m.doors.append(f.pt(0, 0, 0.41))
-    lettering(m, f, "GSIS", -1.5, 4.02, 4.1, 0.62, "f0efe9")
+    if not m.lod:
+        for i in range(1, 16):
+            f.box(m, -4.7 + i * 0.5875, 4, 4.02, 0.045, 0.86, 0.07, "8d9395")
+        f.box(m, -3.85, 4.02, 4.05, 0.66, 0.74, 0.09, "e9e8e3")
+        f.box(m, -3.85, 4.0, 4.1, 0.36, 0.5, 0.05, "b0202c")
+    lettering(m, f, "GSIS", -2.1, 4.02, 4.1, 0.56, "343b42")
+    lettering(m, f, "국제대학원", 1.75, 4.02, 4.1, 0.62, "343b42")
     g = local(m, 29, 20.45)
     lettering(m, g, "140", -4, 12.3, 0.12, 1.2, "7b8589")
 
