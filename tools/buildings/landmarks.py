@@ -683,63 +683,130 @@ def science502(m):
     m.entry()
 
 
-def screens(m):
-    dental = m.n == "86"
-    h = 8 if dental else 6.8
+def history(m):
+    """14. The concrete box overhangs the lower west entrance; the glazed hall
+    beside the stair closes under a cranked concrete beam (14-official)."""
+    from detail import glazing
+    from elevations import face
+    from mesh import Wall
+
+    concrete, brick, blade, steel = "bcb8b0", "6d574c", "846a5f", "37393a"
+    base, top, floor = 6.8, 20.0, -5.75
+    a = m.axis
+    # Solid lower storeys, set back behind the west terrace.
+    m.block(m.rect(2.2, 0, 50.4, 22.4), -12, base, concrete)
+    m.block(m.rect(-25, 0, 5, 23), -12, -0.2, concrete, "b9ad98")
+    m.block(m.rect(-24, 0, 9.6, 23.6), 2.95, base, concrete)
+    m.facade(m.p.buffer(-1.3, join_style=2), base, top, 3, "brick", brick, "d9d6cc")
+    # Terrace glass, box window and formwork vents on the short face.
+    end = Wall(*a.xy(-23, -11.2), -a.s, a.c)
+    face(m, end, 0.2, 22.2, -0.2, 2.95, 0.05, "5a7480")
+    short = Wall(*a.xy(-28.8, -11.8), -a.s, a.c)
+    face(m, short, 4, 20.6, 4.25, 5.35, 0.03, "7393a6")
+    south = Wall(*a.xy(-23, 11.2), a.c, a.s)
+    outline = ((0, 2.95), (26.5, 2.95), (38.5, 0.3))
+    for (l, hl), (r, hr) in zip(outline, outline[1:]):
+        m.quad(south.pt(l, floor - 0.3, 0.1), south.pt(r, floor - 0.3, 0.1), south.pt(r, hr, 0.1), south.pt(l, hl, 0.1), "64828f")
+        m.quad(south.pt(l, hl, 0.12), south.pt(r, hr, 0.12), south.pt(r, base, 0.12), south.pt(l, base, 0.12), "d3d8d8")
+        m.beam(south.pt(l, hl, 0.3), south.pt(r, hr, 0.3), 0.62, 0.7, "cbc8c0")
+    face(m, south, 38.5, 49.8, -4, base, 0.1, "4d626c")
+    for u in (40, 44.4, 48.8):
+        south.box(m, u, 1, 0.45, 0.8, 12, 0.8, "cbc8c0")
+    face(m, south, 5, 25, 4.55, 6.1, 0.15, "4f646d")
+    # Back wall towards the wood.
+    north = Wall(*a.xy(27, -11.2), -a.c, -a.s)
+    for y, Y in ((1.1, 3), (4.5, 6)):
+        face(m, north, 3, 46, y, Y, 0.03, "5b737e")
+    for side in (-1, 1):
+        for k in range(3):
+            m.slab(0, base + 4.4 * k, side * (m.d / 2 - 0.25), m.w + 0.3, 0.5, 2.3, "cfccc4")
+        m.slab(0, top + 0.05, side * (m.d / 2 - 0.25), m.w + 0.3, 0.5, 2.3, "cfccc4")
+        for i in range(37 if not m.lod else 0):
+            m.slab(-27.2 + i * 1.51, (base + top) / 2, side * (m.d / 2 + 0.35), 0.13, top - base - 0.4, 0.95, blade)
+    if not m.lod:
+        # Closer blades screen the north half of the short face.
+        for i in range(13):
+            m.slab(-27.7, (base + top) / 2 + 2.2, -11.2 + i * 0.95, 0.95, 8.6, 0.12, blade)
+        for i in range(8):
+            short.box(m, 4 + (i + 0.5) * 16.6 / 8, 4.8, 0.06, 0.06, 1.1, 0.08, steel)
+        for u in (3, 8.7, 14.4, 20.1):
+            short.box(m, u, 6.1, 0.02, 0.35, 0.35, 0.05, "2b2d2e")
+        for u in (0, 2.2, 6.6, 11, 15.4, 19.8, 22.2):
+            end.box(m, u, 1.4, 0.12, 0.12, 3.1, 0.16, steel)
+        deck = Wall(*a.xy(-27.5, -11.4), -a.s, a.c)
+        for y in (0.15, 0.4, 0.65, 0.95):
+            deck.box(m, 11.4, y, -0.05, 22.8, 0.045, 0.045, "9ba1a2")
+        for i in range(17):
+            deck.box(m, i * 1.42, 0.37, -0.05, 0.05, 1.2, 0.05, "9ba1a2")
+        for u in (17.4, 20.3):
+            deck.box(m, u, -2.6, 0.02, 0.75, 0.75, 0.05, "26282a")
+        for i in range(27):
+            u = 0.1 + i * 1.47
+            hi = 2.95 if u < 26.5 else 2.95 - (u - 26.5) * 2.65 / 12
+            south.box(m, u, (floor + hi) / 2, 0.16, 0.08, hi - floor, 0.12, "8f9a9d")
+        for y in (-3.8, -1.9, 0.2):
+            south.box(m, 13, y, 0.15, 26, 0.07, 0.1, "8f9a9d")
+        for i in range(1, 9):
+            south.box(m, i * 2.9, 3.9, 0.15, 0.04, 1.3, 0.05, "8a9092")
+    # Lower entrance under the corner of the box.
+    f = Wall(*south.xy(3.6, 0.12), south.c, south.s)
+    f.box(m, 0, floor + 1.35, 0.06, 6.4, 2.75, 0.14, steel)
+    glazing(m, f, 5.8, floor, 0.16)
+    f.box(m, 1.4, floor + 3.35, 1.25, 12.4, 0.34, 2.6, steel)
+    m.doors.append(f.pt(0, floor, 0.16))
+    portal(m, -22.9, -6.5, (-1, 0), -0.2, 4)
+    # Open sixth-floor terrace behind columns, glass room at the north-west.
+    m.block(m.rect(0, 0, 55, 23), top, top + 0.25, "cfccc4", "9c8a78")
+    m.slab(-15, 21.95, 0, 22, 3.5, 18, "5d7682")
+    m.slab(15, 21.95, -5, 16, 3.5, 7, brick)
+    for x in (-3, 5.5, 14, 22.5, 26.6):
+        for z in (-10.6, 10.6):
+            m.slab(x, 22, z, 0.75, 3.6, 0.75, "c6c3bb")
+    if not m.lod:
+        for z in (-11.2, 11.2):
+            for y in (20.75, 21.05, 21.35):
+                m.slab(12, y, z, 31, 0.04, 0.04, "50575a")
+        for x in range(-25, -4, 2):
+            for z in (-9.05, 9.05):
+                m.slab(x, 21.95, z, 0.09, 3.5, 0.12, steel)
+    m.block(m.rect(0, 0, 59.5, 27.2), 23.7, 24.05, "bab7af", "8d918f")
+    m.block(m.rect(0, 0, 59.9, 27.6), 24.05, 24.4, "98a2a5", "8d918f")
+
+
+def dental(m):
+    h = 8
     m.base(m.p, h, 1.45, True)
-    if dental:
-        m.facade(m.p.buffer(-1.3), h, 20, 3, "glass", "706b61", "756954")
-    else:
-        # 14: brick and windows behind sparse fins, white slab edges.
-        m.facade(m.p.buffer(-1.3, join_style=2), h, 20, 3, "brick", "6f5548", "d9d6cc")
-        for side in (-1, 1):
-            for k in (1, 2):
-                m.slab(0, h + 4.4 * k, side * (m.d / 2 - 0.1), m.w, 0.42, 2.2, IVORY)
+    m.facade(m.p.buffer(-1.3), h, 20, 3, "glass", "706b61", "756954")
     for side in (-1, 1):
         m.slab(0, h, side * m.d / 2, m.w, 0.64, 3, IVORY)
-        for x in range(-int(m.w * 0.45), int(m.w * 0.45), 1 if dental else 2):
-            if dental and (x < -12 or 2 < x < 13):
+        for x in range(-int(m.w * 0.45), int(m.w * 0.45), 1):
+            if x < -12 or 2 < x < 13:
                 continue
-            m.slab(x, (20 + h) / 2, side * m.d / 2, 0.23 if dental else 0.14, 20 - h, 1.1, "9e7957" if dental else "8a6852")
-    if dental:
-        m.slab(-25, 15, 0, 29, 14, 33, "d8c4ac")
-        m.slab(-8, 21.82, 2, 49, 0.45, 26, "b8ac97")
-        m.slab(-11, 23.17, 4, 42, 2.7, 19, "604a3e")
-        if not m.lod:
-            for j in range(-32, 11):
-                m.slab(j, 23.17, -5.73, 0.18, 2.72, 0.54, "9c7652")
-        for x in range(-35, -16, 3):
-            for s in [-1, 1]:
-                m.slab(x, 15, s * 16.55, 0.76, 10.55, 0.23, "485057")
-        m.slab(8, 15, 0, 12, 14, 30, "c9b69f")
-        m.slab(12, 21.95, 0, 52, 0.62, 30, "785a46")
-    else:
-        for x in (-23, -11, 6, 21):
-            m.span((x, -1, 10), (x + 3, 7, 10), 1.11, 1.36, "c6c3bd")
-        m.slab(0, 20.24, 0, 57, 0.58, 25, IVORY)
-        # Sixth-floor glass room; the rest is an open terrace on columns.
-        m.slab(-15, 21.95, 0, 20, 2.9, 17, "5d7682")
-        m.slab(17, 21.95, 0, 12, 2.9, 12, "6f5548")
-        for x in range(-26, 28, 13):
-            for z in (-10, 10):
-                m.slab(x, 22, z, 0.7, 3.1, 0.7, IVORY)
-        m.slab(0, 23.6, 0, 59, 0.45, 26, IVORY)
-    if dental:
-        m.slab(26, 15, -1.7, 25, 14, 36, "d6c3a9")
-        m.slab(26, 6.08, -14, 24.6, 3.82, 3.8, "75a1b1")
-        m.slab(26, 8, -17.4, 25.15, 0.38, 5.22, "867461")
-        for j in range(15, 38, 2):
-            m.slab(j, 6.11, -15.96, 0.089, 3.89, 0.16, "d4cfbf")
-        for j in range(-15, 13, 3):
-            m.slab(38.58, 15, j, 0.18, 9.5, 0.77, "506675")
-        for x in (18, 21, 31, 34):
-            for z in (-19.77, 16.38):
-                m.slab(x, 15, z, 0.71, 10, 0.27, GLASS)
-        stairs(m, 25, -19, 13, 1.19, 5.6)
-        m.slab(25, 1, -13, 13, 0.38, 2, IVORY)
-        portal(m, 25, -13.08, (0, -1), 1.19, 7)
-    else:
-        m.entry(7)
+            m.slab(x, (20 + h) / 2, side * m.d / 2, 0.23, 20 - h, 1.1, "9e7957")
+    m.slab(-25, 15, 0, 29, 14, 33, "d8c4ac")
+    m.slab(-8, 21.82, 2, 49, 0.45, 26, "b8ac97")
+    m.slab(-11, 23.17, 4, 42, 2.7, 19, "604a3e")
+    if not m.lod:
+        for j in range(-32, 11):
+            m.slab(j, 23.17, -5.73, 0.18, 2.72, 0.54, "9c7652")
+    for x in range(-35, -16, 3):
+        for s in [-1, 1]:
+            m.slab(x, 15, s * 16.55, 0.76, 10.55, 0.23, "485057")
+    m.slab(8, 15, 0, 12, 14, 30, "c9b69f")
+    m.slab(12, 21.95, 0, 52, 0.62, 30, "785a46")
+    m.slab(26, 15, -1.7, 25, 14, 36, "d6c3a9")
+    m.slab(26, 6.08, -14, 24.6, 3.82, 3.8, "75a1b1")
+    m.slab(26, 8, -17.4, 25.15, 0.38, 5.22, "867461")
+    for j in range(15, 38, 2):
+        m.slab(j, 6.11, -15.96, 0.089, 3.89, 0.16, "d4cfbf")
+    for j in range(-15, 13, 3):
+        m.slab(38.58, 15, j, 0.18, 9.5, 0.77, "506675")
+    for x in (18, 21, 31, 34):
+        for z in (-19.77, 16.38):
+            m.slab(x, 15, z, 0.71, 10, 0.27, GLASS)
+    stairs(m, 25, -19, 13, 1.19, 5.6)
+    m.slab(25, 1, -13, 13, 0.38, 2, IVORY)
+    portal(m, 25, -13.08, (0, -1), 1.19, 7)
 
 
 def memorial(m):
@@ -970,8 +1037,8 @@ special.update(
         "59": business,
         "310": engineer_house,
         "502": science502,
-        "14": screens,
-        "86": screens,
+        "14": history,
+        "86": dental,
         "84": memorial,
         "74": arts,
         "85": veterinary,

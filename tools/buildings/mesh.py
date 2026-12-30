@@ -15,6 +15,17 @@ def color(hexcode):
     return tuple(round(255 * ((n / 255 + 0.055) / 1.055) ** 2.4) for n in bytes.fromhex(hexcode)) + (255,)
 
 
+@lru_cache(None)
+def metal(hexcode):
+    """The shared finish reads blue greys as glass. Keep slender frames opaque."""
+    r, g, b = bytes.fromhex(hexcode)
+    red, _, blue, _ = color(hexcode)
+    if red * 1.28 > blue or red + color(hexcode)[1] + blue > 268:
+        return hexcode
+    mean = round((r + 2 * g + b) / 4)
+    return bytes((mean, mean, min(255, mean + 2))).hex()
+
+
 def parts(p):
     if p.geom_type == "Polygon":
         if not p.is_empty and p.area > 0.01:
@@ -66,6 +77,8 @@ class Mesh:
             self.indices.extend((i, i + 2, i + 3))
 
     def box(self, x, y, z, w, h, t, col, c=1, s=0):
+        if sorted((w, h, t))[1] < 0.3:
+            col = metal(col)
         a, b = c * w / 2, s * w / 2
         e, f = -s * t / 2, c * t / 2
         i = len(self.vertices)
@@ -122,6 +135,8 @@ class Mesh:
         )
 
     def beam(self, a, b, w, t, col):
+        if max(w, t) < 0.3:
+            col = metal(col)
         delta = np.subtract(b, a)
         n = np.linalg.norm(delta)
         if n < 0.001:

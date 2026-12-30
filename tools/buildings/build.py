@@ -1538,6 +1538,16 @@ def halls(m):
             elif e.w > 36:
                 for j in range(1, 5):
                     e.box(m, e.w / 2, 4.72 + j * 3.84, 0.62, e.w, 0.47, 1.41, "d7d3c7")
+        # 16-reference-2: stair volume on the east wall facing 17, with a blue strip.
+        near = geo.Point(m.axis.xy(50, -19.9))
+        f = min(edges(p.simplify(0.3)), key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(near))
+        f.box(m, 10.2, 7, 1.1, 7.6, 22, 2.6, "dcdedd")
+        f.box(m, 7.4, 8, 2.44, 0.9, 19, 0.1, "2c4fa8")
+        f.box(m, 17.2, 7.2, 0.35, 6.4, 18.2, 0.8, "dcdedd")
+        for k in range(4):
+            for u in (15.6, 18.7):
+                f.box(m, u, 2.6 + k * 3.88, 0.77, 0.62, 1.5, 0.06, "4a5b67")
+            f.box(m, 12.4, 3 + k * 3.88, 2.42, 0.5, 1.4, 0.06, "4a5b67")
         m.entry(9)
     elif n == "71":
         m.base(p, 5, 2, True)
