@@ -58,10 +58,11 @@ def entry(m, f, width=4, rise=0, depth=0, verified=False, sign=True, *, grade=0)
     if sign and m.n:
         # Plate as wide as its number, clear of the door jamb.
         # Inside a porch it has to fit between the jamb and the return wall.
-        size = 0.24 if depth > 0.5 else 0.34
+        # 42 has a corner pier 2.4 m from the door axis.
+        size = 0.24 if depth > 0.5 else 0.28 if m.n == "42" else 0.34
         w = size * (len(m.n) + 1)
         out = 0.12 if 0 < depth <= 0.5 else 0.12 - depth
-        u = width / 2 + (0.1 if depth > 0.5 else 0.36) + w / 2
+        u = width / 2 + (0.1 if depth > 0.5 else 0.16 if m.n == "42" else 0.36) + w / 2
         # 43-1 has a window beside the door; its plate hangs over the head.
         y = floor + (4.05 if m.n == "43-1" else 2.14)
         u = 0 if m.n == "43-1" else u
