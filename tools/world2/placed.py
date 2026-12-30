@@ -155,4 +155,12 @@ for w in cars:
             o_ = [v for v in cars if v is not w and LineString(v['c']).distance(Point(c_)) < v['w'] / 2 + 4]
             if o_ or free2.intersection(F_).area > .3 or any(math.dist(c_, e) < 9 for e in BUSP): continue
             nc += car(c_, d if sg > 0 else -d, rc.integers(5))
+for (x, z), r, n in KIOSK:  # 흰 벽과 검은 루버창, 유리 뿔 지붕
+    an = [math.tau * i / n for i in range(n + 1)]; y = min(gf(x + r * math.cos(u), z + r * math.sin(u)) for u in an); h = 3.1; at = lambda u, R, k: (x + R * math.cos(u), y + k, z + R * math.sin(u)); ap = (x, y + h + 2.6, z); R = r + .55
+    for u, v in zip(an, an[1:]):
+        quad(at(v, r, -.8), at(u, r, -.8), at(u, r, h), at(v, r, h), code['white']); quad(at(v, R, h), at(u, R, h), at(u, R, h + .42), at(v, R, h + .42), code['dark']); quad(at(u, r - .1, h), at(u, R, h), at(v, R, h), at(v, r - .1, h), code['dark'])
+        tri3([at(v, R, h + .42), at(u, R, h + .42), ap], code['glass']); beam(at(u, R, h + .44), ap, .07, .07, code['white']); mi = lambda q: tuple((np.array(at(q, R, h + .42)) + np.array(ap)) / 2); beam(mi(u), mi(v), .05, .05, code['white'])
+        a, b = np.array(at(u, r + .02, 0)), np.array(at(v, r + .02, 0)); P2 = lambda t, k: tuple(a + (b - a) * t + [0, k, 0]); quad(P2(.72, .95), P2(.28, .95), P2(.28, 2.45), P2(.72, 2.45), code['dark'])
+        for k in np.arange(1.05, 2.45, .16): beam(P2(.28, k), P2(.72, k), .05, .03, code['fin'])
+    CARS.append(Polygon([at(u, r, 0)[::2] for u in an[:-1]]))
 pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); log('parked cars', nc)

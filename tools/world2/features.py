@@ -273,11 +273,16 @@ for q in getattr(LY['site'], 'geoms', [LY['site']]):
         for a, b in zip(P_, P_[1:]): ya, yb = gf(a.x, a.y), gf(b.x, b.y); quad((a.x, ya - .3, a.y), (b.x, yb - .3, b.y), (b.x, yb + 3, b.y), (a.x, ya + 3, a.y), code['guard']); beam((a.x, ya + 3.02, a.y), (b.x, yb + 3.02, b.y), .1, .07, code['dark']); beam((a.x, ya - .3, a.y), (a.x, ya + 3.05, a.y), .09, .09, code['dark'], (1, 0, 0))
 CP, FA, FB = np.array([302, 174.]), np.array([293.5, 190.]), np.array([321, 168.5]); NU, NV = 26, 8; surf_ = np.zeros((NU + 1, NV + 1, 3))
 for i in range(NU + 1):  # 초승달 모양 막 지붕: 뒤는 땅 가까이, 앞은 무대 위로 높다(치수 추정)
-    u = i / NU; th = math.radians(108 + (296 - 108) * u); b_ = CP + 21.5 * np.array([math.cos(th), math.sin(th)]); f_ = FA + (FB - FA) * u; yb = gf(*b_) + .9; yf = 137.6 + 2.4 * math.sin(math.pi * u)
+    u = i / NU; th = math.radians(108 + (296 - 108) * u); b_ = CP + 21.5 * np.array([math.cos(th), math.sin(th)]); f_ = FA + (FB - FA) * u + np.array([-.52, -.854]) * 9.5 * math.sin(math.pi * u); yb = gf(*b_) + .9; yf = 137.6 + 2.4 * math.sin(math.pi * u)
     for j in range(NV + 1): v = j / NV; q = b_ * (1 - v) + f_ * v; surf_[i, j] = q[0], yb + (yf - yb) * math.sin(v * math.pi / 2) ** .9, q[1]
 for i in range(NU):
     for j in range(NV): quad(surf_[i, j], surf_[i + 1, j], surf_[i + 1, j + 1], surf_[i, j + 1], code['canopy'])
     beam(surf_[i, NV], surf_[i + 1, NV], .22, .22, code['metal'])
+for i in range(3, 23):  # 무대 뒷벽: 바닥에서 지붕까지
+    a, b = surf_[i, 2] * .5 + surf_[i, 3] * .5, surf_[i + 1, 2] * .5 + surf_[i + 1, 3] * .5; lo_ = 129.4; q = [(a[0], lo_, a[2]), (b[0], lo_, b[2]), tuple(b - [0, .04, 0]), tuple(a - [0, .04, 0])]; quad(*q, code['wood_deck']); quad(*q[::-1], code['wood_deck'])
+    if i % 2: beam((a[0], lo_, a[2]), tuple(a), .1, .22, code['dark'], (1, 0, 0))
+for a_, r0_, r1_, y0_, y1_ in ((-25, 18.9, 27.9, 130.2, 133.0), (105, 18.9, 27.9, 130.2, 133.0), (-20, 29.7, 38.7, 133.3, 136.2), (100, 29.7, 38.7, 133.3, 136.2)):  # 객석 양 끝을 닫는 옆벽
+    d_ = np.array([math.cos(math.radians(a_)), math.sin(math.radians(a_))]); p0_, p1_ = CP + d_ * r0_, CP + d_ * r1_; beam((p0_[0], y0_ - .55, p0_[1]), (p1_[0], y1_ - .55, p1_[1]), .42, 2.0, code['deck']); beam((p0_[0], y0_ + .48, p0_[1]), (p1_[0], y1_ + .48, p1_[1]), .5, .1, code['white'])
 for i in (0, 6, 13, 20, 26): a, b = surf_[i, NV], surf_[i, 0]; tube((a[0], gf(a[0], a[2]) - .4, a[2]), a, .16, .12, code['metal'], 10); tube((b[0], gf(b[0], b[2]) - .5, b[2]), b, .14, .14, code['metal'], 8)
 BEDS = []
 for i, y in enumerate((84.7, 85.1, 85.5)):
@@ -309,7 +314,7 @@ for w in ways:
     BR.append((w['id'], round(LL.length, 1), [round(float(a), 1) for a in (h[0], h[-1])], [round(float(a - b), 1) for a, b in zip(h, gf(p[:, 0], p[:, 1]))][:: max(1, len(p) // 4)]))
 log('bridges', len(BR)); print(*BR, sep='\n')
 # ---- 가로등 ----
-rng = np.random.default_rng(7); man = json.load(open(OUT + 'buildings/manifest.json')); doors = unary_union([Point(m['origin']['x'] + m['entrance']['x'], m['origin']['z'] + m['entrance']['z']).buffer(7) for m in man]); occ = unary_union([doors, LY['road'], LY['stair'], LD['solid'].buffer(1.2), LY['water']]); shapely.prepare(occ); lamps = []
+rng = np.random.default_rng(7); man = json.load(open(OUT + 'buildings/manifest.json')); doors = unary_union([Point(m['origin']['x'] + m['entrance']['x'], m['origin']['z'] + m['entrance']['z']).buffer(7) for m in man] + [Point(m['origin']['x'] + d['x'], m['origin']['z'] + d['z']).buffer(5) for m in man for d in m.get('doors', [])]); occ = unary_union([doors, LY['road'], LY['stair'], LD['solid'].buffer(1.2), LY['water']]); shapely.prepare(occ); lamps = []
 mainr = [w for w in cars if ln(w['t']) >= 2 or w['type'] in ('secondary', 'primary')]
 for w in mainr + [w for w in ways if w['type'] in ('pedestrian',) and not w['bridge']]:
     L = LineString(w['c']); s = 12
@@ -327,7 +332,7 @@ vg = np.load(W + 'veg.npz'); nd, ch = vg['nd'], vg['ch']; sm = lambda a, x, z: m
 from pyproj import Transformer
 s2 = np.load(W + 'raw/s2.npz'); w_ = lambda b: s2['20260131' + b].astype(float); ndw = (w_('nir') - w_('red')) / np.maximum(1, w_('nir') + w_('red')); tt = s2['t']; tf = Transformer.from_crs(4326, 32652, always_xy=True)
 def winter(x, z): lo, la = lonlat(x, z); u, v = tf.transform(lo, la); return map_coordinates(ndw, [(v - tt[5]) / tt[4] - .5, (u - tt[2]) / tt[0] - .5], order=1, mode='nearest')
-block = unary_union([LY[k] for k in ('road', 'stair', 'side', 'ped', 'foot', 'water', 'turf', 'court', 'sandcourt', 'tartan', 'sand', 'park', 'site')] + [LD['solid'], DECKS, Point(302, 174).buffer(41), box(-19, -92.5, -7, -72)]); hardb = unary_union([doors, block.buffer(.9), unary_union([LY[k_] for k_ in ('side', 'foot', 'ped')]).buffer(1.55), LY['paved'].buffer(.3), LY['trail'].buffer(.4), LD['solid'].buffer(3.4), unary_union(LD['walls']).buffer(.8)]); shapely.prepare(hardb)
+block = unary_union([LY[k] for k in ('road', 'stair', 'side', 'ped', 'foot', 'water', 'turf', 'court', 'sandcourt', 'tartan', 'sand', 'park', 'site')] + [LD['solid'], DECKS, Point(302, 174).buffer(41), box(-19, -92.5, -7, -72)]); hardb = unary_union([doors, unary_union([Point(q).buffer(2.4) for q in lamps]), block.buffer(.9), unary_union([LY[k_] for k_ in ('side', 'foot', 'ped')]).buffer(1.55), LY['paved'].buffer(.3), LY['trail'].buffer(.4), LD['solid'].buffer(3.4), unary_union(LD['walls']).buffer(.8)]); shapely.prepare(hardb)
 step = 5.2; gx, gz = np.meshgrid(np.arange(X0, X1, step), np.arange(Z0, Z1, step)); x = (gx + rng.uniform(-.5, .5, gx.shape) * step * .95).ravel(); z = (gz + rng.uniform(-.5, .5, gx.shape) * step * .95).ravel()
 c_, n_ = sm(ch, x, z), sm(nd, x, z); W1 = LY['wood']; shapely.prepare(W1); inw = shapely.contains_xy(W1, x, z); prob = np.where(inw, .93, np.where(n_ > .6, .75, np.where(n_ > .48, .62, np.where(n_ > .36, .42, np.where(n_ > .28, .2, 0))))); lawn = unary_union([p_.buffer(3) for p_ in [Polygon(q_[0]) for q_ in LAWNS]] + [Polygon(e['p']).buffer(0) for e in osm() if e['type'] == 'way' and len(e.get('p', [])) > 3 and (e['id'] in LAWN or e.get('tags', {}).get('landuse') in ('grass', 'meadow'))]); prob = np.where(inw, prob, prob * .72); prob = np.where(shapely.contains_xy(lawn.buffer(-2.5), x, z), .035, prob); 
 for q_, k_ in THIN: prob = np.where(shapely.contains_xy(Polygon(q_), x, z), prob * k_, prob)

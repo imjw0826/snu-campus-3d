@@ -30,6 +30,7 @@ for x, z, main, i in c['features']['entrance']: ent.setdefault(str(i), []).appen
 man = OUT + 'buildings/manifest.json'; nid = lambda i: i.replace('way-', '').replace('relation-', 'r'); man = {nid(m['id']): m for m in json.load(open(man))} if os.path.exists(man) else {}
 cor = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved')]); PT, CT_, NT, AT, KT = [], [], [], [], []; nskirt = 0
 from shapely.ops import nearest_points
+PADY = {n_: y_ + .02 for _, y_, n_ in net['pads']}
 for n, b in enumerate(net['buildings']):
     p = b['poly']; 
     if not isinstance(p, Polygon): p = max(p.geoms, key=lambda q: q.area)
@@ -39,7 +40,7 @@ for n, b in enumerate(net['buildings']):
     else: q = nearest_points(p.exterior, cor)[0]; e = (q.x, q.y)
     ring = np.array(p.exterior.coords)[:-1]; q = p.exterior.interpolate(p.exterior.project(Point(e))); d = np.array([q.x - cen.x, q.y - cen.y]); out = p.buffer(1.6).exterior; o = out.interpolate(out.project(q)); y = float(gf(o.x, o.y)[0])
     if b['id'] in LEVEL: y = LEVEL[b['id']][0]
-    y = DATUM.get(b['id'], y)
+    y = DATUM.get(b['id'], PADY.get(b['number'], y) if man.get(b['id'], {}).get('doors') else y)  # 사진으로 확인한 문이 있으면 문 앞마당에 문턱을 맞춘다
     per = p.buffer(1.4).exterior; gy = gf(*np.array([per.interpolate(s).coords[0] for s in np.arange(0, per.length, 2)]).T)
     head['buildings'].append(dict(id=b['id'], name=b['name'], number=b['number'], parent=b['parent'], h=round(b['h'], 1), y=round(y, 2), c=[round(cen.x, 2), round(cen.y, 2)], e=[round(e[0], 2), round(e[1], 2)], g=[round(float(gy.min()), 1), round(float(gy.max()), 1)], ring=[[round(float(a), 2), round(float(q), 2)] for a, q in ring], file=man[b['id']]['file'] if b['id'] in man else None))
     if b['id'] not in man: continue
@@ -157,6 +158,11 @@ for t, q in sorted(zip(head['models'], MT3), key=lambda v: v[0]['id']):
 for b_ in campus()[0]['buildings']:  # 공사 중인 동: 모형 없이 이름과 자리만 남긴다
     if b_['id'] not in UNDER: continue
     f_ = campus()[1]; q_ = Polygon([f_(p) for p in b_['footprint']]); c_ = q_.centroid; head['buildings'].append(dict(id=b_['id'], name=b_['name'] + ' (공사 중)', number=b_.get('number'), parent=None, h=0, y=round(float(gf(c_.x, c_.y)[0]), 2), c=[round(c_.x, 2), round(c_.y, 2)], e=[round(c_.x, 2), round(c_.y, 2)], g=[0, 0], ring=[], file=None, w=[-140.0, 345.0, -160.0, 360.0]))
+for i_, m_ in {nid(m['id']): m for m in json.load(open(OUT + 'buildings/manifest.json'))}.items():
+    n_ = next((b['number'] for b in net['buildings'] if b['id'] == i_), None)
+    if m_.get('doors') and n_ and n_ not in ENTRY: ENTRY[n_] = ((m_['origin']['x'] + m_['doors'][0]['x'], m_['origin']['z'] + m_['doors'][0]['z']), None)
+for h_ in head['buildings']:
+    if h_['number'] in ENTRY: h_['e'] = [round(float(v), 2) for v in ENTRY[h_['number']][0]]
 print('nav cells', len(NAV), 'levels', np.bincount([len(v) for v in NAV.values()]), 'inside m²', sorted(stat)[::-1][:40])
 # 걷기 시작점: 문이 보이고, 찻길이 아니고, 사이에 건물이나 나무가 없는 자리를 고른다
 LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; T = np.load(R + 'trees.npz')['T']; tall = T[T[:, 4] < 3.5]; tree_ = cKDTree(tall[:, [0, 2]]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)

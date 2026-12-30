@@ -101,7 +101,7 @@ side = side.difference(yard)  # 광장 안에는 보도 띠를 그리지 않는�
 foot = unary_union([line(w) for w in ground_ways if w['type'] in ('footway', 'cycleway') and w['t'].get('footway') not in ('sidewalk', 'crossing')])
 trail = unary_union([line(w) for w in ground_ways if w['type'] in ('path', 'track')])
 no = unary_union([solid, road])
-stair = clean(stair); tier = clean(unary_union([p for p, _ in TIERP]).difference(unary_union([no, stair]))); stair = unary_union([stair, tier]); no2 = unary_union([no, stair])
+stair = clean(stair); STAIR0 = stair; tier = clean(unary_union([p for p, _ in TIERP]).difference(unary_union([no, stair]))); stair = unary_union([stair, tier]); no2 = unary_union([no, stair])
 side = clean(side.difference(no2)); ped = clean(ped.difference(unary_union([no2, side]))); foot = clean(foot.difference(unary_union([no2, side, ped])))
 U_ = unary_union([road, stair, side, ped, foot]); gap = clean(level(U_, U_.buffer(.42, join_style='mitre').buffer(-.42, join_style='mitre'), .5).difference(unary_union([U_, solid])), .01)  # 포장 사이의 실틈
 near_side = unary_union([q for q in polys(gap) if q.buffer(.05).intersects(side)]); side = clean(unary_union([side, near_side.buffer(.02)]).difference(unary_union([no2, ped]))); foot = clean(unary_union([foot, gap.difference(near_side).buffer(.02)]).difference(unary_union([no2, side, ped])))
@@ -134,12 +134,14 @@ nd2 = map_coordinates(nd, [(uy - tt[5]) / tt[4] - .5, (ux - tt[2]) / tt[0] - .5]
 chm = np.load(W + 'raw/chm.npy'); ct = eval(open(W + 'raw/chm.txt').read()); mx, my = Transformer.from_crs(4326, 3857, always_xy=True).transform(lo, la)
 ch2 = map_coordinates(gaussian_filter(chm, 1.2), [(my - ct[5]) / ct[4] - .5, (mx - ct[2]) / ct[0] - .5], order=1, mode='nearest')
 np.savez(W + 'veg.npz', nd=nd2.astype('f4'), ch=ch2.astype('f4'), step=GX)
+def xor(r):  # 둘씩 묶어 대칭차를 구한다(순서와 상관없이 같은 면)
+    r = sorted(r, key=lambda q: -q.area) or [Polygon()]
+    while len(r) > 1: r = [r[i].symmetric_difference(r[i + 1]) if i + 1 < len(r) else r[i] for i in range(0, len(r), 2)]
+    return r[0]
 def vec(mask, sig=1.1, thr=.5):
     m = gaussian_filter(mask.astype(float), sig); m = np.pad(m, 1); o = []
     r = [Polygon(np.c_[X0 + (q[:, 1] - .5) * GX, Z0 + (q[:, 0] - .5) * GX]).buffer(0) for q in find_contours(m, thr) if len(q) > 6]
-    g = Polygon()
-    for q in sorted(r, key=lambda q: -q.area): g = g.symmetric_difference(q)
-    return g.simplify(.5)
+    return xor(r).simplify(.5)
 camp = Polygon([f(p) for p in campus()[0]['boundary'][0]]).buffer(0) if (f := campus()[1]) else None
 built = unary_union([bu, road, side, ped]); town = vec(nd2 < .30)
 paved = unary_union([unary_union([bu, cor]).buffer(2.6).buffer(-2.6), vec((nd2 < .36) & (ch2 < 3)).buffer(-2).buffer(2)]).intersection(built.buffer(45))
@@ -271,13 +273,13 @@ np.savez(W + 'ground.npz', G=G2.astype('f4'), G1=G1.astype('f4'), step=GS)
 pickle.dump(dict(layers=layers, walls=wl, solid=solid, passages=[(w['id'], b['id'], list(g.coords), w['w'], w['type']) for w, b, g in passages], water=WLEV, camp=camp, bollard=bollard), open(W + 'layers.pkl', 'wb'))
 # ---- 5. 평면 분할 ----
 band_poly = WLN.buffer(.3, cap_style='flat', join_style='mitre').difference(unary_union([corr, stair, solid, water]))
-edges = [region.boundary] + [g.boundary for g in layers.values() if not g.is_empty] + [solid.boundary, band_poly.boundary] + [p.boundary.intersection(tier.buffer(.01)) for p, _ in TIERP]
+edges = [region.boundary] + [g.boundary for g in layers.values() if not g.is_empty] + [solid.boundary, band_poly.boundary] + [p.boundary.intersection(tier.buffer(.01)) for p, _ in TIERP] + ([STAIR0.boundary.intersection(tier.buffer(.01))] if not tier.is_empty else [])  # 단 안에 놓인 계단은 옆선을 남겨야 디딤판이 갈린다
 hard = unary_union([bu, cor, layers['paved']]).buffer(10); hp = [q for q in polys(hard)]; ht = STRtree(hp); wood_near = built.buffer(160); wt = STRtree(polys(wood_near))
 def quad():
     cells = [(x, z, 32.) for x in np.arange(X0, X1, 32) for z in np.arange(Z0, Z1, 32)]; out = []
     while cells:
         b = shapely.box([c[0] for c in cells], [c[1] for c in cells], [c[0] + c[2] for c in cells], [c[1] + c[2] for c in cells]); s = cells[0][2]
-        h = np.zeros(len(cells), bool); h[np.unique(ht.query(b, predicate='intersects')[0])] = True; m = np.zeros(len(cells), bool); m[np.unique(wt.query(b, predicate='intersects')[0])] = True
+        h = np.zeros(len(cells), bool); bt = STRtree(b); h[bt.query(ht.geometries, predicate='intersects')[1]] = True; m = np.zeros(len(cells), bool); m[bt.query(wt.geometries, predicate='intersects')[1]] = True
         nxt = []
         for c, hh, mm in zip(cells, h, m):
             if s > 16 or (s > 8 and mm) or (s > 4 and hh): nxt += [(c[0] + i * s / 2, c[1] + j * s / 2, s / 2) for i in (0, 1) for j in (0, 1)]
@@ -294,10 +296,10 @@ TL = unary_union(tread_lines).intersection(stair) if tread_lines else Polygon()
 arr = shapely.unary_union(np.array(edges + [TL] + GL, dtype=object), grid_size=.01); log('noded')
 faces = [q for q in polygonize(arr) if q.area > 1e-8]; log('faces', len(faces))
 faces = np.array(faces, dtype=object); rep = shapely.point_on_surface(faces); FX, FZ = shapely.get_x(rep), shapely.get_y(rep)
-cls = np.full(len(faces), 'grass', dtype=object)
+cls = np.full(len(faces), 'grass', dtype=object); RT = STRtree(rep)
 def mark(g, name):
     if g.is_empty: return
-    t = STRtree(polys(g)); i, j = t.query(rep, predicate='intersects'); cls[i] = name
+    cls[RT.query(np.array(polys(g), dtype=object), predicate='intersects')[1]] = name  # 다각형 쪽을 준비해 두고 점을 찾는다
 mark(layers['site'], 'sand')
 for k in ['wood', 'paved', 'park', 'sand', 'tartan', 'sandcourt', 'court', 'turf', 'trail', 'stream', 'water', 'foot', 'ped', 'side', 'stair', 'road']: mark(layers[k], k)
 mark(band_poly, 'wall'); mark(solid, 'building'); m = (FX < X0) | (FX > X1) | (FZ < Z0) | (FZ > Z1); cls[m] = 'building'
@@ -321,13 +323,13 @@ for n, i in enumerate(si):
     if best[n] > 1e8: grp[i] = 1  # 주인 없는 계단 조각은 보행면으로
     else: tval[tid[i]] = TV[n]
 gfield = lambda x, z: map_coordinates(G2, [(z - Z0) / GS, (x - X0) / GS], order=1, mode='nearest')
-V, key, tri, tcls, tgrp = [], {}, [], [], []; code = {n: i for i, n in enumerate(['road', 'side', 'ped', 'foot', 'stair', 'paved', 'park', 'grass', 'wood', 'trail', 'sand', 'tartan', 'turf', 'court', 'sandcourt', 'wall', 'water', 'stream', 'kerb', 'retain', 'riser'])}
+VR = []; V, key, tri, tcls, tgrp = [], {}, [], [], []; code = {n: i for i, n in enumerate(['road', 'side', 'ped', 'foot', 'stair', 'paved', 'park', 'grass', 'wood', 'trail', 'sand', 'tartan', 'turf', 'court', 'sandcourt', 'wall', 'water', 'stream', 'kerb', 'retain', 'riser'])}
 edge = {}; cdt = 0
 for fi, q in enumerate(faces):
     r = [np.array(q.exterior.coords)[:-1]] + [np.array(h.coords)[:-1] for h in q.interiors]; p = np.concatenate(r); ix = []
     for x, z in p:
         k = (int(round(x * 100)), int(round(z * 100)), grp[fi], tid[fi])
-        if k not in key: key[k] = len(V); V.append((x, z, grp[fi], tid[fi]))
+        if k not in key: key[k] = len(V); VR.append((round(x, 2), round(z, 2))); V.append((x, z, grp[fi], tid[fi]))
         ix.append(key[k])
     t = earcut.triangulate_float64(p, np.cumsum([len(a) for a in r]).astype('u4')).reshape(-1, 3); want = len(p) + 2 * len(q.interiors) - 2
     if len(t) != want or len(q.interiors):  # earcut이 일직선 점을 건너뛴 면
@@ -339,7 +341,7 @@ for fi, q in enumerate(faces):
     o = 0
     for a in r:
         for i in range(len(a)):
-            u, v = ix[o + i], ix[o + (i + 1) % len(a)]; ku, kv = (V[u][0], V[u][1]), (V[v][0], V[v][1]); ku = (round(ku[0], 2), round(ku[1], 2)); kv = (round(kv[0], 2), round(kv[1], 2)); e = (min(ku, kv), max(ku, kv)); edge.setdefault(e, []).append((fi, u, v, ku < kv))
+            u, v = ix[o + i], ix[o + (i + 1) % len(a)]; ku, kv = VR[u], VR[v]; e = (min(ku, kv), max(ku, kv)); edge.setdefault(e, []).append((fi, u, v, ku < kv))
         o += len(a)
 V = np.array(V); g = V[:, 2].astype(int); XY = V[:, :2]; Y = np.zeros(len(V)); log('verts', len(V), 'tris', len(tri), 'cdt faces', cdt)
 # 중심선에서 먼 면(광장, 모서리)은 매끈하게 풀린 표고장에서 읽는다
@@ -350,7 +352,7 @@ for p, y in FLATP: q_ = m.copy(); q_[m] = shapely.dwithin(p, shapely.points(XY[m
 m = g == 3; Y[m] = [tval[int(t)] for t in V[m, 3]]
 # 길 면의 기울기 한도: 높이가 다른 길이 맞붙은 자리를 넓게 펴서 절벽이 생기지 않게 한다. 연석 높이는 유지한다
 TR = np.array(tri); at = collections.defaultdict(dict)
-for i, (x, z, a, t) in enumerate(V): at[(round(x, 2), round(z, 2))].setdefault(int(a), []).append(i)
+for i, a in enumerate(g.tolist()): at[VR[i]].setdefault(a, []).append(i)
 pair = np.array([(d_[0][0], d_[1][0]) for d_ in at.values() if 0 in d_ and 1 in d_]); kerb = lift(XY[pair[:, 0]]); ff = TR[np.isin(g[TR[:, 0]], (0, 1))]; ed = np.unique(np.sort(np.r_[ff[:, :2], ff[:, 1:], ff[:, [0, 2]]], 1), axis=0); el = np.hypot(*(XY[ed[:, 0]] - XY[ed[:, 1]]).T); LIM = .24
 tl = []  # 납작한 삼각형: 가운데 꼭짓점이 긴 변의 높이에서 벗어나지 않게 한다
 for r_ in range(3):
@@ -388,7 +390,7 @@ if wl:  # 옹벽선 양쪽은 각자의 단에서 값을 읽는다
 Y[m] = gfield(P[:, 0], P[:, 1])
 # 맞닿은 면끼리 붙이기: 땅은 길 가장자리 높이에 맞추고, 차이가 크면 옹벽으로 남긴다
 at = collections.defaultdict(dict)
-for i, (x, z, a, t) in enumerate(V): at[(round(x, 2), round(z, 2))].setdefault(int(a), []).append(i)
+for i, a in enumerate(g.tolist()): at[VR[i]].setdefault(a, []).append(i)
 raw = Y.copy(); snapped = 0
 for q_, d_ in at.items():
     if 2 not in d_: continue

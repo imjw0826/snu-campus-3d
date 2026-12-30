@@ -14,7 +14,7 @@ def height(pts, pick=max):  # 메시에서 읽은 높이(여러 면이면 pick)
     i, j = tree.query(shapely.points(pts), predicate='intersects'); a, b, c = PB[j, 0], PB[j, 1], PB[j, 2]; p = pts[i]; d = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1]); u = np.clip(((b[:, 1] - c[:, 1]) * (p[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (p[:, 1] - c[:, 1])) / d, 0, 1); v = np.clip(((c[:, 1] - a[:, 1]) * (p[:, 0] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (p[:, 1] - c[:, 1])) / d, 0, 1); h = u * a[:, 2] + v * b[:, 2] + (1 - u - v) * c[:, 2]; h = np.clip(h, PB[j, :, 2].min(1), PB[j, :, 2].max(1)); o = np.full(len(pts), np.nan)
     for k, q in zip(i, h): o[k] = q if np.isnan(o[k]) else pick(o[k], q)
     return o
-exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read().replace('WIDTH.update', 'dict'))
+WIDTH = {}; exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read())
 # 1. 기초: 모델 바닥(manifest y=0 아래 최소 6m)과 둘레 지면
 low = []; hang = []; bury = []; ent = []
 for m in H['models']:

@@ -10,7 +10,7 @@ SAND = []
 # 자하연: 지도에는 여섯 점짜리 윤곽만 있어 사진과 항공사진을 눈으로 보고 다시 그렸다(추정). 윤곽, 물 높이
 POND = [([(-9.5, -83), (-6, -89.5), (0.5, -91.5), (6, -87.5), (12, -82.5), (18.5, -76.5), (25.5, -72.5), (31, -67.5), (32.5, -62.5), (27, -59.5), (17.5, -60.5), (10, -61.5), (3.5, -63.5), (2.2, -68), (-2.2, -71.5), (-6.5, -76)], 86.0)]
 # 단마다 높이를 정한 면: 윤곽, 높이, 재질. 49동 안마당 관람석 다섯 줄, 풍산마당 객석과 무대, 행정관 앞 테라스
-def _arc(c, r, a0, a1): n = max(2, int(abs(a1 - a0) / 5) + 1); return [(c[0] + r * math.cos(math.radians(a)), c[1] + r * math.sin(math.radians(a))) for a in np.linspace(a0, a1, n)]
+def _arc(c, r, a0, a1): lo, hi = min(a0, a1), max(a0, a1); g = [lo] + [a for a in range(-360, 361, 4) if lo + .5 < a < hi - .5] + [hi]; g = g if a0 <= a1 else g[::-1]; return [(c[0] + r * math.cos(math.radians(a)), c[1] + r * math.sin(math.radians(a))) for a in g]  # 이웃한 호가 같은 각도에서 꺾여 틈이 없다
 _ring = lambda c, r0, r1, a0, a1: _arc(c, r0, a0, a1) + _arc(c, r1, a1, a0)
 TIERS = [(_ring((186, -386), 8.8 + .9 * i, 9.7 + .9 * i, a0, a1), 107.28 + .28 * i, 'darkstone') for i in range(5) for a0, a1 in ((-85, -10), (10, 85))]
 TIERS += [(_ring((302, 174), 19 + 1.1 * i, 20.1 + 1.1 * i, -25, 105), 130.15 + .35 * i, 'stair') for i in range(8)] + [(_ring((302, 174), 27.8, 29.8, -28, 108), 132.95, 'side')] + [(_ring((302, 174), 29.8 + 1.1 * i, 30.9 + 1.1 * i, -20, 100), 133.35 + .35 * i, 'stair') for i in range(8)]

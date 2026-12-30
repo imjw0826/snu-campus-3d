@@ -112,7 +112,11 @@ for wi, w in list(enumerate(ways)):
 # --- 현관 앞 길: 문 앞에 포장이 없으면 건물을 지나지 않는 가장 가까운 길까지 잇는다(추정)
 _dm = np.load(W + 'dem.npz'); dem_ = lambda x, z: map_coordinates(_dm['H'], [[(z - float(_dm['z0'])) / 2.5], [(x - float(_dm['x0'])) / 2.5]], order=1, mode='nearest')[0]; linked, nolink = 0, []; near_ = lambda q: any(LineString(w['p']).distance(q) < w['w'] / 2 + .9 for w in ways if not w['bridge'] and w['type'] != 'path' and LineString(w['p']).distance(q) < 9)
 import json as _js
-for m_ in _js.load(open(OUT + 'buildings/manifest.json')):
+MAN = _js.load(open(OUT + 'buildings/manifest.json'))
+for m_ in MAN:  # 사진으로 확인한 문이 있으면 그 문으로 길을 잇는다
+    d_ = m_.get('doors') or []; n_ = next((b['number'] for b in TOP if b['id'] == m_['id'].replace('way-', '').replace('relation-', 'r')), None)
+    if d_ and n_ and n_ not in ENTRY: ENTRY[n_] = ((m_['origin']['x'] + d_[0]['x'], m_['origin']['z'] + d_[0]['z']), None)
+for m_ in MAN:
     b = next((b for b in TOP if b['id'] == m_['id'].replace('way-', '').replace('relation-', 'r')), None)
     if b is None or not b['number']: continue
     e = Point(m_['origin']['x'] + m_['entrance']['x'], m_['origin']['z'] + m_['entrance']['z']); ap = None
@@ -238,8 +242,9 @@ for b in TOP:
         if L_.is_empty or L_.length < 1.4: continue
         room += [(a, lo, lo + c_ - 2.5) for a in w['s'] if pg.contains(Point(pts[a])) and abs(hb[a] - lo) < 5.6]
 walkable = {a for w in ways if w['type'] != 'steps' and not w['bridge'] for a in w['s']}
+WK = np.array(list(walkable)); WP = np.asarray(pts)[WK]; inside = lambda g: WK[shapely.contains_xy(g, WP[:, 0], WP[:, 1])].tolist()  # 다각형 안의 길 노드
 for name, pg, y in FLAT:
-    pg = Polygon(pg).buffer(.4); q = [a for a in walkable if pg.contains(Point(pts[a]))]; print('flat', name, len(q)); room = [r_ for r_ in room if r_[0] not in q] + [(a, y, y) for a in q]
+    pg = Polygon(pg).buffer(.4); q = inside(pg); print('flat', name, len(q)); room = [r_ for r_ in room if r_[0] not in q] + [(a, y, y) for a in q]
     for a in q: eq([(a, 1)], y, 8)
 for p_, y in PIN: a = int(np.argmin(np.hypot(*(pts - p_).T))); eq([(a, 1)], y, 8); room.append((a, y, y))
 for q_ in ():  pass
@@ -248,14 +253,15 @@ _flat = unary_union([Polygon(p).buffer(0) for _, p, _ in FLAT] + [Polygon(p).buf
 for m_ in _js.load(open(OUT + 'buildings/manifest.json')):
     b = next((b for b in TOP if b['id'] == m_['id'].replace('way-', '').replace('relation-', 'r')), None)
     if b is None or not b['number'] or b['id'] in DATUM or b['id'] in LEVEL: continue
-    if any(q.get('y', 0) > .4 for q in m_.get('doors', [])): continue
+    dy_ = m_['doors'][0].get('y', 0) if m_.get('doors') else 0; run_ = dy_ / .16 * .32 + 1.2 if dy_ > .4 else 0  # 문 앞 계단이 나온 길이
+    if dy_ > 2.5: continue
     e = Point(ENTRY[b['number']][0]) if b['number'] in ENTRY else Point(m_['origin']['x'] + m_['entrance']['x'], m_['origin']['z'] + m_['entrance']['z']); x_ = b['poly'].exterior if hasattr(b['poly'], 'exterior') else max(b['poly'].geoms, key=lambda g: g.area).exterior; s = x_.project(e); f_ = x_.interpolate(s)
     if e.distance(f_) > 4 or not (X0 + 10 < f_.x < X1 - 10 and Z0 + 10 < f_.y < Z1 - 10): continue
     a, c_ = x_.interpolate((s + .5) % x_.length), x_.interpolate((s - .5) % x_.length); t = np.array([a.x - c_.x, a.y - c_.y]); t /= np.hypot(*t) + 1e-9; n_ = np.array([t[1], -t[0]]); f0 = np.array([f_.x, f_.y])
     if _bu.contains(Point(*(f0 + n_ * .4))): n_ = -n_
-    P_ = Polygon([f0 + t * u + n_ * v for u, v in ((-2.6, -.2), (2.6, -.2), (2.6, 4.6), (-2.6, 4.6))]).difference(_bu)
+    P_ = Polygon([f0 + t * u + n_ * v for u, v in ((-2.6, -.2), (2.6, -.2), (2.6, 4.6 + run_), (-2.6, 4.6 + run_))]).difference(_bu)
     if P_.intersects(_flat) or P_.intersects(_stp) or P_.intersection(_car).area > 1.5 or P_.area < 12 or P_.geom_type != 'Polygon': continue
-    c2 = f0 + n_ * 3; o_ = [a for a in walkable if P_.buffer(1).contains(Point(pts[a]))]; y = float(np.median(hb[o_])) if o_ else float(base(c2)[0]); pads.append((list(P_.exterior.coords), round(y, 2), b['number'])); q = [a for a in walkable if P_.buffer(.2).contains(Point(pts[a]))]; room = [r_ for r_ in room if r_[0] not in q] + [(a, y, y) for a in q]
+    c2 = f0 + n_ * (3 + run_); o_ = inside(P_.buffer(1)); y = float(np.median(hb[o_])) if o_ else float(base(c2)[0]); pads.append((list(P_.exterior.coords), round(y, 2), b['number'])); q = inside(P_.buffer(.2)); room = [r_ for r_ in room if r_[0] not in q] + [(a, y, y) for a in q]
     for a in q: eq([(a, 1)], y, 8)
 print('door pads', len(pads)); room = list(set(room)); print('passage nodes', len(room)); owner = {}
 for wi, w in enumerate(ways):
