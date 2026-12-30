@@ -18,7 +18,7 @@ def lanes(t):
     except ValueError: return 0
 WIDTH = {}  # 사진·항공사진을 눈으로 보고 고친 폭: way id → m
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read())
-BLD = [b for b in BLD if b['id'] not in OPEN | SAME] + [dict(id=b['id'], number=b['number'], name=b['name'], parent=None, h=b['h'], poly=unary_union([Polygon(q) for q in b['parts']]).buffer(.01)) for b in NEW]; TOP = [b for b in BLD if not b['parent']]
+BLD = [b for b in BLD if b['id'] not in OPEN | SAME | UNDER] + [dict(id=b['id'], number=b['number'], name=b['name'], parent=None, h=b['h'], poly=unary_union([Polygon(q) for q in b['parts']]).buffer(.01)) for b in NEW]; TOP = [b for b in BLD if not b['parent']]
 def width(e):
     t = e['tags']; h = t['highway']; n = lanes(t)
     if e['id'] in RETYPE: return RETYPE[e['id']][1]
@@ -33,6 +33,7 @@ def width(e):
     if h in ('cycleway', 'track'): return 3.0
     if n: return n * 3.15 + .6
     return {'service': {'parking_aisle': 5.5, 'driveway': 4.5}.get(t.get('service'), 6.0), 'residential': 6.0, 'living_street': 5.0, 'unclassified': 6.0, 'tertiary': 7.0, 'secondary': 13, 'primary': 13, 'trunk': 10, 'construction': 6}.get(h, 6.5 if h.endswith('_link') else 6.0)
+WIDTH_SET = set(WIDTH)
 region = box(X0 - 40, Z0 - 40, X1 + 40, Z1 + 40)
 ways = []
 for e in E:
@@ -43,9 +44,24 @@ for e in E:
     h = t['highway']
     if h in ('construction', 'proposed', 'elevator', 'platform'): continue
     if t.get('tunnel') == 'yes' and h not in WALK and (h.startswith('trunk') or t.get('layer', '0') in ('-1', '-2', '-3')) and e['id'] not in KEEP: continue  # 지하 고속도로
+    if e['id'] in TRIM: e['p'] = list(e['p'][:-1]) + [TRIM[e['id']]]
     if not LineString(e['p']).intersects(region): continue
     ways.append(dict(id=e['id'], type=h, t=t, nodes=list(e['nodes']), p=[tuple(q) for q in e['p']], w=width(e), walk=h in WALK, bridge=t.get('bridge') not in (None, 'no') and e['id'] not in GROUNDED, passage=t.get('tunnel') == 'building_passage' or t.get('covered') == 'yes' or e['id'] in PASSAGE))
 for i, (pts, w, typ, extra) in enumerate(ADD): ways.append(dict(id=-1000 - i, type=typ, t=dict(highway=typ, **extra), nodes=[None] * len(pts), p=[tuple(map(float, q)) for q in pts], w=w, walk=typ in WALK, bridge=bool(extra.get('bridge')), passage=bool(extra.get('passage'))))
+# --- 보도가 차도에 먹히는 곳: 나란한 보도 가운데까지 거리로 차도 폭을 줄인다
+_sd = [LineString(w['p']) for w in ways if w['walk'] and w['type'] == 'footway' and w['t'].get('footway') != 'crossing' and LineString(w['p']).length > 25]; _st = STRtree(_sd); narrowed = 0
+for w in ways:
+    if w['walk'] or w['bridge'] or w['w'] < 6 or w['id'] in WIDTH_SET: continue
+    L = LineString(w['p']); d = []
+    for s in np.arange(6, L.length - 5, 6):
+        a, b, p = L.interpolate(s - 1), L.interpolate(s + 1), L.interpolate(s); t = np.array([b.x - a.x, b.y - a.y]); t /= np.hypot(*t) + 1e-9
+        for j in _st.query(p.buffer(w['w'] / 2 + 1.6)):
+            q = _sd[j]; u = q.interpolate(q.project(p)); v = np.array([u.x - p.x, u.y - p.y]); r = np.hypot(*v); u2 = q.interpolate(q.project(p) + 1); v2 = np.array([u2.x - u.x, u2.y - u.y])
+            if 2.5 < r < w['w'] / 2 + 1.5 and abs(v @ t) < .3 * r and abs(v2 @ t) > .9 * (np.hypot(*v2) + 1e-9): d.append(r)
+    if len(d) >= 4 and len(d) * 6 > .3 * L.length:
+        n = max(2 * (np.percentile(d, 30) - 1.35), max(5.6, lanes(w['t']) * 2.75))
+        if n < w['w'] - .3: w['w'] = float(n); narrowed += 1
+print('narrowed roads', narrowed)
 # --- 노드 정리: 추가한 길의 끝은 가장 가까운 기존 노드에 붙인다
 nid = {}; 
 for w in ways:
@@ -226,7 +242,22 @@ for name, pg, y in FLAT:
     pg = Polygon(pg).buffer(.4); q = [a for a in walkable if pg.contains(Point(pts[a]))]; print('flat', name, len(q)); room = [r_ for r_ in room if r_[0] not in q] + [(a, y, y) for a in q]
     for a in q: eq([(a, 1)], y, 8)
 for p_, y in PIN: a = int(np.argmin(np.hypot(*(pts - p_).T))); eq([(a, 1)], y, 8); room.append((a, y, y))
-room = list(set(room)); print('passage nodes', len(room)); owner = {}
+for q_ in ():  pass
+# --- 문 앞 마당: 문턱 높이로 평평한 5m×4.5m. 단을 둔 문, 이미 정한 마당·계단 옆은 뺀다
+_flat = unary_union([Polygon(p).buffer(0) for _, p, _ in FLAT] + [Polygon(p).buffer(0) for p, _ in TIMBER]).buffer(5); _stp = unary_union([LineString(w['c']).buffer(w['w'] / 2 + 1.2) for w in ways if w['type'] == 'steps' or w['bridge']]); _car = unary_union([LineString(w['c']).buffer(w['w'] / 2 + .6) for w in ways if not w['walk'] and not w['bridge']]); pads = []; _bu = unary_union([b['poly'] for b in TOP])
+for m_ in _js.load(open(OUT + 'buildings/manifest.json')):
+    b = next((b for b in TOP if b['id'] == m_['id'].replace('way-', '').replace('relation-', 'r')), None)
+    if b is None or not b['number'] or b['id'] in DATUM or b['id'] in LEVEL: continue
+    if any(q.get('y', 0) > .4 for q in m_.get('doors', [])): continue
+    e = Point(ENTRY[b['number']][0]) if b['number'] in ENTRY else Point(m_['origin']['x'] + m_['entrance']['x'], m_['origin']['z'] + m_['entrance']['z']); x_ = b['poly'].exterior if hasattr(b['poly'], 'exterior') else max(b['poly'].geoms, key=lambda g: g.area).exterior; s = x_.project(e); f_ = x_.interpolate(s)
+    if e.distance(f_) > 4 or not (X0 + 10 < f_.x < X1 - 10 and Z0 + 10 < f_.y < Z1 - 10): continue
+    a, c_ = x_.interpolate((s + .5) % x_.length), x_.interpolate((s - .5) % x_.length); t = np.array([a.x - c_.x, a.y - c_.y]); t /= np.hypot(*t) + 1e-9; n_ = np.array([t[1], -t[0]]); f0 = np.array([f_.x, f_.y])
+    if _bu.contains(Point(*(f0 + n_ * .4))): n_ = -n_
+    P_ = Polygon([f0 + t * u + n_ * v for u, v in ((-2.6, -.2), (2.6, -.2), (2.6, 4.6), (-2.6, 4.6))]).difference(_bu)
+    if P_.intersects(_flat) or P_.intersects(_stp) or P_.intersection(_car).area > 1.5 or P_.area < 12 or P_.geom_type != 'Polygon': continue
+    c2 = f0 + n_ * 3; o_ = [a for a in walkable if P_.buffer(1).contains(Point(pts[a]))]; y = float(np.median(hb[o_])) if o_ else float(base(c2)[0]); pads.append((list(P_.exterior.coords), round(y, 2), b['number'])); q = [a for a in walkable if P_.buffer(.2).contains(Point(pts[a]))]; room = [r_ for r_ in room if r_[0] not in q] + [(a, y, y) for a in q]
+    for a in q: eq([(a, 1)], y, 8)
+print('door pads', len(pads)); room = list(set(room)); print('passage nodes', len(room)); owner = {}
 for wi, w in enumerate(ways):
     for a in w['s']: owner.setdefault(a, wi)
 tied = 0; pi, si = stree.query(shapely.points(pts), predicate='dwithin', distance=14.0)
@@ -261,4 +292,4 @@ print('spots used', used, 'tied', tied, 'road-dem |d| median/95%', np.median(np.
 for w in ways:
     w['h'] = [float(h[a]) for a in w['s']]
     if w['type'] == 'steps' and max(w['h']) - min(w['h']) < .45: w['type'] = 'footway'  # 표고 자료에 높이차가 남지 않은 짧은 계단은 평평한 길로 둔다
-pickle.dump(dict(ways=ways, pts=pts, h=h, buildings=BLD), open(W + 'net.pkl', 'wb'))
+pickle.dump(dict(pads=pads, ways=ways, pts=pts, h=h, buildings=BLD), open(W + 'net.pkl', 'wb'))

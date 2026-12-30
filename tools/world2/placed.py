@@ -97,3 +97,62 @@ for q in getattr(LY['park'], 'geoms', [LY['park']]):
             g = LineString([r[0] + u * s + v * o, r[0] + u * s + v * (o + sg * 5)]).intersection(in_)
             if not g.is_empty and g.length > 3.6: bl.append(g.buffer(.05, cap_style='flat')); nk += 1
 line_(bl); log('bus shelters', nb_, 'lift gates', ng_, 'bay lines', nk)
+# 뜬 계단다리
+for p0_, p1_, ya_, yb_, w_, _ in STEPBR:
+    a, b = np.array(p0_, float), np.array(p1_, float); L_ = math.dist(a, b); t = (b - a) / L_; n = np.array([-t[1], t[0]]); k = max(2, int(round(abs(yb_ - ya_) / .156))); l0 = 1.4; run = (L_ - 2 * l0); m2 = k // 2; mid = 1.5 if k > 20 else 0; tr_ = (run - mid) / k; P3_ = lambda s, o, y: (a[0] + t[0] * s + n[0] * o, y, a[1] + t[1] * s + n[1] * o); r = w_ / 2
+    prof_ = [(0, l0, ya_)]; s = l0
+    for i in range(1, k + 1):
+        e_ = s + tr_ + (mid if i == m2 else 0) + (l0 if i == k else 0); prof_.append((s, e_, ya_ + (yb_ - ya_) * i / k)); s = e_
+    for (s0, s1, y), nx_ in zip(prof_, prof_[1:] + [None]):
+        q = [P3_(s0, r, y), P3_(s1, r, y), P3_(s1, -r, y), P3_(s0, -r, y)]; tri = np.array([[q[0], q[1], q[2]], [q[0], q[2], q[3]]]); tri = tri if np.cross(tri[0, 1] - tri[0, 0], tri[0, 2] - tri[0, 0])[1] > 0 else tri[:, [0, 2, 1]]; tri3(tri, code['ped'])
+        if nx_: u, v = P3_(s1, r, y), P3_(s1, -r, y); quad(u, v, (v[0], nx_[2], v[2]), (u[0], nx_[2], u[2]), code['deck']); quad(v, u, (u[0], nx_[2], u[2]), (v[0], nx_[2], v[2]), code['deck'])
+    for o in (-r, r): beam(P3_(0, o, ya_ - .2), P3_(l0, o, ya_ - .2), .2, .5, code['fin']); beam(P3_(l0, o, ya_ - .2), P3_(L_ - l0, o, yb_ - .2), .2, .5, code['fin']); beam(P3_(L_ - l0, o, yb_ - .2), P3_(L_, o, yb_ - .2), .2, .5, code['fin'])
+    lo_ = [P3_(l0, r, ya_ - .45), P3_(L_ - l0, r, yb_ - .45), P3_(L_ - l0, -r, yb_ - .45), P3_(l0, -r, ya_ - .45)]; quad(*lo_, code['dark']); quad(*lo_[::-1], code['dark'])
+    ss_ = np.r_[0, l0, np.linspace(l0, L_ - l0, 12)[1:-1], L_ - l0, L_]
+    for o in (-r + .08, r - .08): pp = [P3_(s, o, 0) for s in ss_]; railing([(q[0], q[2]) for q in pp], np.interp(ss_, [q[0] for q in prof_] + [L_], [q[2] for q in prof_] + [yb_]), 1.1, 'metal', 1.6, 4)
+    DECK.append(LineString([a, b]).buffer(r + .3, cap_style='flat'))
+    for s in np.arange(5, L_ - 3, 6.5):
+        for o in (-r + .35, r - .35):
+            q = P3_(s, o, 0); g_ = gf(q[0], q[2]); yy = float(np.interp(s, [l0, L_ - l0], [ya_, yb_])) - .4
+            if yy - g_ > 1.2 and road.distance(Point(q[0], q[2])) > .3: tube((q[0], g_ - .5, q[2]), (q[0], yy, q[2]), .14, .14, code['fin'], 10)
+# 줄무늬 길
+for w in ways:
+    if not w['t'].get('stripe'): continue
+    L_ = LineString(w['c']); st_s = []
+    for s in np.arange(1, L_.length, 2.4): st_s.append(shapely.ops.substring(L_, s, min(L_.length, s + .5)).buffer(w['w'] / 2 - .05, cap_style='flat'))
+    on(st_s, 'redpave')
+# 세워 둔 차: 주차칸과 길가 칸 일부(위치·대수 임의)
+CARS = []; rc = np.random.default_rng(29)
+def car(c_, d, kind):
+    d = np.array(d, float) / np.hypot(*d); n = np.array([-d[1], d[0]]); l, w_ = (4.5, 1.8) if kind < 3 else (4.7, 1.88); hgt = 1.45 if kind < 3 else 1.68; F_ = Polygon([np.array(c_) + d * u + n * v for u, v in ((-l / 2, -w_ / 2), (l / 2, -w_ / 2), (l / 2, w_ / 2), (-l / 2, w_ / 2))]); ys = [gf(*(np.array(c_) + d * u + n * v)) for u in (-1.35, 1.35) for v in (-.75, .75)]
+    if max(ys) - min(ys) > .5: return False
+    yb = (ys[0] + ys[1]) / 2; yf = (ys[2] + ys[3]) / 2; col = code[['carwhite', 'cardark', 'carblue', 'carwhite', 'cardark'][rc.integers(5)]]; at = lambda u, v, y: (c_[0] + d[0] * u + n[0] * v, yb + (yf - yb) * (u / 2.7 + .5) + y, c_[1] + d[1] * u + n[1] * v)
+    def loft(sec, cc, cap=True):  # 옆모습 단면 (u, 아래 y, 위 y, 반폭 아래, 반폭 위)
+        for (u0, a0, b0, wa0, wb0), (u1, a1, b1, wa1, wb1) in zip(sec, sec[1:]):
+            for s in (-1, 1): q = [at(u0, s * wa0, a0), at(u1, s * wa1, a1), at(u1, s * wb1, b1), at(u0, s * wb0, b0)]; quad(*(q if s > 0 else q[::-1]), cc)
+            quad(at(u0, wb0, b0), at(u1, wb1, b1), at(u1, -wb1, b1), at(u0, -wb0, b0), cc)
+        for i, s in ((0, -1), (-1, 1)): u, a, b, wa, wb = sec[i]; q = [at(u, -wa, a), at(u, wa, a), at(u, wb, b), at(u, -wb, b)]; quad(*(q if s < 0 else q[::-1]), cc)
+    h = w_ / 2; loft([(-l / 2, .45, .82, h - .16, h - .2), (-l / 2 + .15, .28, .95, h - .04, h - .1), (-l / 2 + .9, .24, 1.0, h, h - .08), (l / 2 - 1.2, .24, .93, h, h - .08), (l / 2 - .2, .28, .74, h - .06, h - .14), (l / 2, .42, .62, h - .2, h - .24)], col)
+    back = -l / 2 + (.55 if kind < 3 else .2); loft([(back, .96, 1.0, h - .1, h - .12), (back + .62, .96, hgt - .05, h - .1, h - .3), (.35, .94, hgt - .03, h - .1, h - .3), (l / 2 - 1.15, .92, .96, h - .1, h - .14)], code['glass']); beam(at(back + .6, 0, hgt - .02), at(.4, 0, hgt), 2 * (h - .27), .07, col)
+    for u in (-1.35, 1.35):
+        for v in (-1, 1): p = np.array(at(u, v * (h - .2), .33)); q = np.array(at(u, v * (h + .01), .33)); tube(p, q, .33, .33, code['tyre'], 12); an = np.linspace(0, 6.2832, 13); [tri3([q, q + [d[0] * .33 * math.cos(x_), .33 * math.sin(x_), d[1] * .33 * math.cos(x_)], q + [d[0] * .33 * math.cos(y_), .33 * math.sin(y_), d[1] * .33 * math.cos(y_)]][:: v if v > 0 else -1], code['tyre']) for x_, y_ in zip(an, an[1:])]
+    for s in (-1, 1): beam(at(l / 2 - .06, s * (h - .42), .62), at(l / 2 + .005, s * (h - .42), .62), .3, .1, code['lamp']); beam(at(-l / 2 - .005, s * (h - .36), .76), at(-l / 2 + .06, s * (h - .36), .76), .26, .12, code['redpave'])
+    CARS.append(F_); return True
+BUSP = [e['p'][0] for e in osm() if e['type'] == 'node' and e.get('p') and e.get('tags', {}).get('highway') == 'bus_stop']
+free2 = unary_union([solidp.buffer(.5), LY['stair'], LY['side'], LY['ped'], LY['foot'], XA] + [P_.buffer(.3) for P_ in DECK]); shapely.prepare(free2)
+nc = 0
+for q in bl:  # 칸 금과 다음 금 사이
+    c0 = np.array(q.centroid.coords[0]); r_ = np.array(q.minimum_rotated_rectangle.exterior.coords)[:4]; u, v = r_[1] - r_[0], r_[2] - r_[1]; d = u if np.hypot(*u) > np.hypot(*v) else v; d = d / np.hypot(*d); c_ = c0 + np.array([-d[1], d[0]]) * 1.25
+    if rc.random() > .5 or not LY['park'].buffer(-.4).contains(Point(c_).buffer(1.6)) or free2.intersects(Point(c_).buffer(1.9)) or any(math.dist(c_, k.centroid.coords[0]) < 2.3 for k in CARS): continue
+    nc += car(c_, d * (1 if rc.random() < .7 else -1), rc.integers(5))
+for w in cars:
+    if w['id'] not in BAYS: continue
+    L_ = LineString(w['c'])
+    for sg in (-1, 1):
+        for s in np.arange(9, L_.length - 9, 6.0):
+            if rc.random() > .42: continue
+            a, b = L_.interpolate(s - .5), L_.interpolate(s + .5); d = np.array([b.x - a.x, b.y - a.y]); c_ = np.array([(a.x + b.x) / 2, (a.y + b.y) / 2]) + np.array([-d[1], d[0]]) * sg * (w['w'] / 2 - 1.15); F_ = LineString([c_ - d * 2.6, c_ + d * 2.6]).buffer(1.05)
+            o_ = [v for v in cars if v is not w and LineString(v['c']).distance(Point(c_)) < v['w'] / 2 + 4]
+            if o_ or free2.intersection(F_).area > .3 or any(math.dist(c_, e) < 9 for e in BUSP): continue
+            nc += car(c_, d if sg > 0 else -d, rc.integers(5))
+pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); log('parked cars', nc)

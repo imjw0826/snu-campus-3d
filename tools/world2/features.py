@@ -12,9 +12,10 @@ net = pickle.load(open(W + 'net.pkl', 'rb')); ways = net['ways']; BLD = net['bui
 LD = pickle.load(open(W + 'layers.pkl', 'rb')); LY = LD['layers']; code = pickle.load(open(W + 'code.pkl', 'rb')); M = np.load(W + 'mesh.npz'); V, TRI, TC, VQ, FC = M['V'], M['tri'], M['tcls'], M['VQ'], M['fcls']
 G = np.load(W + 'ground.npz')['G']; GS = 1.25; dem = np.load(W + 'dem.npz'); H0 = dem['H']
 for f_ in ('observed.py', 'observed_surface.py'): exec(open(os.path.dirname(os.path.abspath(__file__)) + '/' + f_).read().replace('WIDTH.update({', 'WIDTH = dict({'))
+TIERS += [(p, y, 'timber') for p, y in TIMBER] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND]; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads']]
 def gf(x, z): r = map_coordinates(G, [(np.atleast_1d(z).astype(float) - Z0) / GS, (np.atleast_1d(x).astype(float) - X0) / GS], order=1, mode='nearest'); return r if np.ndim(x) else float(r[0])
 b0 = lambda x, z: map_coordinates(H0, [(np.asarray(z, float) - float(dem['z0'])) / 2.5, (np.asarray(x, float) - float(dem['x0'])) / 2.5], order=1, mode='nearest')
-for n in ['white', 'yellow', 'metal', 'dark', 'deck', 'wood_deck', 'lamp', 'far', 'fartown', 'green', 'redpave', 'guard', 'darkstone', 'rock', 'canopy', 'greystone', 'fin', 'glass', 'shutter']: code.setdefault(n, len(code))
+for n in ['white', 'yellow', 'metal', 'dark', 'deck', 'wood_deck', 'lamp', 'far', 'fartown', 'green', 'redpave', 'guard', 'darkstone', 'rock', 'canopy', 'greystone', 'fin', 'glass', 'shutter', 'timber', 'carwhite', 'cardark', 'carblue', 'tyre']: code.setdefault(n, len(code))
 P3, C3, N3 = [], [], []   # 삼각형 묶음: 꼭짓점, 재질, 법선(없으면 면에서)
 def tri3(a, c, n=None):
     a = np.asarray(a, float).reshape(-1, 3, 3); P3.append(a); C3.append(np.full(len(a), c)); nn = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-12)[:, None]; N3.append(np.repeat(nn[:, None], 3, 1) if n is None else np.asarray(n, float).reshape(-1, 3, 3))
@@ -100,9 +101,9 @@ for wi, w in enumerate(cars):
     lw = (w['w'] - .7) / n
     if bay:  # 차로 바깥은 주차·정차 칸
         for s in (-1, 1):
-            g_ = off(s * 3.9).difference(cut); lines['white'] += [q.buffer(.055, cap_style='flat') for q in getattr(g_, 'geoms', [g_]) if q.length > 1]
+            g_ = off(s * (w['w'] / 2 - 2.2)).difference(cut); lines['white'] += [q.buffer(.055, cap_style='flat') for q in getattr(g_, 'geoms', [g_]) if q.length > 1]
             for q in getattr(g_, 'geoms', [g_]):
-                for t_ in np.arange(.4, q.length, 6.0): a_, b_ = q.interpolate(t_), q.interpolate(min(q.length, t_ + .2)); c_ = np.array([a_.x, a_.y]); e_ = L.interpolate(L.project(a_)); d_ = c_ - (e_.x, e_.y); d_ /= np.hypot(*d_) + 1e-9; lines['white'].append(LineString([c_, c_ + d_ * 2.2]).buffer(.05, cap_style='flat'))
+                for t_ in np.arange(.4, q.length, 6.0): a_, b_ = q.interpolate(t_), q.interpolate(min(q.length, t_ + .2)); c_ = np.array([a_.x, a_.y]); e_ = L.interpolate(L.project(a_)); d_ = c_ - (e_.x, e_.y); d_ /= np.hypot(*d_) + 1e-9; lines['white'].append(LineString([c_, c_ + d_ * 2.0]).buffer(.05, cap_style='flat'))
     for i in range(1, n if not bay else 1):
         if not one and i == n / 2: continue
         lines['white'] += [q.buffer(.06, cap_style='flat') for q in dash(off(-w['w'] / 2 + .35 + i * lw).difference(cut), 3, 4) if q.length > .5]
@@ -313,7 +314,7 @@ mainr = [w for w in cars if ln(w['t']) >= 2 or w['type'] in ('secondary', 'prima
 for w in mainr + [w for w in ways if w['type'] in ('pedestrian',) and not w['bridge']]:
     L = LineString(w['c']); s = 12
     while s < L.length - 4:
-        sd = 1 if int(s / 28) % 2 else -1; o = w['w'] / 2 + (.55 if not w['walk'] else -.2); a, b = L.interpolate(s), L.interpolate(s + .5); d = np.array([b.x - a.x, b.y - a.y]); d /= np.hypot(*d) + 1e-9; n = np.array([-d[1], d[0]]) * sd; p = np.array([a.x, a.y]) + n * o
+        sd = 1 if int(s / 28) % 2 else -1; o = w['w'] / 2 + (.38 if not w['walk'] else -.2); a, b = L.interpolate(s), L.interpolate(s + .5); d = np.array([b.x - a.x, b.y - a.y]); d /= np.hypot(*d) + 1e-9; n = np.array([-d[1], d[0]]) * sd; p = np.array([a.x, a.y]) + n * o
         if X0 < p[0] < X1 and Z0 < p[1] < Z1 and not shapely.contains_xy(occ, *p) and all(math.dist(p, q) > 16 for q in lamps):
             lamps.append(tuple(p)); y = float(gf(*p)); walk = w['walk']; H = 4.2 if walk else 7.5; x, z = p
             tube((x, y - .3, z), (x, y + .5, z), .11, .1, code['dark'], 8); tube((x, y + .5, z), (x, y + H, z), .075, .05, code['dark'], 8)
@@ -326,7 +327,7 @@ vg = np.load(W + 'veg.npz'); nd, ch = vg['nd'], vg['ch']; sm = lambda a, x, z: m
 from pyproj import Transformer
 s2 = np.load(W + 'raw/s2.npz'); w_ = lambda b: s2['20260131' + b].astype(float); ndw = (w_('nir') - w_('red')) / np.maximum(1, w_('nir') + w_('red')); tt = s2['t']; tf = Transformer.from_crs(4326, 32652, always_xy=True)
 def winter(x, z): lo, la = lonlat(x, z); u, v = tf.transform(lo, la); return map_coordinates(ndw, [(v - tt[5]) / tt[4] - .5, (u - tt[2]) / tt[0] - .5], order=1, mode='nearest')
-block = unary_union([LY[k] for k in ('road', 'stair', 'side', 'ped', 'foot', 'water', 'turf', 'court', 'sandcourt', 'tartan', 'sand', 'park', 'site')] + [LD['solid'], DECKS, Point(302, 174).buffer(41), box(-19, -92.5, -7, -72)]); hardb = unary_union([doors, block.buffer(.9), LY['paved'].buffer(.3), LY['trail'].buffer(.4), LD['solid'].buffer(3.4), unary_union(LD['walls']).buffer(.8)]); shapely.prepare(hardb)
+block = unary_union([LY[k] for k in ('road', 'stair', 'side', 'ped', 'foot', 'water', 'turf', 'court', 'sandcourt', 'tartan', 'sand', 'park', 'site')] + [LD['solid'], DECKS, Point(302, 174).buffer(41), box(-19, -92.5, -7, -72)]); hardb = unary_union([doors, block.buffer(.9), unary_union([LY[k_] for k_ in ('side', 'foot', 'ped')]).buffer(1.55), LY['paved'].buffer(.3), LY['trail'].buffer(.4), LD['solid'].buffer(3.4), unary_union(LD['walls']).buffer(.8)]); shapely.prepare(hardb)
 step = 5.2; gx, gz = np.meshgrid(np.arange(X0, X1, step), np.arange(Z0, Z1, step)); x = (gx + rng.uniform(-.5, .5, gx.shape) * step * .95).ravel(); z = (gz + rng.uniform(-.5, .5, gx.shape) * step * .95).ravel()
 c_, n_ = sm(ch, x, z), sm(nd, x, z); W1 = LY['wood']; shapely.prepare(W1); inw = shapely.contains_xy(W1, x, z); prob = np.where(inw, .93, np.where(n_ > .6, .75, np.where(n_ > .48, .62, np.where(n_ > .36, .42, np.where(n_ > .28, .2, 0))))); lawn = unary_union([p_.buffer(3) for p_ in [Polygon(q_[0]) for q_ in LAWNS]] + [Polygon(e['p']).buffer(0) for e in osm() if e['type'] == 'way' and len(e.get('p', [])) > 3 and (e['id'] in LAWN or e.get('tags', {}).get('landuse') in ('grass', 'meadow'))]); prob = np.where(inw, prob, prob * .72); prob = np.where(shapely.contains_xy(lawn.buffer(-2.5), x, z), .035, prob); 
 for q_, k_ in THIN: prob = np.where(shapely.contains_xy(Polygon(q_), x, z), prob * k_, prob)
@@ -409,6 +410,7 @@ for (a1, b1, a2, b2, d, f1, f2), sd in zip(VQ, M['vside']):
     q3.append(sd)
     # f2 가 낮은 쪽. 낮은 면에서 보이게 감는다. a→b 방향은 ku<kv 정렬이라 면의 위치로 판정
     A, B, C_, D_ = V[a1][[0, 2, 1]], V[b1][[0, 2, 1]], V[b2][[0, 2, 1]], V[a2][[0, 2, 1]]; cf = (FC[f1], FC[f2]); nm = 'riser' if code['stair'] in cf and d < .32 else 'kerb' if d < .3 else 'retain'; hs[nm] += 1; q1.append((A, B, C_, D_)); q2.append(f2); qc.append(code[('darkstone' if max(VT[a1], VT[a2]) >= 900001 else 'greystone') if nm != 'kerb' and (code['stair'] == cf[0] and isdark(VT[a1]) or code['stair'] == cf[1] and isdark(VT[a2])) else nm])
+    if d > .3 and code['stair'] in cf and max(VT[a1], VT[a2]) >= 900001 and code['timber'] in (tcode[np.clip(VT[a1] - 900001, 0, len(tcode) - 1)] if VT[a1] >= 900001 else -1, tcode[np.clip(VT[a2] - 900001, 0, len(tcode) - 1)] if VT[a2] >= 900001 else -1): qc[-1] = code['fin']
     if nm == 'retain': RET.append((d, math.dist(A[[0, 2]], B[[0, 2]]), *A, FC[f1], FC[f2]))
 first = {}; 
 order = np.argsort(TC, kind='stable'); print(hs)

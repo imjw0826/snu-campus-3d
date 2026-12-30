@@ -17,7 +17,7 @@ def model(m, y):
         for p in j['meshes'][nd['mesh']]['primitives']: I = acc(p['indices']).ravel(); Ps.append((acc(p['attributes']['POSITION']) * sc + tr)[I]); Cs.append(acc(p['attributes']['COLOR_0'])[I])
     P, C = np.concatenate(Ps), np.concatenate(Cs); LOD[m['id']] = (P, C); o = np.floor(P.min(0)); s = .005 if (P - o).max() < 320 else .01; a = np.zeros((len(P), 6), '<u2'); a[:, :3] = np.round((P - o) / s); q = a.view('u1').reshape(-1, 12); q[:, 8:12] = C; at = blob.tell(); blob.write(q.tobytes())
     return dict(id=m['id'], file=m['file'], name=m['name'], x=m['origin']['x'], y=round(y, 2), z=m['origin']['z'], o=o.tolist(), s=s, n=len(P), at=at, min=P.min(0).round(1).tolist(), max=P.max(0).round(1).tolist())
-WIDTH = {}; exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read()); head = dict(models=[], code=code, region=[X0, X1, Z0, Z1], tiles=[], paint=[], temp=[], buildings=[]); blob = open(R + 'raw.bin', 'wb')
+WIDTH = {}; exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read()); head = dict(models=[], code=code, region=[X0, X1, Z0, Z1], tiles=[], paint=[], temp=[], buildings=[]); blob = open(R + 'raw.bin', 'wb'); 
 def put(P, C, N, A, k, lst, scale):
     cut = np.flatnonzero(np.diff(k)) + 1
     for s, e in zip(np.r_[0, cut], np.r_[cut, len(k)]):
@@ -115,7 +115,7 @@ for n, p in enumerate(sorted(getattr(LD['solid'], 'geoms', [LD['solid']]), key=c
     fl[n] = q.area / p.area
     if abs(fl[n] - 1) > .02: print('floor area', round(fl[n], 3), round(p.area), p.centroid.coords[0], len(rings[0]), len(p.exterior.coords))
 print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
-[man.pop(i, None) for i in OPEN]; print('not placed yet', list(man)); PT = PT or None
+[man.pop(i, None) for i in OPEN | UNDER]; print('not placed yet', list(man)); PT = PT or None
 for i, m in list(man.items()): y = float(np.median(gf(m['origin']['x'] + np.arange(-8, 9, 4.), np.full(5, m['origin']['z'])))); t = model(m, y); t['ry'] = 180 if i == 'gate' else 0; head['models'].append(t)  # 정문 기둥은 찻길(서쪽) 쪽이다
 if PT: P, N = orient(np.array(PT, 'f4'), np.array(NT, 'f4')); q = P[::3]; K_ = 1000 + np.floor((q[:, 0] + 1000) / 200).astype(int) * 100 + np.floor((q[:, 2] + 1600) / 200).astype(int); o_ = np.argsort(K_, kind='stable'); i_ = (o_[:, None] * 3 + [0, 1, 2]).ravel(); P, N, CT_, AT, KT = P[i_], N[i_], np.array(CT_)[i_], np.array(AT)[i_], np.repeat(K_[o_], 3)
 if PT: put(P, np.array(CT_), N, np.array(AT), np.array(KT), head['temp'], .005)
@@ -154,6 +154,9 @@ for t, q in sorted(zip(head['models'], MT3), key=lambda v: v[0]['id']):
         deep = shapely.contains_xy(LD['solid'].buffer(-5), cx_, cz_) & has
         if deep.any(): g_ = tuple(int(v) for v in np.argwhere(deep)[len(np.argwhere(deep)) // 2]); r_ = nav.leak(occ, lev, nl, ok, seed, g_)[::-1]; print('LEAK', t['name'], [(round(float(cx_[a, b]), 1), round(float(cz_[a, b]), 1), round(float(lev[a, b, c]), 2)) for a, b, c in r_[:14]], len(r_))
     stat.append((round(float((ins & has).sum() * CS * CS)), t['name']))
+for b_ in campus()[0]['buildings']:  # 공사 중인 동: 모형 없이 이름과 자리만 남긴다
+    if b_['id'] not in UNDER: continue
+    f_ = campus()[1]; q_ = Polygon([f_(p) for p in b_['footprint']]); c_ = q_.centroid; head['buildings'].append(dict(id=b_['id'], name=b_['name'] + ' (공사 중)', number=b_.get('number'), parent=None, h=0, y=round(float(gf(c_.x, c_.y)[0]), 2), c=[round(c_.x, 2), round(c_.y, 2)], e=[round(c_.x, 2), round(c_.y, 2)], g=[0, 0], ring=[], file=None, w=[-140.0, 345.0, -160.0, 360.0]))
 print('nav cells', len(NAV), 'levels', np.bincount([len(v) for v in NAV.values()]), 'inside m²', sorted(stat)[::-1][:40])
 # 걷기 시작점: 문이 보이고, 찻길이 아니고, 사이에 건물이나 나무가 없는 자리를 고른다
 LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; T = np.load(R + 'trees.npz')['T']; tall = T[T[:, 4] < 3.5]; tree_ = cKDTree(tall[:, [0, 2]]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)
@@ -187,6 +190,7 @@ ra, ca, ha = np.array(runs, '<u2'), np.array(cnt, 'u1'), np.array(hs_, '<i2'); n
 for a in (ra.T, ca, ha): at_ += [blob.tell(), int(a.size)]; blob.write(np.ascontiguousarray(a).tobytes()); blob.write(b'\0' * (-blob.tell() % 4))
 head['nav'] = dict(cs=CS, x=X0, z=Z0, runs=at_[:2], cnt=at_[2:4], h=at_[4:])
 head['solid'] = [[np.round(np.array(g.coords), 2).tolist() for g in [q.exterior] + list(q.interiors)] for q in getattr(LD['solid'], 'geoms', [LD['solid']])]
+head['solid'] += [[k] for k in pickle.load(open(W + 'cars.pkl', 'rb'))]
 head['passages'] = [dict(way=a, id=b, line=np.round(np.array(l), 2).tolist(), w=round(w, 2), type=t) for a, b, l, w, t in LD['passages']]
 _s = lambda t: any(t[1] + .35 < h < t[1] + t[3] + .3 for dx in (-.35 * t[3], 0, .35 * t[3]) for dz in (-.35 * t[3], 0, .35 * t[3]) for h in FL.get((int((t[2] + dz - Z0) / .25), int((t[0] + dx - X0) / .25)), ()))  # 계단이나 마루를 뚫고 나온 관목
 KS = np.array(ks); OF = np.r_[0, np.cumsum(ca.astype(int))]; HH = np.cumsum(ha) / 100; FL = {tuple(q): HH[OF[i]:OF[i + 1]] for i, q in enumerate(KS.tolist())}

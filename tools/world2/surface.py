@@ -16,6 +16,7 @@ net = pickle.load(open(W + 'net.pkl', 'rb')); ways, BLD = net['ways'], net['buil
 dem = np.load(W + 'dem.npz'); H0 = dem['H']; ST0 = 2.5; hx0, hz0 = float(dem['x0']), float(dem['z0'])
 base = lambda x, z: map_coordinates(H0, [(np.asarray(z) - hz0) / ST0, (np.asarray(x) - hx0) / ST0], order=1, mode='nearest')
 for f_ in ('observed.py', 'observed_surface.py'): exec(open(os.path.dirname(os.path.abspath(__file__)) + '/' + f_).read().replace('WIDTH.update({', 'WIDTH = dict({'))
+TIERS += [(p, y, 'timber') for p, y in TIMBER] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND]; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads']]
 FLATP = [(Polygon(p).buffer(0), y) for _, p, y in FLAT]; TIERP = [(Polygon(p).buffer(0), y) for p, y, _ in TIERS]; LAWNP = [(Polygon(p).buffer(0), *q) for p, *q in LAWNS]
 region = box(X0, Z0, X1, Z1)
 polys = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > .02] if not g.is_empty else []
@@ -114,13 +115,14 @@ trail = clean(unary_union([trail] + [Polygon(p).buffer(0) for p in SOIL]).differ
 park = clean(area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way' and 'building' not in t).difference(unary_union([cor, bu_out])))
 pitch = {k: area(lambda t, e, k=k: t.get('leisure') == 'pitch' and KIND(t, e) == k) for k in ('turf', 'sand', 'court')}
 pitch['turf'] = pitch['turf'].difference(ST_APRON.buffer(4)).union(ST_FIELD); pitch['tartan'] = ST_TRACK; pitch['sand'] = pitch['sand'].difference(ST_APRON).union(ST_SAND); pitch['court'] = pitch['court'].difference(ST_APRON.buffer(1)).union(oval(ST_R).difference(unary_union([ST_FIELD, ST_TRACK, ST_SAND]))); park = clean(unary_union([park, ST_APRON.difference(unary_union([cor, bu_out]))]))
+park = clean(unary_union([park.difference(ST_APRON)] + [Polygon(p).buffer(0).difference(unary_union([cor, bu_out])) for p in PARKS])); trail = clean(unary_union([trail, ST_APRON.difference(unary_union([cor, bu_out, pitch['turf'], pitch['tartan'], pitch['sand'], pitch['court']]))]))
 sand = unary_union([area(lambda t, e: t.get('natural') == 'sand')] + [Polygon(p) for p in SAND])
 occupied = unary_union([cor, bu_out, water, stream, trail])
 layers = collections.OrderedDict(road=road, stair=stair, side=side, ped=ped, foot=foot, water=water, stream=stream, trail=trail)
 flat = {}  # 평평하게 다듬을 면
 for k, g in [('turf', pitch['turf']), ('court', pitch['court']), ('sandcourt', pitch['sand']), ('tartan', pitch['tartan']), ('sand', sand), ('park', park)]:
     g = clean(g.difference(occupied)); occupied = unary_union([occupied, g]); layers[k] = g; flat[k] = g
-site = clean(area(lambda t, e: e['id'] in SITES).difference(occupied)); occupied = unary_union([occupied, site]); layers['site'] = site
+site = clean(area(lambda t, e: e['id'] in SITES).union(unary_union([Polygon(p) for p in SITE_P])).difference(occupied)); occupied = unary_union([occupied, site]); layers['site'] = site
 lawn = clean(unary_union([p for p, *_ in LAWNP]).difference(occupied)); occupied = unary_union([occupied, lawn]); layers['lawn'] = lawn
 # ---- 2. 식생 ----
 s2 = np.load(W + 'raw/s2.npz'); d = '20260531'; ref = lambda b: (s2[d + b].astype(float)); nd = (ref('nir') - ref('red')) / np.maximum(1, ref('nir') + ref('red'))
@@ -141,6 +143,7 @@ def vec(mask, sig=1.1, thr=.5):
 camp = Polygon([f(p) for p in campus()[0]['boundary'][0]]).buffer(0) if (f := campus()[1]) else None
 built = unary_union([bu, road, side, ped]); town = vec(nd2 < .30)
 paved = unary_union([unary_union([bu, cor]).buffer(2.6).buffer(-2.6), vec((nd2 < .36) & (ch2 < 3)).buffer(-2).buffer(2)]).intersection(built.buffer(45))
+paved = paved.difference(unary_union([Polygon(p).buffer(0) for p in NOPAVE]))
 wood = unary_union([area(lambda t, e: t.get('natural') == 'wood' or t.get('landuse') == 'forest'), vec(ch2 > 4.5)])
 paved = unary_union([paved] + [Polygon(h) for q in polys(paved) for h in q.interiors if Polygon(h).area < 90]); layers['paved'] = clean(paved.difference(occupied), .15); occupied = unary_union([occupied, layers['paved']])
 wood = wood.buffer(-2).buffer(2); layers['wood'] = unary_union([q for q in polys(clean(wood.difference(occupied), .25)) if q.area > 500])
@@ -201,8 +204,8 @@ for (L, s0, s1, h0, h1, k, wi), fl in zip(tread, flats):  # 계단 옆 땅은 �
     if q.any(): d_ = shapely.line_locate_point(L, shapely.points(Xg[q], Zg[q])); ok = (d_ > s0) & (d_ < s1); r = np.argwhere(q)[ok]; fix[r[:, 0], r[:, 1]] = h0 + (h1 - h0) * np.interp(d_[ok], fl.s, fl.e)
 for p, y in TIERP: q = ras(p) & ms; fix[q] = y
 for p, y in FLATP: q = ras(p) & ~ms; fix[q] = y + .1
-q = ras(trail) & np.isnan(fix); fix[q] = Hc(np.c_[Xg[q], Zg[q]], 'any')
 q = ras(ST_APRON) & np.isnan(fix); fix[q] = ST_Y
+q = ras(trail) & np.isnan(fix); fix[q] = Hc(np.c_[Xg[q], Zg[q]], 'any')
 for k, g in flat.items():  # 운동장·주차장: 면마다 완만한 평면
     for a in polys(g):
         if a.area < 60: continue
@@ -257,6 +260,9 @@ G2 = relax(np.where(np.isnan(F2), 0, 0) + G1, F2, cutx, cutz, np.full((nz, nx), 
 G2 = relax(np.zeros_like(G1), F2, cutx, cutz, np.full((nz, nx), 1e-5), 1.0); log('terraced')
 for ids in MERGED:  # 다리 밑 땅은 상판보다 낮게 깎는다
     w = next(w for w in ways if w['id'] == ids[0]); L = LineString(w['c']); q = ras(L.buffer(10.5, cap_style='flat')) & ~mc; d_ = shapely.line_locate_point(L, shapely.points(Xg[q], Zg[q])); ss = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(w['c'], w['c'][1:])])]; G2[q] = np.minimum(G2[q], np.interp(d_, ss, w['h']) - 1.5 - 3.5 * np.clip(np.minimum(d_, L.length - d_) / 9, 0, 1))
+for p0_, p1_, ya_, yb_, w_, dp_ in STEPBR:  # 뜬 계단다리 밑을 비운다
+    if not dp_: continue
+    L = LineString([p0_, p1_]); q = ras(L.buffer(w_ / 2 + 3.4, cap_style='flat')) & ~mc; d_ = shapely.line_locate_point(L, shapely.points(Xg[q], Zg[q])); o_ = shapely.distance(L, shapely.points(Xg[q], Zg[q])); k_ = np.clip(np.minimum(d_ + 1.5, L.length - d_) / 5, 0, 1) * np.clip((w_ / 2 + 3.4 - o_) / 2.4, 0, 1); G2[q] = np.minimum(G2[q], G2[q] * (1 - k_) + (ya_ + (yb_ - ya_) * d_ / L.length - .5 - dp_) * k_)
 # 포장 마당으로 읽혔지만 비탈인 곳은 잔디 비탈로 본다
 sl_ = gaussian_filter((np.hypot(*np.gradient(gaussian_filter(G2, .8), GS)) > .24).astype(float), 1.8); hill = Polygon()
 for q in sorted([Polygon(np.c_[X0 + (q[:, 1] - 1) * GS, Z0 + (q[:, 0] - 1) * GS]).buffer(0) for q in find_contours(np.pad(sl_, 1), .5) if len(q) > 8], key=lambda q: -q.area): hill = hill.symmetric_difference(q)
