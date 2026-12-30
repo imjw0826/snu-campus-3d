@@ -562,11 +562,19 @@ def towing(m):
     top = 13.2
     shell(m, m.p, top, wall)
     coping(m, m.p, top, "a5a196", 0.2, 0.08)
+    f = frontage(m, m.x + m.door[0], m.z + m.door[1], 5)
+    door = f
     for e in edges(m.p.simplify(0.08)):
         if e.w < 4:
             continue
         n = max(1, round(e.w / 6.4))
         pitch = e.w / n
+        bay = None
+        u = (f.x - e.x) * e.c + (f.z - e.z) * e.s
+        if 0 < u < e.w and geo.Point(e.xy(u)).distance(geo.Point(f.xy(0))) < 0.3:
+            # The surveyed point falls on a pier: the door takes the paved bay beside it.
+            bay = min(n - 1, round(u / pitch))
+            door = Wall(*e.xy((bay + 0.5) * pitch), e.c, e.s)
         e.box(m, e.w / 2, 5.95, 0.12, e.w + 0.2, 0.36, 0.42, pale)
         e.box(m, e.w / 2, 5.05, 0.02, e.w, 1.45, 0.12, "b8b1a0")
         if not m.lod:
@@ -579,9 +587,8 @@ def towing(m):
         items = [((i + 0.5) * pitch + s * 1.35, 1.95) for i in range(n) for s in (-1, 1)]
         for y in (6.85, 10.05):
             row(m, e, y, 1.75, items, "tank")
-        row(m, e, 1.0, 1.95, [((i + 0.5) * pitch, pitch - 1.1) for i in range(n)], "tankbar")
-    f = frontage(m, m.x + m.door[0], m.z + m.door[1], 5)
-    entry(m, f, 3.4)
+        row(m, e, 1.0, 1.95, [((i + 0.5) * pitch, pitch - 1.1) for i in range(n) if i != bay], "tankbar")
+    entry(m, door, 2.7)
     lettering(m, f, "42", 6.4, 12.55, 0.16, 0.95, "d5d2c8")
 
 

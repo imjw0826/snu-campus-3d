@@ -1,11 +1,11 @@
-"""Things added to a finished wall: downpipes, bars, cooling units, the porch of 22.
+"""Things added to a finished wall: cooling units, louvres, the porch of 22.
 
 Positions along the wall are estimates unless a photo is named.
 """
 
 import shapely as geo
 from detail import lettering
-from elevations import BAYS, face, gable
+from elevations import face, gable
 from mesh import Mesh, Wall, edges
 
 BEAM = "dbd8cb"
@@ -20,44 +20,16 @@ def cooler():
     return m
 
 
-def bars(n=16):
-    m = Mesh()
-    e = Wall(0, 0, 1, 0)
-    for i in range(n):
-        x = -0.5 + (i + 0.5) / n
-        face(m, e, x - 0.0035, x + 0.0035, 0, 1, 0.2, "e4e1d6")
-    for y in (0.02, 0.5, 0.96):
-        face(m, e, -0.5, 0.5, y, y + 0.02, 0.205, "e4e1d6")
-    return m
-
-
-def humanities_walls(m):
-    """02-official: bars at ground level. 03-official: pipes in the pier corners."""
-
-    pitch, sill, head = BAYS[m.n][:3]
-    base = 4.6 if m.n in ("5", "8") else 3.8
-    h = base + 3.6 * (m.count - 1)
+def cooling_row(m):
+    """rv-naver-2010-09: units in a row on the white band under the top floor of 7."""
+    h = 3.8 + 3.6 * (m.count - 1)
     for e in edges(m.p.simplify(0.035)):
         if e.w < 18 or gable(m, e):
             continue
-        bays = max(1, round(e.w / pitch))
-        w = e.w / bays
-        for j in range(bays):
-            if j % 3 == 1 and m.cut.distance(geo.Point(e.xy(j * w + 0.56))) > 0.8:
-                m.beam(
-                    e.pt(j * w + 0.56, -0.4, 0.26), e.pt(j * w + 0.56, h - 0.2, 0.26), 0.11, 0.11, "cfccc0"
-                )
-            spot = geo.Point(e.xy((j + 0.5) * w))
-            if m.cut.intersects(spot.buffer(w / 2)) or spot.distance(geo.Point(m.door)) < w:
-                continue
-            if m.n not in ("5",):
-                m.instance("bars", bars, e, (j + 0.53) * w, sill * base, 0, w * 0.84, (head - sill) * base)
-        if m.n == "7":
-            # rv-naver-2010-09: units in a row on the white band under the top floor.
-            for i in range(round(e.w / 2.1)):
-                if i % 5 != 4:
-                    m.instance("cooler", cooler, e, 1.2 + i * 2.1, h - 3.6 - 0.62, 0.5, 0.84, 0.58)
-            m.beam(e.pt(0.5, h - 3.78, 0.55), e.pt(e.w - 0.5, h - 3.78, 0.55), 0.07, 0.07, "a9aba6")
+        for i in range(round(e.w / 2.1)):
+            if i % 5 != 4:
+                m.instance("cooler", cooler, e, 1.2 + i * 2.1, h - 3.6 - 0.62, 0.5, 0.84, 0.58)
+        m.beam(e.pt(0.5, h - 3.78, 0.55), e.pt(e.w - 0.5, h - 3.78, 0.55), 0.07, 0.07, "a9aba6")
 
 
 def porch22(m):
@@ -108,8 +80,8 @@ def fit_out(m):
         porch22(m)
     if m.lod:
         return
-    if m.n in ("1", "2", "3", "5", "6", "7"):
-        humanities_walls(m)
+    if m.n == "7":
+        cooling_row(m)
     elif m.n == "502":
         garage502(m)
     elif m.n == "16":
