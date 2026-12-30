@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>서울대 관악캠퍼스 3D</title><link rel="icon" href="data:,">
+<style>
+:root{--ink:#1d211e;--sub:#6b726d;--line:#e3e6e3;--panel:rgba(250,251,250,.94);--accent:#2f7d55;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--ink)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#dfe5ea;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.panel{position:fixed;background:var(--panel);border-radius:16px;box-shadow:0 1px 2px rgba(20,30,25,.06),0 6px 20px rgba(20,30,25,.08)}
+button,input{font:inherit;color:inherit;border:0;background:none}button{cursor:pointer;min-height:44px}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#head{top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));width:300px;max-width:calc(100vw - 28px);padding:6px}
+#q{width:100%;height:44px;padding:0 14px;border-radius:12px;font-size:16px;-webkit-user-select:text;user-select:text}#q::placeholder{color:var(--sub)}
+#list{border-top:1px solid var(--line);margin-top:4px;padding-top:4px;max-height:min(46vh,420px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#list button{display:block;width:100%;text-align:left;padding:0 14px;border-radius:10px;font-size:15px}#list button:hover{background:#eef2ef}
+#tools{top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));padding:4px;display:flex}#tools button{padding:0 16px;border-radius:12px;font-size:15px}#tools button:hover{background:#eef2ef}
+#places{bottom:calc(14px + env(safe-area-inset-bottom));left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100vw - 28px);display:flex;overflow-x:auto;padding:4px;scrollbar-width:none}#places::-webkit-scrollbar{display:none}#places button{flex:none;padding:0 14px;border-radius:12px;font-size:15px}#places button:hover{background:#eef2ef}
+#card{left:calc(14px + env(safe-area-inset-left));bottom:calc(84px + env(safe-area-inset-bottom));width:300px;max-width:calc(100vw - 28px);padding:16px}#card b{display:block;font-size:17px}#card span{color:var(--sub);font-size:14px;display:block;margin:4px 0 12px}#go{width:100%;border-radius:12px;background:var(--accent);color:#fff}
+#stick{display:none;left:calc(26px + env(safe-area-inset-left));bottom:calc(92px + env(safe-area-inset-bottom));width:116px;height:116px;border-radius:50%;touch-action:none;background:rgba(250,251,250,.55)}#stick i{position:absolute;inset:34px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(20,30,25,.2)}
+@media (pointer:coarse){body.walk #stick{display:block}}
+#src{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(74px + env(safe-area-inset-bottom));font-size:11px;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.7);text-align:right;max-width:46vw}#src a{color:inherit}#fps{position:fixed;top:70px;right:16px;font-size:12px;color:#fff;text-shadow:0 0 3px #000}
+#wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#eef1ef;transition:opacity .5s}body.ready #wait{opacity:0;pointer-events:none}#bar{width:200px;height:4px;border-radius:4px;background:#d6dbd7;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+[hidden]{display:none!important}@media (max-width:640px){#head{width:calc(100vw - 176px)}#tools button{padding:0 10px}}
+</style>
+<canvas id="view" aria-label="관악캠퍼스 3D 지도"></canvas>
+<div id="head" class="panel"><input id="q" type="search" placeholder="건물 이름이나 동 번호" autocomplete="off" aria-label="건물 검색"><div id="list" hidden></div></div>
+<div id="tools" class="panel"><button id="air">하늘에서</button><button id="top">평면</button></div>
+<div id="card" class="panel" hidden><b></b><span></span><button id="go">여기서 걷기</button></div>
+<div id="stick" class="panel"><i></i></div>
+<nav id="places" class="panel" aria-label="장소"></nav>
+<div id="src">지도 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>·Overture (ODbL) · 표고 서울특별시·국토지리정보원 · 수목 Meta/WRI (CC BY 4.0), Copernicus Sentinel-2 · 재질 Poly Haven</div>
+<div id="fps"></div>
+<div id="wait"><div>캠퍼스를 불러오는 중</div><div id="bar"><i></i></div></div>
+<script type="module" src="app.js"></script>
+</html>

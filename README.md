@@ -49,6 +49,10 @@ cp "$web_out/placement.js" "$web_out/placement_bg.wasm" dist/assets/
 
 ## 4. 최근 업데이트
 
+2026-12-30 (새 월드 미리보기, `dist/world2/`)
+- 지형·길·연결부·화면을 처음부터 다시 만들었습니다. 지형은 서울시 1:5000 등고선·표고점, 길은 OpenStreetMap을 따르고, 길과 땅은 틈 없는 한 장의 면입니다. 옹벽 위치, 계단 단수, 정문 광장 치수, 가로등과 나무 위치는 추정입니다.
+- `dist`를 띄운 뒤 `/world2/`로 엽니다. 다시 만드는 방법은 `tools/world2/make.sh`, 자동 검사는 `tools/world2/check.py`에 있습니다. 자료: 서울특별시·국토지리정보원, OpenStreetMap·Overture(ODbL), Meta/WRI(CC BY 4.0), Copernicus Sentinel-2, Poly Haven(CC0).
+
 2026-12-25
 - OpenStreetMap에 등록된 출입구 자리에 유리문과 처마를 세우고, 매장 이름, 게시판·안내도, 주차 차단기, 요금소, 과속방지턱, 맨홀, 따릉이 대여소, 자하연 분수를 넣었습니다. 위치와 이름은 지도 자료이고 모양과 크기, 게시물 내용은 추정입니다.
 - 창문 안쪽에 천장등과 책상, 책장이 있는 방이 보입니다. 방의 모습은 실제가 아니라 꾸민 것입니다.
