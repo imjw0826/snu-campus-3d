@@ -11,7 +11,7 @@ import crossings
 import elevations
 import haedong
 import shapely as geo
-from detail import engineering_entrance, glazing, tower_skin
+from detail import cooler, engineering_entrance, glazing, skylight, tower_skin
 from facilities import accents, finishes, models, roadside_science
 from fittings import fit_out
 from landmarks import special
@@ -1399,13 +1399,16 @@ def engineering(m):
         h = 58.4
         floors = 15
     else:
-        tower = p.intersection(m.rect(0, -21, 50, 63))
+        # The aerial shows the main block stopping short of the north end, where
+        # a slim tower stands on a low podium. Their heights follow the shadows.
+        tower = p.intersection(m.rect(0, -14, 50, 50))
+        podium = p.intersection(m.rect(0, -46, 50, 14))
         wing = p.intersection(m.rect(0, 38, 50, 30))
-        bridge = p.difference(tower.union(wing))
+        bridge = p.difference(geo.union_all([tower, wing, podium]))
         h = 40.6
         floors = 10
     if first:
-        slot = m.rect(61, -10, 24, 24.2)
+        slot = m.rect(61, 0, 24, 48)
         wing = wing.difference(slot)
         p = p.difference(slot)
     m.base(p, 5.2, 0.83, True)
@@ -1423,26 +1426,40 @@ def engineering(m):
                 e.box(m, e.w / 2, -1.7 - j * 3.6, -0.76, e.w, 1.78, 0.25, "53656d")
                 e.box(m, e.w / 2, -3.45 - j * 3.6, -0.6, e.w, 0.3, 0.6, "9fa29d")
     tower_skin(m, tower, h, floors - 1)
-    m.facade(
-        wing,
-        5.2,
-        21.2 if first else 24.8,
-        4 if first else 5,
-        "ribbon",
-        "b5bdbe",
-        silver,
-    )
-    m.top(wing, 21.2 if first else 24.8)
+    eave, levels = (17.2, 3) if first else (24.8, 5)
+    m.facade(wing, 5.2, eave, levels, "ribbon", "b5bdbe", silver)
+    m.cap(wing, eave + 0.03, "cfd1cc")
+    m.top(wing, eave, False)
     if bridge is not None:
         m.facade(bridge, 5.2, 19.4, 4, "glass")
-        vault(m, 0, 37, 32, 9, 24.8, 3.1, "7f9fa8")
+        m.cap(bridge, 19.43, "a9adab")
+        m.block(m.rect(-4, 39, 29, 14), 24.8, 27.6, "d3d4cf", "d9dad5")
+        tower_skin(m, podium, 16.6, 3)
+        slim = m.rect(-2.6, -46.2, 27, 5.4)
+        tower_skin(m, slim, 32, 7)
+        m.top(slim, 32, False)
+        # The long glazed barrel of the main roof drops to the slim tower.
+        skylight(m, Wall(*m.axis.xy(-2.4, -14.6), -m.axis.s, m.axis.c), 49, 6.6, h, 2)
+        m.slab(12.6, h + 1.2, -2.6, 9.6, 2.4, 25, "d3d4cf")
+        for z in (-10.6, -2.4, 5.8):
+            cooler(m, 12.8, z, h + 2.4, 2.4)
+        m.slab(11.4, h + 1.5, -21.5, 5.4, 3, 7.6, "dcddd8")
+        for x, z in ((-13, -30), (-13, 2)):
+            m.slab(x, h + 0.6, z, 2, 1.2, 1.4, "b4b8b5")
     else:
         crossings.curved_hall(m)
-    m.top(tower, h)
+        skylight(m, Wall(*m.axis.xy(-44, 0), -m.axis.s, m.axis.c), 27, 7, h, 1.9)
+        for x, z in ((36.7, 12), (24, 12)):
+            cooler(m, x, z, eave)
+        for x, z in ((49, 6), (43, 6), (36, 6), (16, 6), (49, -7), (42, -7), (30, -7)):
+            m.slab(x, eave + 0.7, z, 0.8, 1.4, 0.8, "9aa09e")
+        for x, z in ((-19, 11), (-52, 12), (-57, -13), (-22, -2), (-23, 5)):
+            m.slab(x, h + 0.7, z, 1.5, 1.4, 1.3, "9aa09e")
+    m.top(tower, h, False)
     for e in edges(tower.simplify(0.4)):
         if e.w < 24:
             continue
-        for s in (-1, 1) if not first and e.w > 50 else ():
+        for s in (-1, 1) if not first and e.w > 45 else ():
             u = e.w * (0.5 + s * 0.27)
             e.box(m, u, (5 + h) / 2, 0.3, 1.65, h - 5, 0.56, "293844")
             if not m.lod:
@@ -1469,6 +1486,13 @@ def engineering(m):
                     0.18,
                     white,
                 )
+        if m.lod and not first:
+            k = round(e.w / 5.2)
+            for i in range(2 * k):
+                l, r = (0.1, 2.6) if i % 2 else (2.6, 0.1)
+                a, b = e.pt(i * e.w / k / 2, h + l), e.pt((i + 1) * e.w / k / 2, h + r)
+                m.quad(a, b, (b[0], b[1] + 0.3, b[2]), (a[0], a[1] + 0.3, a[2]), white)
+            m.quad(e.pt(0, h + 2.45), e.pt(e.w, h + 2.45), e.pt(e.w, h + 2.75), e.pt(0, h + 2.75), white)
     if first:
         m.door = m.axis.xy(-44, -20)
     if not first:
@@ -1870,6 +1894,13 @@ def halls(m):
                     h + i * 0.3 + 0.31,
                     "dbdfdc",
                 )
+            # The rounded corner stays glazed; the door sits on the flat wall
+            # beside it. No photograph shows it, so it is not listed.
+            from precincts import postern
+            from punched import local
+
+            postern(m, local(m, 4.12, 6.1, "x"), 0.12, "c9ccca", 1.9)
+            m.doors.clear()
 
 
 def build(m):
@@ -1980,7 +2011,6 @@ def side_doors(m):
 
     x, z, floor, shell = {
         "22": (-83, 236.4, 2.1, "dbd8cb"),
-        "34": (-46, 469.3, 2.35, "4c5050"),
         "35": (-2.7, 429.6, -2.15, "c9c6bd"),
     }.get(m.n, (0, 0, 0, None))
     if shell:
@@ -1993,7 +2023,7 @@ bridges = [
     ("167983610", "3", "5", 0),
     ("167606288", "22", "56", 7.5),
     ("435329616", "20", "143", 4.2),
-    ("1485386284", "34", "36", 7.5),
+    ("1485386284", "34", "36", 12.75),
     ("1485386285", "43-1", "34", 11.4),
     ("1485386286", "36", "37", 4.1),
 ]

@@ -23,8 +23,16 @@ WINGS = [
             (-70, 1113.5),
         ],
         [(-42, 1072), (-15, 1072), (-14, 1090), (-32, 1096), (-42, 1097)],
-        [(-34, 1052), (-14.5, 1051), (-14, 1072), (-34, 1072)],
-        [(-70, 1052), (-50, 1052), (-50, 1066), (-70, 1066)],
+        # Bent round the court. Its far end closes the north side of the yard.
+        [
+            (-70, 1052),
+            (-34, 1048.5),
+            (-14.5, 1051),
+            (-14, 1072),
+            (-34, 1072),
+            (-38, 1063.5),
+            (-70, 1066),
+        ],
     )
 ]
 FOOTPRINT = geo.union_all(WINGS)
@@ -88,10 +96,10 @@ def panel_wall(m, p, bottom, floors):
 
 
 def haedong(m):
-    south, center, north, west = [translate(p, -m.x, -m.z) for p in WINGS]
+    south, center, north = [translate(p, -m.x, -m.z) for p in WINGS]
     # The podium is deliberately cut back behind the public road. Keep
     # the service bay open on the east side, below the bridge abutment.
-    for wing in (north, south, west, center):
+    for wing in (north, south, center):
         base = wing.buffer(-1.26 if wing is north else -0.84, join_style=2)
         if wing is north:
             base = base.difference(m.rect(-14, 1060, 4, 6.4))
@@ -99,7 +107,6 @@ def haedong(m):
         m.block(wing, -0.35, 0.08, "b6b4ac")
         m.facade(wing.buffer(-0.59, join_style=2), 0.08, 3.89, 1, "shop", "71848a", "4d5c65")
     panel_wall(m, south, 3.89, 5)
-    panel_wall(m, west, 3.89, 3)
     # The high corner kicks out over the recessed glass ground floor.
     tip = north
     m.slab(-15, 3.7, 1061, 2.1, 0.45, 21, "bbbcb8")
@@ -136,7 +143,8 @@ def haedong(m):
 
 
 def configure(m):
-    m.x, m.z = FOOTPRINT.centroid.coords[0]
+    # Published anchor of the model; it stays put when the footprint is refined.
+    m.x, m.z = -37.432, 1083.764
     m.axis = Wall(-m.x, -m.z, 1, 0)
     m.p = translate(FOOTPRINT, -m.x, -m.z)
     m.cut = geo.GeometryCollection()

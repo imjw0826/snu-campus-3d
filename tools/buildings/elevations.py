@@ -147,10 +147,11 @@ def panel(n, variant):
     m.quad((-0.5, 1, 0.15), (0.5, 1, 0.15), (0.5, 1, cap), (-0.5, 1, cap), trim)
     if n in ("16-1", "35") and variant != "foyer":
         if variant == "screen":
-            for j in range(16):
-                face(m, e, -0.48, -0.11, 0.1 + j * 0.048, 0.133 + j * 0.048, 0.73, "736960")
-            for u in (-0.48, -0.11, 0.47):
-                e.box(m, u, 0.49, 0.68, 0.018, 0.82, 0.15, "716962")
+            for a, b in ((-0.49, -0.2), (0.02, 0.31)):
+                for j in range(14):
+                    face(m, e, a, b, 0.08 + j * 0.056, 0.12 + j * 0.056, 0.73, "4f4640")
+                for u in (a, b):
+                    e.box(m, u, 0.49, 0.68, 0.018, 0.84, 0.15, "463e39")
         elif n == "16-1":
             for v in (0.28, 0.35, 0.79):
                 m.quad(
@@ -210,9 +211,11 @@ def courses(m, p, lo, hi, count):
                 # The long west side has timber screens south of the footbridge only.
                 if n == "35" and pos[1] > (27 if -e.s < -0.8 else -8) and y > 3:
                     v = "screen"
+                elif n == "35" and lo and k == count - 1:
+                    v = "curtain"
                 if n == "20" and j % 4 == 2:
                     v = "oriel"
-                if n == "33" and ((hi > 15 and k == count - 1) or pos[0] < -7):
+                if n == "33" and (hi > 15 and k == count - 1):
                     v = "curtain"
                 if n == "17" and k == count - 1 and hi > 10:
                     v = "curtain"
@@ -515,8 +518,7 @@ def lobby(m, f, depth):
         if n == "30":
             lettering(m, f, "30 ENGINEERING", 0, lintel + 0.22, 1.2, 0.32, "904333")
         if n == "30-2":
-            f.box(m, 0, lintel + 0.63, 0.89, 4.45, 0.61, 0.15, "887763")
-            lettering(m, f, "30 2", 0, lintel + 0.63, 1, 0.36, LIME)
+            f.box(m, 0, lintel + 0.36, 0.5, 4.7, 0.3, 1.3, "8a8276")
     if n in ("16-1", "17", "920", "35", "10-1"):
         height = {"16-1": 6.1, "17": 15.1, "920": 7.65, "35": 14.7, "10-1": 14.55}[n]
         metal = STEEL if n in ("17", "920") else "afb6b5"
@@ -963,13 +965,14 @@ def stepped(m):
                 for x in range(1, int(e.w), 4):
                     e.box(m, x, h + 0.99, 0, 0.23, 1.06, 0.23, LIME)
                 e.box(m, e.w / 2, h + 1.47, 0, e.w, 0.17, 0.3, LIME)
+    if n == "30":
+        north_tower(m, h)
     if n == "16-1":
         h = 15.5
     dy = max(3.8, FRONTS[n][3] + 3.24)
     m.block(base, -8, 0, "968d82")
     if n == "30-2":
-        m.block(base, 0, 4.12, "719092")
-        m.block(m.p.buffer(0.42, join_style=2), 4.12, 4.63, LIME, ROOF)
+        cafe(m, base)
         lobby(m, f, depth)
         return
     if n == "16-1":
@@ -1053,6 +1056,65 @@ def stepped(m):
     lobby(m, f, depth)
 
 
+def cafe(m, base):
+    # web-naver photographs of 30-2: silver metal panels, a tall blank fascia,
+    # and one long bowed ribbon of glass along the north side only.
+    metal, line, frame = "9fa3a8", "7b8085", "e6e7e4"
+    m.block(base, 0, 4.7, metal)
+    m.block(m.p, 4.7, 4.86, metal, ROOF)
+    m.block(m.p.buffer(0.09, join_style=2), 4.72, 4.9, "8b9095", ROOF)
+    a = m.axis
+    for e in edges(m.p):
+        if not m.lod:
+            for y in (0.95, 3.78, 4.3):
+                face(m, e, 0, e.w, y, y + 0.03, 0.014, line)
+        cut = [e.w * i / 40 for i in range(41)]
+        run = []
+        for u in cut:
+            x, z = e.xy(u)
+            x, z = (x - a.x) * a.c + (z - a.z) * a.s, (z - a.z) * a.c - (x - a.x) * a.s
+            if z > 1.9 and -5 < x < 9 and e.c * a.c + e.s * a.s > 0.6:
+                run.append(u)
+        if len(run) > 1:
+            l, r = run[0], run[-1]
+            face(m, e, l, r, 1.05, 3.6, 0.05, "50646c")
+            e.box(m, (l + r) / 2, 3.66, 0.2, r - l + 0.1, 0.14, 0.5, "80868a")
+            e.box(m, (l + r) / 2, 1.0, 0.1, r - l, 0.12, 0.2, frame)
+            if m.lod:
+                continue
+            for y in (1.42, 1.72, 3.05):
+                e.box(m, (l + r) / 2, y, 0.09, r - l, 0.07, 0.1, frame)
+            count = max(1, round((r - l) / 1.6))
+            for i in range(count + 1):
+                e.box(m, l + (r - l) * i / count, 2.33, 0.1, 0.09, 2.6, 0.14, frame)
+        elif not m.lod and e.w > 3:
+            for i in range(1, round(e.w / 3.2)):
+                face(m, e, i * 3.2, i * 3.2 + 0.03, 0, 4.7, 0.014, line)
+            if e.w > 7:
+                face(m, e, e.w / 2 - 0.5, e.w / 2 + 0.5, 1.7, 2.8, 0.04, "50646c")
+                for u in (-0.52, 0, 0.52):
+                    e.box(m, e.w / 2 + u, 2.25, 0.07, 0.07, 1.16, 0.12, frame)
+
+
+def north_tower(m, h):
+    # web-naver photographs of 30-2 show this end of 30: a pale panelled stair
+    # tower with a folded corner, and the brick bay with its own street door.
+    from landmarks import fold_tower
+    from precincts import entry
+
+    f = Wall(*m.axis.xy(8.3, -33.85), -m.axis.c, -m.axis.s)
+    fold_tower(
+        m, (-4.3, 12.2, 33.2, 38.4), (4.9, 9.4, h + 2.1), "c3c5c4", (1.2, 4.8, 8.4, 12, 15.6), turn=True
+    )
+    if m.lod:
+        return
+    # The door frame stands clear of the basement piers behind it.
+    f.box(m, 0, -1.1, 0.27, 6.9, 3.6, 0.58, "332f2d")
+    f.box(m, 0, 1.25, 0.45, 7.2, 1.15, 0.9, "d9d8d1")
+    lettering(m, f, "30 ENGINEERING", 0, 1.27, 0.92, 0.5, "b23a30")
+    entry(m, f, 3.4, depth=-0.6, verified=True, sign=False, grade=-2.75)
+
+
 def footbridge35(m, h):
     """35-web-google-02: glazed bay and canopied doors where the footbridge lands."""
     from precincts import frontage
@@ -1060,15 +1122,22 @@ def footbridge35(m, h):
     f = frontage(m, -10, 402.4, 10)
     for i in range(5):
         l = -4.6 + i * 1.84
-        face(m, f, l, l + 1.84, 4, h - 0.1, 0.88, ("8096a0", "879ca6")[i % 2])
+        face(m, f, l, l + 1.84, 7.4, h - 0.1, 0.88, ("8096a0", "879ca6")[i % 2])
     if m.lod:
         return
     for i in range(6):
-        f.box(m, -4.6 + i * 1.84, (h + 4) / 2, 0.92, 0.09, h - 4, 0.12, "c9ccc6")
-    for j in range(9):
-        f.box(m, 0, 4.1 + j * (h - 4.2) / 8, 0.92, 9.2, 0.07, 0.12, "c9ccc6")
+        f.box(m, -4.6 + i * 1.84, (h + 7.4) / 2, 0.92, 0.09, h - 7.4, 0.12, "c9ccc6")
+    for j in range(5):
+        f.box(m, 0, 7.45 + j * (h - 7.6) / 4, 0.92, 9.2, 0.09, 0.12, "c9ccc6")
+    # Below the glass the porch is open and dark for two storeys.
+    f.box(m, 0, 5.55, 0.75, 8.6, 3.5, 0.1, "3a4144")
+    for y in (4.7, 5.9):
+        f.box(m, 0, y, 0.84, 8.6, 0.08, 0.1, "aeb3b0")
     for s in (-1, 1):
-        f.box(m, s * 4.66, (h + 4) / 2, 0.45, 0.14, h - 4, 0.92, "c9ccc6")
+        f.box(m, s * 4.66, h / 2, 0.55, 0.55, h, 1.1, "bdbcb5")
+        m.beam(f.pt(s * 2.4, 6.9, 0.9), f.pt(s * 2.6, 3.85, 2.7), 0.09, 0.09, "c9ccc6")
+    f.box(m, 0, 3.95, 1.2, 4.6, 0.55, 0.1, "d9d8d1")
+    lettering(m, f, "ENGINEERING", 0, 3.96, 1.29, 0.42, "b23a30")
     floor = 0.75
     f.box(m, 0, floor + 1.45, 0.45, 4.3, 3, 0.9, "4c5658")
     glazing(m, f, 3.6, floor, 0.93)
@@ -1364,27 +1433,62 @@ def utilities(m):
             for i in range(4):
                 face(m, e, e.w * 0.77 + i * 0.97, e.w * 0.77 + i * 0.97 + 0.39, 8.3, 12.56, 0.09, "62777e")
         return
+    if n == "44-1":
+        m.count -= 1  # the fourth storey is the set-back roof pavilion
     h = m.ordinary()
     if n == "42-1":
         m.slab(-8, h * 0.59, 0, 5.87, h * 1.21, 10.47, "c1a354")
         m.slab(-8, h * 1.12, 5.32, 5.99, 1.24, 0.41, "dedccf")
     if n == "44-1":
-        for k in range(1, 5):
-            for i in range(12):
-                x = -24 + 4 * i
-                z = -10.69 + 0.004 * x * x
-                m.span(
-                    (x, k * 3.65, z), (x + 4, k * 3.65, -10.69 + 0.004 * (x + 4) ** 2), 0.34, 3.07, "d1d0c4"
-                )
-                if not m.lod:
-                    m.span(
-                        (x, k * 3.65 + 0.62, z - 1.37),
-                        (x + 4, k * 3.65 + 0.62, -12.06 + 0.004 * (x + 4) ** 2),
-                        0.91,
-                        0.079,
-                        "719591",
-                    )
+        bank(m, h)
         m.cap(m.p, h + 0.31, "728c78")
+
+
+def bank(m, h):
+    # 44-1-web-google-01: a bowed white front, slatted steel sunshades over both
+    # window bands, columns before the bank, and a tilted green glass roof.
+    def arc(x):
+        return -10.4 + 0.004 * x * x
+
+    pt, step = m.axis.pt, 8.8 if m.lod else 2.2
+    xs = [-25.5 + i * step for i in range(round(44 / step) + 1)]
+    bow = geo.Polygon(
+        [m.axis.xy(x, arc(x)) for x in xs] + [m.axis.xy(18.5, -8.5), m.axis.xy(-25.5, -8.5)]
+    ).buffer(0)
+    m.block(bow, 3.75, h + 0.5, "dcdcd7", ROOF, underside=True)
+    for i, (a, b) in enumerate(itertools.pairwise(xs)):
+        p, q = m.axis.xy(b, arc(b)), m.axis.xy(a, arc(a))
+        w = ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5
+        e = Wall(*p, (q[0] - p[0]) / w, (q[1] - p[1]) / w, w)
+        for y in (4.75, 8.35):
+            face(m, e, 0, w, y, y + 1.95, 0.04, "5b7680")
+            top = y + 2.05
+            if m.lod:
+                e.box(m, w / 2, top, 0.55, w, 0.14, 1.1, "b9b8b2")
+                continue
+            e.box(m, w / 2, y - 0.05, 0.08, w, 0.1, 0.2, "c9cbc8")
+            e.box(m, 0, y + 0.98, 0.1, 0.13, 1.96, 0.16, "e4e4df")
+            e.box(m, w / 2, y + 0.98, 0.08, 0.07, 1.96, 0.1, "8d9294")
+            m.beam(e.pt(0.05, top + 0.12, 0), e.pt(0.05, top - 0.12, 1.3), 0.07, 0.1, "d6d5cf")
+            for j in range(6):
+                e.box(m, w / 2, top + 0.08 - j * 0.045, 0.2 + j * 0.21, w, 0.035, 0.1, "a19c95")
+        if not m.lod:
+            # Slats hang down over the ground floor glazing.
+            for j in range(5):
+                e.box(m, w / 2, 3.7 - j * 0.17, 0.35 + j * 0.16, w, 0.04, 0.09, "8f8a84")
+        if i % (1 if m.lod else 2) == 0 and i:
+            m.slab(b, 1.6, arc(b) + 0.5, 0.55, 4.6, 0.55, "d5d5d0")
+    m.block(m.rect(-4, 0.4, 37, 12), h, h + 2.5, "7b929a", ROOF)
+    glass = [(17.5, 4.6, -9), (17.5, 4.6, 7.6), (-24, 2.55, 7.6), (-24, 2.55, -9)]
+    m.quad(*(pt(x, h + y + 0.16, z) for x, y, z in glass), "74a67e")
+    m.quad(*(pt(x, h + y, z) for x, y, z in reversed(glass)), "74a67e")
+    m.span((17.5, h + 4.68, -9), (-24, h + 2.63, -9), 0.3, 0.16, "e0e0da")
+    if not m.lod:
+        for x in range(-24, 18, 2):
+            y = h + 2.5 + (x + 24) * 2.05 / 41.5
+            m.span((x, y, -9), (x, y, 7.6), 0.05, 0.1, "d2dcd6")
+        for x in range(-22, 16, 4):
+            m.slab(x, h + 1.25, -5.65, 0.1, 2.5, 0.12, "dcdcd7")
 
 
 def refine(m):
@@ -1576,6 +1680,25 @@ def terraces(m):
         for x in (7.2, 17, 26.8):
             m.slab(x, 3.52, 8.54, 0.74, 7.82, 0.73, LIME)
         m.block(m.p.buffer(0.46, join_style=2), 18.2, 18.44, LIME, "949d99")
+        # web-google-01: a black curtain-wall corner, and beside it a plain brick
+        # end with two stacks of dark slot windows.
+        m.slab(-2.12, 5.6, 6.3, 10.24, 25.7, 8.1, "232528")
+        m.slab(-10.45, 5.6, 3.2, 7.1, 25.7, 1.1, "b86c49")
+        for f, w in (
+            (Wall(*m.axis.xy(-2.12, 10.35), m.axis.c, m.axis.s), 10.24),
+            (Wall(*m.axis.xy(-7.24, 6.3), -m.axis.s, m.axis.c), 8.1),
+        ):
+            if m.lod:
+                break
+            for i in range(round(w / 1.35) + 1):
+                f.box(m, -w / 2 + i * w / round(w / 1.35), 9.2, 0.012, 0.035, 18.4, 0.024, "4d5559")
+            for i in range(1, 11):
+                f.box(m, 0, i * 1.75, 0.012, w, 0.035, 0.024, "4d5559")
+        f = Wall(*m.axis.xy(-10.45, 3.75), m.axis.c, m.axis.s)
+        for u in (-1.5, 1.2):
+            for k in range(5):
+                f.box(m, u, 2.1 + k * 3.6, 0.02, 0.95, 2.3, 0.06, "2b3438")
+                f.box(m, u, 3.6 + k * 3.6, 0.02, 0.95, 0.7, 0.05, "6b4634")
         m.entry()
         return
     # 24 to 27: every storey steps out past the one below, white frame, brown

@@ -9,12 +9,25 @@ from mesh import Wall, edges
 
 
 def grandstand(m):
-    # 149. The field is on +Z, six metres below the uphill access.
-    m.block(m.rect(0, -0.8, 24, 9), -10, -2.62, "a9a497")
-    for x in (-9, -4, 4, 9):
-        m.slab(x, -4.58, 3.76, 3.4, 2.98, 0.27, "797a75")
-        m.slab(x, -4.73, 3.96, 2.5, 2.45, 0.22, "c6c4b9")
-        m.slab(x, -3.36, 3.97, 2.5, 0.29, 0.19, "354043")
+    # 149. The field is on +Z, below the uphill walk.
+    # web-naver-04: under the stand runs a shaded passage behind a chest-high
+    # tiled wall, with pairs of white steel doors to the store rooms.
+    m.block(m.rect(0, -1.7, 24, 7.2), -12, -2.62, "bdb5a6")
+    m.slab(0, -3.02, 2.95, 24, 0.95, 1.7, "a3a29b")
+    for x in (-11.85, -4, 4, 11.85):
+        m.slab(x, -4.8, 3.1, 0.3, 2.9, 1.4, "b5b2a8")
+    for x, w in ((-10.6, 2.8), (-4, 5.6), (4, 5.6), (10.6, 2.8)):
+        m.slab(x, -5.22, 3.68, w, 1.5, 0.2, "a3a29b")
+    f = Wall(*m.axis.xy(0, 1.9), m.axis.c, m.axis.s)
+    for u in (-9.05, -7.35, -0.85, 0.85, 7.35, 9.05):
+        f.box(m, u, -4.88, 0.03, 1.02, 2.14, 0.08, "8d8c86")
+        f.box(m, u, -4.89, 0.06, 0.9, 2.05, 0.08, "dfe1df")
+        f.box(m, u, -3.62, 0.04, 1.02, 0.28, 0.08, "3a4447")
+        if not m.lod:
+            f.box(
+                m, u + (0.34 if u in (-9.05, -0.85, 7.35) else -0.34), -4.93, 0.13, 0.05, 0.05, 0.1, "8c9091"
+            )
+            f.box(m, u + (1.1 if u in (-7.35, 0.85, 9.05) else -1.1), -3.62, 0.03, 0.62, 0.3, 0.06, "70787a")
     m.slab(0, -6.09, 5.8, 28, 0.31, 6.6, IVORY)
     for i in range(8):
         z = 3.42 - i * 1.08
@@ -41,6 +54,9 @@ def grandstand(m):
     for y in (-1.37, -1.87, -2.37):
         m.slab(0, y, 4.3, 24, 0.075, 0.085, GLASS)
     m.span((0, 4.6, -5.8), (0, 5.42, 4.65), 0.32, 25.8, "eeeae0")
+    # Track paving lies about 2.6 m below the anchor and the uphill walk 4.1 m
+    # above it, so the whole stand is set between those two levels.
+    m.vertices[:] = [(x, y + 3.3, z) for x, y, z in m.vertices]
 
 
 def learning(m):

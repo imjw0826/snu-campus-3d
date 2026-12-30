@@ -27,7 +27,7 @@ STYLES = {
     "strip": ("5a6e76", "3c4042", (0.25, 0.75), None, None, "77706a", None, 0),
     "green": ("4a8a83", "3f5a55", (), 0.5, None, None, None, 0),
     "blind": ("75898f", "e2e2dc", (0.5,), 0.3, None, "d3cdc0", None, 0),
-    "brown": ("6c7f86", "6a5648", (0.5,), None, None, "b0a596", None, 0),
+    "brown": ("6c7f86", "625850", (0.5,), None, None, "b0a596", None, 0),
     "dorm": ("4f7b7a", "e2e5e0", (0.5,), 0.3, None, "d8d4c8", None, 0),
     "tower": ("55707a", "3f484a", (), None, None, "a89785", None, 0),
     "slim": ("6b7f86", "dcdcd8", (), 0.4, None, "bdbdb8", None, 0),
@@ -568,7 +568,7 @@ def pharmacy5(m):
 
 def towing(m):
     # Long towing tank hall: two brick storeys over a pale framed base.
-    wall, pale = "7a5546", "c3bba9"
+    wall, pale = "5e4a40", "c3bba9"
     top = 13.2
     shell(m, m.p, top, wall)
     coping(m, m.p, top, "a5a196", 0.2, 0.08)
@@ -1015,13 +1015,17 @@ def porthole(segments=12):
 
 
 def panel_halls(m):
-    # 41, 45 and 47: grey metal panels with grouped openings.
-    wall = {"41": "adb1b2", "45": "b6b9b8", "47": "a6abad"}[m.n]
+    # 41 is clad in grey metal; 45 and 47 are bare concrete (rv-naver-2025-09).
+    wall = {"41": "a4a8ab", "45": "a3a29c", "47": "8f8e88"}[m.n]
     h = 3.8 + 3.6 * (m.count - 1) + 0.9
     shell(m, m.p, h, wall)
     coping(m, m.p, h, "8f9496", 0.18, 0.08)
     levels = [3.7 * j for j in range(m.count)]
     short = side(m, "x", 1)
+    if m.n == "45":
+        # Terracotta courses at the first floor and the eaves.
+        for y in (3.45, h - 0.55):
+            belt(m, m.p, y, 0.62, 0.05, "a87862")
     punch(
         m,
         m.p,
@@ -1039,14 +1043,16 @@ def panel_halls(m):
         ),
     )
     if not m.lod:
+        rise, bay, line = (0.95, 2.8, "7c8184") if m.n == "41" else (1.85, 3.7, "7d7c76")
         for e in edges(m.p):
-            for k in range(1, int(h / 0.95) + 1):
-                face(m, e, 0, e.w, k * 0.95, k * 0.95 + 0.025, 0.014, "878c8e")
-            for i in range(1, int(e.w / 2.8) + 1):
-                face(m, e, i * 2.8, i * 2.8 + 0.025, 0, h, 0.014, "878c8e")
+            for k in range(1, int(h / rise) + 1):
+                face(m, e, 0, e.w, k * rise, k * rise + 0.025, 0.014, line)
+            for i in range(1, int(e.w / bay) + 1):
+                face(m, e, i * bay, i * bay + 0.025, 0, h, 0.014, line)
     if m.n == "41":
         # web-google-01: a capped, windowless shaft separates the short
-        # banks of aluminium sashes. Its orientation is an estimate.
+        # banks of aluminium sashes. The end it stands on is an estimate; the
+        # plain door with its thin canopy takes the corner beside it.
         gable = next(e for e in edges(m.p) if short(e))
         e = Wall(*gable.xy(gable.w / 2), gable.c, gable.s)
         for y in (1.02, 5.13):
@@ -1057,19 +1063,19 @@ def panel_halls(m):
                         e.box(m, u + (j - count / 2) * 1.08, y + 0.97, 0.11, 0.09, 1.94, 0.14, "deded8")
                     for level in (y, y + 1.94):
                         e.box(m, u, level, 0.1, count * 1.08 + 0.08, 0.08, 0.19, "d9d9d4")
-        e.box(m, -0.67, 1.82, -0.76, 2.24, 16.1, 2.54, "ced0cc")
-        e.box(m, -0.67, 9.91, -0.76, 2.33, 0.13, 2.61, "92999b")
+        e.box(m, -0.67, 1.82, -0.76, 2.24, 18.4, 2.54, "b9bcbd")
+        e.box(m, -0.67, 11.06, -0.76, 2.33, 0.13, 2.61, "92999b")
         e.box(m, 0, 8.12, 0.08, 12.42, 0.48, 0.24, "949d9f")
         if not m.lod:
-            for j in range(1, 10):
+            for j in range(1, 12):
                 e.box(m, -0.67, j * 0.95, 0.51, 2.23, 0.024, 0.04, "8f9290")
-            e.box(m, 1.56, 0.75, 0.16, 2.14, 1.24, 0.19, "405572")
-            lettering(m, e, "41", 1.56, 0.78, 0.28, 0.44, "f1ecdc")
+        entry(m, local(m, 13.4, 6.12), 1.9, verified=True)
+        return
     if m.n == "47":
         # The observation hall has a concrete fin at the south end,
         # deep bands of silver sash on the road side, and a solid stair bay.
-        m.slab(-7, h / 2 - 3, 4.6, 4.4, h + 8, 3.6, "b8b4aa")
-        m.slab(-11.3, 3.64, 0.21, 1.56, 19.4, 0.39, "bab9b0")
+        m.slab(-7, h / 2 - 3, 4.6, 4.4, h + 8, 3.6, "8a8983")
+        m.slab(-11.3, 3.64, 0.21, 1.56, 19.4, 0.39, "8a8983")
         for f, left, right, pitch in (
             (local(m, 0, 6.3), -4.86, 10.72, 1.36),
             (local(m, -11.28, 0, "x", -1), -5.86, -0.37, 1.14),
