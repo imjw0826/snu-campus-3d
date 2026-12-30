@@ -32,7 +32,7 @@ def window_bay():
     from elevations import face
 
     a, e = Mesh(), Wall(0, 0, 1, 0)
-    face(a, e, -0.4, 0.4, 0.06, 0.94, 0.09, "3d6b68", (0.75, 1, 0.8, 0.45))
+    face(a, e, -0.4, 0.4, 0.06, 0.94, 0.09, "23494a", (0.8, 1, 0.8, 0.4))
     for x, w in ((0.04, 0.03), (-0.4, 0.03), (0.4, 0.03)):
         face(a, e, x - w / 2, x + w / 2, 0.04, 0.96, 0.12, "4b463d")
     face(a, e, -0.4, 0.4, 0.92, 1, 0.12, "4b463d")
@@ -116,14 +116,15 @@ def library(m):
         if m.lod:
             for k in range(3):
                 y = base + k * row + (1.6 if not k else 2.3)
-                face(m, e, 0.5, e.w - 0.5, y, base + (k + 1) * row, -0.3, "4d8580")
+                face(m, e, 0.5, e.w - 0.5, y, base + (k + 1) * row, -0.3, "2f5a59")
             continue
         n = max(1, round(e.w / 2.65))
         w = e.w / n
         # Water marks begin at each coping and die out about a metre down.
         for lo, hi in bands:
-            face(m, e, 0, e.w, hi - 0.85, hi, 0.012, "979184", (1, 1, 0.62, 0.66))
-        face(m, e, 0, e.w, 23.9, 25.1, 0.012, "857f72", (1, 1, 0.5, 0.54))
+            face(m, e, 0, e.w, hi - 0.85, hi, 0.012, "979184", (1, 1, 0.45, 0.5))
+        face(m, e, 0, e.w, 23.9, 24.75, 0.012, "857f72", (1, 1, 0.46, 0.5))
+        face(m, e, 0, e.w, 24.75, 25.1, 0.012, "3d3b35", (1, 0.9, 1.0, 1.1))
         for j in range(n):
             for k, (_, hi) in enumerate(bands):
                 h = base + (k + 1) * row - hi + (0.1 if k == 2 else 0)
@@ -162,6 +163,15 @@ def library(m):
                         ),
                         "a9a89f",
                     )
+
+
+def window_bars(width, height):
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    for t in (-0.5, -0.25, 0, 0.25, 0.5):
+        e.box(m, t * width, 0, 0.2, 0.075, height, 0.1, "b0ada1")
+    e.box(m, 0, -height / 2, 0.23, width + 0.15, 0.12, 0.47, "b1aa9b")
+    return m
 
 
 def humanities(m):
@@ -210,9 +220,8 @@ def humanities(m):
                 e.box(m, u, y + 2.36, 0.09, width, height, 0.15, "455e63")
                 if m.lod:
                     continue
-                for t in (-0.5, -0.25, 0, 0.25, 0.5):
-                    e.box(m, u + t * width, y + 2.36, 0.2, 0.075, height, 0.1, "b0ada1")
-                e.box(m, u, y + 2.36 - height / 2, 0.23, width + 0.15, 0.12, 0.47, "b1aa9b")
+                size = round(width, 1), height
+                m.instance(("bars", size), lambda size=size: window_bars(*size), e, u, y + 2.36, 0, 1, 1)
     m.block(p.buffer(1.45, join_style=2), h, h + 0.52, IVORY, ROOF)
     for e in edges(p.buffer(0.82, join_style=2)):
         rail(m, e, h + 0.52, 0)
@@ -299,6 +308,10 @@ def archive(m):
     m.slab(15, 3.46, -29.6, 34, 0.76, 4.4, "6b6b67")
     m.slab(32, 3.74, 4, 9, 0.56, 25, "6b6b67")
     portal(m, 35.24, 5.5, (1, 0), 0, 8.4)
+    # Deep shade right under the stone band, and dark walls closing both ends.
+    m.slab(35.3, 3.36, 5.5, 0.9, 0.3, 32.4, "232528")
+    for z in (-9.4, 20.4):
+        m.slab(35.35, 1.7, z, 1.0, 3.5, 2.6, "3a3a38")
     if not m.lod:
         for i in range(8):
             m.slab(35.47, 1.52, 1.3 + i * 1.2, 0.09, 3.04, 0.07, "5d625f")
@@ -308,7 +321,10 @@ def archive(m):
         distant_entry(m, Wall(*m.axis.xy(35.24, 5.5), m.axis.s, -m.axis.c), 6.4, -0.22)
     for z in (-4.7, 15.7):
         # n-e3d484ae: glazing runs on beside the doors, under a tiled eave.
-        m.slab(34.95, 1.75, z, 0.5, 3.4, 12, "2a3237")
+        m.slab(34.95, 1.75, z, 0.5, 3.4, 12, "262a2b")
+        if not m.lod:
+            # Reflections only in the panes beside the doors.
+            m.slab(35.2, 1.85, 5.5 + (z - 5.5) * 0.66, 0.06, 2.9, 4.6, "26333a")
         m.slab(35.25, 0.06, z, 0.5, 0.3, 12, "5c5c58")
         for i in range(9 if not m.lod else 0):
             m.slab(35.24, 1.75, z - 6 + 1.5 * i, 0.1, 3.3, 0.09, "5d625f")
@@ -1123,19 +1139,19 @@ def park(m):
     m.base(m.p, 4.1, 0.48)
     for k, w in enumerate((113, 79, 49, 29)):
         p = m.p.intersection(m.rect(-1, 0, w, 60))
-        m.facade(p, 4.1 + 7.4 * k, 11.5 + 7.4 * k, 2, "glass", "2f86c8", "9fb0ba")
+        m.facade(p, 4.1 + 7.4 * k, 11.5 + 7.4 * k, 2, "glass", "292c2e", "1d2932")
     for x in (-9, 0, 9):
         tower = geo.Polygon([m.axis.xy(x + u, z) for u, z in [(-5, 1), (0, 9), (5, 1), (0, -6)]])
-        m.facade(tower, 0, 34.4, 9, "glass", "2874b0", "5d7484")
+        m.facade(tower, 0, 34.4, 9, "glass", "1d2022", "161d23")
     for x in (-6, 0, 6):
-        m.slab(x, 18.4, 8.7, 1.03, 32.2, 2.1, "2f4558")
+        m.slab(x, 18.4, 8.7, 1.03, 32.2, 2.1, "1c262e")
     # Skirt of glass: steep front slope with hipped ends, seen from the drive.
     pt = m.axis.pt
     hi = [pt(-20, 13.6, 7), pt(14, 13.6, 7)]
     lo = [pt(-27, 6.6, 21), pt(21, 6.6, 21)]
-    m.quad(lo[0], lo[1], hi[1], hi[0], "9fc3cd")
+    m.quad(lo[0], lo[1], hi[1], hi[0], "c3cfd2")
     for a, b, x, y in ((lo[0], hi[0], -27, -20), (hi[1], lo[1], 21, 14)):
-        m.quad(pt(x, 6.6, 7), a, b, b, "9fc3cd") if x < 0 else m.quad(b, pt(x, 6.6, 7), a, a, "9fc3cd")
+        m.quad(pt(x, 6.6, 7), a, b, b, "c3cfd2") if x < 0 else m.quad(b, pt(x, 6.6, 7), a, a, "c3cfd2")
     for i in range(17 if not m.lod else 0):
         t = i / 16
         m.span((-27 + 48 * t, 6.72, 21), (-20 + 34 * t, 13.72, 7), 0.13, 0.13, IVORY)
@@ -1147,7 +1163,13 @@ def park(m):
     m.slab(-3, 6.5, 21, 48.4, 0.4, 0.4, IVORY)
     m.slab(-3, 4, 12, 39, 0.45, 16, "b8b6b0")
     portal(m, -3, 11.7, (0, 1), 4.2, 8)
-    m.slab(-3, 6.26, 8, 19, 4.1, 7.25, "46616e")
+    # Dark lobby front under the slope, well behind the eave.
+    m.slab(-3, 6.26, 8, 30, 4.1, 7.25, "292c2e")
+    for i in range(13 if not m.lod else 0):
+        x = -18 + i * 2.5
+        if abs(x + 3) > 4.5:
+            m.slab(x + 1.25, 5.75, 11.64, 2.3, 2.7, 0.04, "2a3d47" if i % 3 else "1f2f38")
+            m.slab(x, 6.0, 11.7, 0.1, 3.6, 0.12, "111416")
     for x in (-16, 16):
         column(m, x, 15, 9.68, 0.29, BRASS)
 
@@ -1304,7 +1326,7 @@ def portal(m, x, z, normal, floor=0, width=4):
         m.n == "59" and normal == (1, 0)
     ):
         m.doors.append(e.pt(0, floor, 0))
-    e.box(m, 0, floor + 1.52, 0, width, 3.04, 0.34, "31505b")
+    e.box(m, 0, floor + 1.52, 0, width, 3.04, 0.34, "232a2d" if m.n in ("103", "940") else "31505b")
     if m.n not in ("301", "70", "103", "151"):
         e.box(m, 0, floor + 3.14, 0.39, width + 0.48, 0.21, 1.25, "a5a9a5")
     if m.lod:
@@ -1329,7 +1351,10 @@ def pharmacy(m):
     tile = "dfbea4"
     p = m.rect(0, -1, 14, 10).buffer(2.5, quad_segs=6)
     m.block(m.rect(0.7, -1, 14, 10), -8, 4, "987d69")
-    portal(m, -5.5, 4, (0, 1), 0.89, 3.4)
+    # The door sits back between two tiled cheeks; the left one has its own light.
+    portal(m, -5.5, 4, (0, 1), 0.89, 3.0)
+    for x, w in ((-8.3, 2.2), (-2.75, 2.1)):
+        m.slab(x, 1.0, 4.95, w, 6, 1.95, tile)
     m.slab(-5.5, 0.38, 5.45, 3.7, 1.02, 3.55, "bcaa94")
     for j in range(3):
         m.slab(-5.5, 0.73 - j * 0.16, 7.43 + j * 0.34, 3.65, 0.21, 0.37, "cfb89e")
@@ -1337,33 +1362,61 @@ def pharmacy(m):
     m.block(p.buffer(-1.65), 12.3, 15.45, "e1c6b2", ROOF)
     for e in edges(p):
         for y in (4.1, 8.1, 12.26):
-            e.box(m, e.w / 2, y, 0.055, e.w + 0.06, 0.18, 0.23, "c6aa92")
+            e.box(m, e.w / 2, y, 0.055, e.w + 0.06, 0.18, 0.23, "a7bcc2")
         if e.w < 2 or m.lod:
             continue
         for j in range(1, int(e.w * 2)):
             e.box(m, j * 0.5, 8.15, 0.006, 0.014, 8, 0.022, "bca28f")
-    for y in (6.1, 10.3):
-        for x in (-5.1, -1.1):
-            m.slab(x, y, 6.56, 3.5, 1.69, 0.16, "385558")
-            for i in range(4):
-                m.slab(x - 1.59 + i * 1.06, y, 6.67, 0.065, 1.72, 0.1, "8b9787")
-        for z in (-3, 1):
+    # web-google-01: the front bay is rounded, and its lights follow the curve.
+    segs = 2 if m.lod else 5
+    bay = m.rect(-4.2, 5.2, 5.4, 1.6).buffer(1.9, quad_segs=segs)
+    m.block(bay, 4, 9.7, tile, ROOF)
+    band = bay.buffer(0.04, quad_segs=5).intersection(m.rect(-4.2, 9.1, 12, 6.4))
+    m.block(band, 5.35, 7.0, "33565a", underside=False)
+    for e in edges(bay) if not m.lod else ():
+        for y in (4.08, 5.1, 7.25, 9.6):
+            e.box(m, e.w / 2, y, 0.05, e.w + 0.05, 0.16, 0.2, "a7bcc2" if y != 9.6 else "8f9ba0")
+        x, z = e.xy(0)
+        x, z = x - m.axis.x, z - m.axis.z
+        if z * m.axis.c - x * m.axis.s > 5.9:
+            e.box(m, 0, 6.17, 0.08, 0.09, 1.66, 0.12, "20282a")
+            if e.w > 3:
+                for u in (1.35, 2.7, 4.05):
+                    e.box(
+                        m,
+                        u,
+                        6.17,
+                        0.08,
+                        0.5 if u == 2.7 else 0.09,
+                        1.66,
+                        0.12,
+                        tile if u == 2.7 else "20282a",
+                    )
+                e.box(m, e.w / 2, 5.9, 0.07, e.w, 0.07, 0.1, "20282a")
+    for z in (-3, 1):
+        for y in (6.1, 10.3):
             m.slab(-9.53, y, z, 0.16, 1.76, 3.65, "405b59")
-    for i in range(18):
+    m.slab(4.6, 10.3, 6.52, 2.6, 1.7, 0.1, "385558")
+    # Thin treads on two raking beams: the space below the flight stays open.
+    for i in range(18 if not m.lod else 0):
         y = 1.02 + (i + 1) * 0.17
-        m.slab(-3.1 + (i + 0.5) * 0.365, y / 2, 7.15, 0.38, y, 2.45, "d0beab")
-    for z in (5.98, 8.32):
-        m.span((-3.1, 1.46, z), (3.47, 4.52, z), 0.98, 0.19, "f1dfcd")
-    landing = geo.Point(m.axis.xy(5.6, 6.5)).buffer(2.43, quad_segs=8)
-    m.block(landing, 3.7, 4.12, IVORY)
-    m.block(
-        landing.difference(landing.buffer(-0.21)).intersection(m.rect(6.9, 7.6, 4.8, 4.5)),
-        4.12,
-        5.16,
-        "f0dccc",
-    )
-    portal(m, 5.5, 6.61, (0, 1), 4.1, 2.6)
-    column(m, 5.6, 6.5, 4, 0.58, "98765b")
+        m.slab(-3.1 + (i + 0.5) * 0.365, y - 0.13, 7.55, 0.38, 0.26, 2.2, "d0beab")
+    m.slab(-2.9, 0.5, 7.55, 0.8, 1.5, 2.2, "bcaa94")
+    for z in (6.42, 8.68):
+        m.span((-3.1, 1.36, z), (3.47, 4.42, z), 1.1, 0.19, "f1dfcd")
+    landing = geo.Point(m.axis.xy(5.9, 7.1)).buffer(2.8, quad_segs=2 if m.lod else 8)
+    m.block(landing, 3.76, 4.1, IVORY)
+    # A drum of rendered wall stands round the landing, open towards the flight.
+    ring = landing.difference(landing.buffer(-0.2)).difference(m.rect(3.0, 7.5, 2.6, 2.2))
+    m.block(ring.difference(m.p.buffer(-1.0)), 3.5, 5.2, "f0dccc")
+    portal(m, 5.47, 6.55, (0, 1), 4.1, 2.6)
+    column(m, 6.4, 7.9, 4, 0.42, "c9b8a4")
+    # Curved gallery one floor above, turning the corner of the block.
+    upper = p.buffer(1.25, quad_segs=segs).difference(p).intersection(m.rect(9.6, 4.4, 5.6, 7.4))
+    m.block(upper, 7.9, 8.2, IVORY)
+    lip = p.buffer(1.25, quad_segs=segs).difference(p.buffer(1.07, quad_segs=segs))
+    m.block(lip.intersection(m.rect(9.6, 4.4, 5.6, 7.4)), 7.7, 9.25, "f0dccc")
+    m.slab(8.62, 9.35, 0.9, 0.14, 2.3, 1.2, "33454a")
 
 
 def economics(m):
@@ -1409,6 +1462,12 @@ def hillside_window():
     e.box(m, 0, 2.1, 0.12, 0.023, 2.1, 0.1, "bdb5a6")
     e.box(m, 0, 1.05, 0.17, 0.74, 0.11, 0.44, "c3b8a5")
     return m
+
+
+def skin_axis(m, f, u, d):
+    x, z = f.xy(u, d)
+    x, z = x - m.axis.x, z - m.axis.z
+    return x * m.axis.c + z * m.axis.s, z * m.axis.c - x * m.axis.s
 
 
 def hillside(m):
@@ -1494,12 +1553,20 @@ def hillside(m):
     bays = [(-4.95, 4.1), (-0.1, 4.1), (4.75, 4.1)]
     m.block(shape, -8, 0, "a89272")
     holes = [(skin, u, w, 4.25, 7.2, 0.5) for u, w in bays]
-    holes += [(skin, u, w, 1.95 if u < 0 else 0.75, 3.45, 0.5) for u, w in bays]
+    # Below the two left lights the hall stands open: cars park between round
+    # posts, with dark glass well behind. Its depth is estimated.
+    holes += [(skin, *bays[2], 0.75, 3.45, 0.5), (skin, -2.5, 9.0, 0.02, 3.5, 3.6)]
     carved(m, shape, 0, 7.95, holes, "d4b897")
     for u, w in bays:
-        sill = 1.95 if u < 0 else 0.75
         panes(m, skin, u - w / 2, u + w / 2, 4.25, 7.2, 0.45, 1.37, "473c36", (5.0, 5.75, 6.5), "67818a")
-        panes(m, skin, u - w / 2, u + w / 2, sill, 3.45, 0.45, 1.37, "473c36", 2.7, "516571")
+    u, w = bays[2]
+    panes(m, skin, u - w / 2, u + w / 2, 0.75, 3.45, 0.45, 1.37, "473c36", 2.7, "516571")
+    if not m.lod:
+        panes(m, skin, -6.9, 1.9, 0.1, 3.4, 3.5, 1.5, "3a3532", 2.6, "262a2b")
+        face_floor = [skin.pt(u, 0.03, d) for u, d in ((-7, 0), (2, 0), (2, -3.6), (-7, -3.6))]
+        m.quad(*face_floor, "9b9a95")
+        for u in (-6.75, -2.5):
+            column(m, *skin_axis(m, skin, u, -0.45), 3.6, 0.27, "cbb193")
     for i in range(4 if m.lod else 10):
         n = 4 if m.lod else 10
         u, v = (-5 + 9.6 * t / n for t in (i, i + 1))

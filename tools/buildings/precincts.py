@@ -256,7 +256,7 @@ def dorm_light(shade):
     return m
 
 
-def dormitory(m, p, lo, hi, count, wall, blank=None, door=None):
+def dormitory(m, p, lo, hi, count, wall, blank=None, door=None, voids=None, plates=3):
     """Small separate windows; 904 to 906 fill some gaps with timber panels."""
     from punched import evenly, row
 
@@ -264,6 +264,8 @@ def dormitory(m, p, lo, hi, count, wall, blank=None, door=None):
     dy = (hi - lo) / count
     for e in edges(p):
         if e.w < 3 or (blank and geo.Point(e.xy(e.w / 2)).distance(geo.Point(blank.xy(0))) < 1):
+            continue
+        if voids and voids.buffer(0.02).covers(geo.Point(e.xy(e.w / 2))):
             continue
         spots = evenly(e.w, 3.35, 1.6, margin=0.3)
         if m.n == "903" and e.s > 0.8:
@@ -289,7 +291,7 @@ def dormitory(m, p, lo, hi, count, wall, blank=None, door=None):
                 continue
             for i, (a, b) in enumerate(itertools.pairwise(spots)):
                 # Timber fills the gap between two lights, always in the same columns.
-                if (j % 3 == 0 and i % 4 < 2) or (j % 3 == 1 and i % 4 == 3):
+                if (j % plates == 0 and i % 4 < 2) or (j % 3 == 1 and i % 4 == 3):
                     face(m, e, a[0] + 0.8, b[0] - 0.8, y + 0.95, y + 2.37, 0.03, "5c4c48")
         if not m.lod and e.w > 12 and m.n != "901":
             for u in (spots[0][0] - 1.36, spots[-1][0] + 1.36):
@@ -314,6 +316,104 @@ def tiled(m, p, lo, hi, count, wall):
             row(m, e, y + 0.9, 1.5, evenly(e.w, 3.1, 1.4, margin=0.3), "tower")
             if not m.lod:
                 face(m, e, 0, e.w, y, y + 0.05, 0.02, "6d5f55")
+
+
+def chemistry69(m):
+    """069/web-google-01, taken at the south-west corner. The long west wall is
+    nearly blank brick under a louvred top; the south wall has open plant decks
+    and one green glass slot. North and east walls are not photographed."""
+    from punched import belt, evenly, row
+
+    brick, cream, high = "a47c5e", "d8c6a4", 24.8
+    corner = m.rect(-17.4, -9.6, 7.6, 5.6)
+    ground = m.p.difference(m.cut)
+    m.block(ground, -8, -0.6, "86664e")
+    m.block(ground.difference(corner), -0.6, 4, brick, underside=False)
+    west = Wall(*m.axis.xy(-4.5, -12.3), -m.axis.c, -m.axis.s)
+    south = Wall(*m.axis.xy(-20.85, -0.65), -m.axis.s, m.axis.c)
+    decks = [recess(m, Wall(*south.xy(-6.4), south.c, south.s), 5.4, 2.4)]
+    m.block(m.p, 4, 9.2, brick, underside=True)
+    void = m.p.difference(decks[0])
+    for lo, hi, p in ((9.2, 11.9, void), (11.9, 13.3, m.p), (13.3, 16.0, void), (16.0, high, m.p)):
+        m.block(p, lo, hi, brick, ROOF, underside=lo in (11.9, 16.0))
+    for e in edges(m.p.simplify(0.05)):
+        nx, nz = -e.s, e.c
+        x, z = nx * m.axis.c + nz * m.axis.s, nz * m.axis.c - nx * m.axis.s
+        if x < -0.7 and e.w > 15 or z < -0.7 and e.w > 25 or e.w < 2.6:
+            continue
+        for j in range(5):
+            if not m.lod or j % 2 == 0:
+                row(m, e, 5.25 + 4.16 * j, 1.75, evenly(e.w, 3.9, 2.3), "white")
+    belt(m, m.p, high, 0.5, 0.28, "b98a68")
+    # Louvres wrap the corner over the two upper storeys.
+    for f, l, r in ((west, -16.3, 16.4), (south, -11.6, -1.2)):
+        mid, w = (l + r) / 2, r - l
+        face(m, f, l, r, 16.6, 23.3, 0.03, "4c463d")
+        for k in range(3 if m.lod else 13):
+            y = 16.7 + k * (3.2 if m.lod else 0.54)
+            f.box(m, mid, y, 0.22, w, 1.5 if m.lod else 0.2, 0.34, cream)
+        if m.lod:
+            continue
+        for i in range(round(w / 4.1) + 1):
+            f.box(m, l + i * w / round(w / 4.1), 20, 0.12, 0.14, 6.7, 0.2, "8f8672")
+        for y in (5.9, 9.1, 12.5, 15.9):
+            f.box(m, mid, y, 0.03, w, 0.16, 0.1, cream)
+    if m.lod:
+        face(m, south, 1.4, 5.0, 0.5, high - 0.6, 0.05, "4f7d72")
+        m.entry()
+        return
+    # Broad cream panels low on the west wall, leaving the door clear.
+    at = min(((m.door[0] - west.x) * west.c + (m.door[1] - west.z) * west.s), 16)
+    for i in range(7):
+        u = -13.9 + i * 4.65
+        if abs(u - at) > 3.4 and u < 12:
+            face(m, west, u - 1.75, u + 1.75, 1.6, 5.2, 0.05, cream)
+    # Columns of the open corner.
+    for x, z in ((-20.2, -11.7), (-16.4, -11.7), (-20.2, -7.6)):
+        m.slab(x, 1.6, z, 0.95, 4.9, 0.95, brick)
+    # Plant decks: slab edge, rail and dark units inside.
+    for y in (9.2, 13.3):
+        south.box(m, -6.4, y + 0.05, 0.35, 6.2, 0.3, 1.1, cream)
+        for h in (0.45, 0.8, 1.12):
+            south.box(m, -6.4, y + h, 0.82, 6.2, 0.05, 0.05, "8a8c88")
+        for i in range(5):
+            south.box(m, -9.45 + i * 1.525, y + 0.62, 0.82, 0.05, 1.1, 0.05, "8a8c88")
+        for i in range(3):
+            south.box(m, -8.2 + i * 1.8, y + 0.95, -1.5, 1.2, 1.5, 0.9, "aeb1ac")
+    # Full-height green slot, with a metal duct at its side.
+    face(m, south, 1.4, 5.0, 0.6, high - 0.6, 0.05, "4f8f7c", (0.7, 0.8, 1.1, 0.95))
+    for u in (1.4, 2.6, 3.8, 5.0):
+        south.box(m, u, high / 2, 0.1, 0.09, high - 1.2, 0.14, "3c5a50")
+    for k in range(16):
+        south.box(m, 3.2, 0.9 + k * 1.52, 0.1, 3.6, 0.08, 0.12, "3c5a50")
+    for u in (0.35, 0.8):
+        south.box(m, u, 12.6, 0.24, 0.28, 23, 0.34, "b9bcb8")
+    for j in range(5):
+        for u in (7.0, 9.6):
+            face(m, south, u - 0.6, u + 0.6, 5.3 + 4.16 * j, 6.9 + 4.16 * j, 0.03, "3f5b60")
+    m.entry()
+
+
+def loggia_doors():
+    """917/web-naver-01: three framed lights of unequal width in a dark wall."""
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    for u, w, tint in ((-2.3, 1.5, "4a666b"), (-0.35, 1.7, "2f454b"), (1.9, 1.9, "55737a")):
+        face(m, e, u - w / 2, u + w / 2, 0.12, 2.5, 0.02, tint, (0.6, 0.8, 1.05, 0.85))
+        for x in (u - w / 2, u, u + w / 2):
+            e.box(m, x, 1.3, 0.05, 0.07, 2.5, 0.08, "15181a")
+        e.box(m, u, 2.5, 0.05, w + 0.07, 0.07, 0.08, "15181a")
+    return m
+
+
+def iron_rail():
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    for t in range(24):
+        e.box(m, -3.22 + t * 0.28, 0.56, 0, 0.03, 1.02, 0.03, "33383a")
+    for y in (0.12, 1.1):
+        e.box(m, 0, y, 0, 6.6, 0.05, 0.06, "33383a")
+    return m
 
 
 def court917(m):
@@ -349,21 +449,39 @@ def court917(m):
                 row(m, e, y + 0.82, 1.65, spots, "tower")
                 if not m.lod:
                     face(m, e, 0, e.w, y + 0.12, y + 0.17, 0.02, "6d5f55")
-    # Glazing at the back of the loggia. The two lower levels meet public paving.
+    # Doors in dark frames at the back of the loggia, behind iron rails. The two
+    # lower levels meet public paving.
     for j in range(8):
         y = court if j == 0 else deck + (j - 1) * dy
-        f.box(m, 0, y + 1.5, -2.54, 6.68, 3.02, 0.15, "374e59")
+        f.box(m, 0, y + 1.5, -2.54, 6.68, 3.02, 0.15, "374e59" if m.lod else "232528")
         f.box(m, 0, y - 0.15, -1.12, 6.92, 0.3, 3.15, "e5e5dd")
         if m.lod:
             continue
-        for u in (-3.21, -1.61, 0, 1.61, 3.21):
-            f.box(m, u, y + 1.5, -2.41, 0.09, 3, 0.12, "727b7b")
+        if j:
+            m.instance("loggia", loggia_doors, f, 0, y, -2.46, 1, 1)
         if j > 1:
-            face(m, f, -3.32, 3.32, y, y + 1.08, 0.27, "6c939c")
-            f.box(m, 0, y + 1.1, 0.27, 6.7, 0.09, 0.1, "5f4a40")
-            for u in (-1.68, 0, 1.68):
-                f.box(m, u, y + 0.54, 0.28, 0.055, 1.08, 0.07, "545b5b")
-    f.box(m, 0, deck + 7 * dy, -1.12, 6.92, 0.35, 3.15, IVORY)
+            m.instance("iron", iron_rail, f, 0, y, 0.42, 1, 1)
+    top = deck + 7 * dy
+    f.box(m, 0, top, -1.12, 6.92, 0.35, 3.15, IVORY)
+    # White wall over the stack, steel frame beside it, plant on the high roof.
+    f.box(m, 0, top + 0.95, 0.3, 6.92, 2.1, 0.24, IVORY)
+    if not m.lod:
+        steel = "7b8284"
+        for u in (4.2, 6.4):
+            for d in (-0.6, -2.8):
+                f.box(m, u, top + 1.9, d, 0.09, 3.8, 0.09, steel)
+        for k in range(5):
+            y = top + 0.4 + k * 0.82
+            for d in (-0.6, -2.8):
+                f.box(m, 5.3, y, d, 2.2, 0.06, 0.06, steel)
+            for u in (4.2, 6.4):
+                f.box(m, u, y, -1.7, 0.06, 0.06, 2.2, steel)
+        for i in range(7):
+            f.box(m, -5.2 - i * 1.25, top + 0.62, -1.6, 0.95, 0.95, 0.8, "d3d6d5")
+        for y in (0.55, 1.05):
+            f.box(m, 8.8, deck + 5 * dy + y, 0.0, 10.4, 0.05, 0.05, steel)
+        for i in range(8):
+            f.box(m, 3.7 + i * 1.46, deck + 5 * dy + 0.52, 0.0, 0.05, 1.05, 0.05, steel)
     if not m.lod:
         for y in (court, deck):
             entry(m, f, 4.3, depth=2.16, grade=y, verified=y == court, sign=False)
@@ -424,6 +542,32 @@ def balconies905(m, ground, height):
             e.box(m, e.w - 1.68, y + 0.4, 0.72, 3.3, 0.9, 1.44, "bdb8b0")
         else:
             m.instance("balcony905", balcony, e, e.w - 1.68, y, 0, 1, 1)
+
+
+def stack_doors():
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    for u, w, tint in (
+        (-2.05, 1.1, "58777c"),
+        (-0.75, 1.2, "6d8b8d"),
+        (0.6, 1.2, "4d696e"),
+        (1.95, 1.2, "627f82"),
+    ):
+        face(m, e, u - w / 2, u + w / 2, 0.2, 2.62, 0.02, tint, (0.7, 0.85, 1.05, 0.9))
+        for x in (u - w / 2, u + w / 2):
+            e.box(m, x, 1.4, 0.05, 0.07, 2.6, 0.09, "dfe0da")
+    e.box(m, 0, 2.1, 0.05, 5.2, 0.06, 0.09, "dfe0da")
+    return m
+
+
+def stack_guard():
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    face(m, e, -3, 3, -0.13, 0.2, 0.06, "e4e1d8")
+    for t in range(17):
+        e.box(m, -2.95 + t * 0.369, 0.66, 0, 0.035, 0.92, 0.035, "555b5a")
+    e.box(m, 0, 1.12, 0, 6.1, 0.06, 0.07, "555b5a")
+    return m
 
 
 def student(m):
@@ -516,6 +660,10 @@ def student(m):
     base = m.p.buffer(-1.68 if arcade else 0 if plain else -0.33, join_style=2).difference(m.cut)
     # 903/web-naver-01: the doors stand between the second and third window columns.
     doorway = (483.06 - m.x, -107.1 - m.z) if n == "903" else m.door
+    if n == "902":
+        # web-naver-01: the door stands under the window column left of the balconies.
+        stack = frontage(m, m.x + m.door[0], m.z + m.door[1], 6)
+        doorway = stack.xy(-5.2, -3.3)
     porch = frontage(m, m.x + doorway[0], m.z + doorway[1], 5)
     if plain:
         # One brick from the paving up; the doors stand a metre inside the wall.
@@ -639,18 +787,30 @@ def student(m):
             lettering(m, f, "SNU", -6.7, 4.28, 4.36, 0.32, "ffffff")
             lettering(m, f, "CAFETERIA", -4.4, 4.28, 4.36, 0.29, "295f96")
             return
-        dormitory(m, p, ground, height, m.count - 1, wall)
-        if arcade or plain:
+        stacks = []
+        if arcade or plain and n != "903":
             f = frontage(m, m.x + m.door[0], m.z + m.door[1], 6)
-        stacks = [f] if arcade or plain and n != "903" else []
+            stacks = [Wall(*f.xy(0.66), f.c, f.s) if n == "902" else f]
+        if n == "906":
+            # web-naver-01: a second glazed stack in the re-entrant corner over the
+            # court door, and solid white balconies up the end of the north wing.
+            stacks.append(frontage(m, 546.9, -274.4, 6.2))
+        voids = geo.union_all([recess(m, q, 5.5, 1.4) for q in stacks]) if stacks else None
+        shell = p.difference(voids) if voids else p
+        if n == "906":
+            # The range right of the corner is darker orange brick with broad plates.
+            bar = m.rect(20, 0, 72.6, 80)
+            dormitory(m, shell.difference(bar), ground, height, m.count - 1, wall, voids=voids)
+            dormitory(
+                m, shell.intersection(bar), ground, height, m.count - 1, "a5694a", voids=voids, plates=2
+            )
+        else:
+            dormitory(m, shell, ground, height, m.count - 1, wall, voids=voids)
         if n == "903":
             strip903(m, next(e for e in edges(p) if e.s > 0.8 and e.w > 12), height)
         if n == "905":
             balconies905(m, ground, height)
         if n == "906":
-            # web-naver-01: a second glazed stack in the re-entrant corner over the
-            # court door, and solid white balconies up the end of the north wing.
-            stacks.append(frontage(m, 546.9, -274.4, 6.2))
             end = frontage(m, 527.3, -276.6, 3)
             for i in range(m.count - 1):
                 y = ground + i * 3.14
@@ -666,23 +826,30 @@ def student(m):
                 for t in range(8):
                     end.box(m, -1.3 + t * 0.371, y + 0.84, 1.27, 0.03, 0.56, 0.03, "4b4e50")
         for f in stacks:
-            f.box(m, 0, (height + ground) / 2, 0.17, 5.8, height - ground, 0.45, "5f7f80")
+            # Doors and side lights stand a passage behind the rail, in shade.
+            f.box(m, 0, (height + ground) / 2, -1.36, 5.5, height - ground, 0.12, "36474c")
             for i in range(m.count - 1):
                 y = ground + i * 3.14
-                f.box(m, 0, y, 0.76, 6.11, 0.26, 1.7, IVORY)
-                face(m, f, -3, 3, y - 0.13, y + 0.2, 1.62, "e4e1d8")
-                for t in range(0 if m.lod else 13):
-                    f.box(m, -2.95 + t * 0.49, y + 0.62, 1.58, 0.05, 0.92, 0.05, "6d7472")
-                f.box(m, 0, y + 1.1, 1.58, 6.1, 0.08, 0.1, "6d7472")
+                f.box(m, 0, y, 0.1, 6.11, 0.26, 3.0, IVORY)
+                if m.lod:
+                    continue
+                f.box(m, 0, y + 2.86, -0.6, 5.5, 0.3, 1.5, "8b8577")
+                m.instance("lobby", stack_doors, f, 0, y, -1.3, 1, 1)
+                m.instance("guard", stack_guard, f, 0, y, 1.55, 1, 1)
     f = frontage(m, m.x + doorway[0], m.z + doorway[1], 5)
     grade = {"916": 0.26, "903": 0.25}.get(n, 0)
     if plain:
         # web-naver-01 of 900, 902 and 903: white lintel with the number and two
         # small washroom lights beside the opening.
-        entry(m, f, 3.0, depth=0.86, sign=False, grade=grade, verified=n == "903")
+        entry(m, f, 3.0, depth=0.86, sign=False, grade=grade, verified=n in ("902", "903"))
         f.box(m, 0, 3.22 + grade, 0.03, 4.3, 0.56, 0.3, "efeee8")
         if not m.lod:
             lettering(m, f, n, 0, 3.22 + grade, 0.2, 0.32, "4d7f97")
+            if n == "902":
+                # Shaded glazing behind the bicycle stand below the balconies.
+                face(m, stacks[0], -2.7, 2.7, 0.3, 3.1, 0.03, "3f5457")
+                for u in (-2.7, -1.35, 0, 1.35, 2.7):
+                    stacks[0].box(m, u, 1.7, 0.06, 0.07, 2.8, 0.1, "dfe0da")
             e = min(
                 edges(m.p), key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(geo.Point(f.x, f.z))
             )
@@ -693,6 +860,7 @@ def student(m):
         return
     if n == "906":
         court = frontage(m, 546.9, -274.4, 6.2)
+        court.box(m, 0, (ground - 1.2) / 2, -1.68, 6.4, ground + 1.2, 0.08, "4b453d")
         entry(m, Wall(*court.xy(0, -1.62), court.c, court.s), 3.2, depth=-0.1, grade=-1.05, verified=True)
         court.box(m, 0, ground - 0.42, 0.02, 5.9, 0.55, 0.3, "e4e1d8")
     if n == "915":
@@ -708,19 +876,86 @@ def student(m):
     f.box(m, 0, 3.32 + grade, 0.69, 5.12, 0.31, 1.98, IVORY)
 
 
+def terrace12(m, p, f):
+    """012 photographs: the raised cafe terrace, set-back glass, rail and plaza stair."""
+    deck, high = 4.12, 9.65
+    room = p.buffer(-6.5)
+    m.block(room, deck, high, "4c6470", underside=False)
+    outer = p.buffer(-1.5, join_style=2)
+    # The outdoor flight of the terrain layer arrives here from the north; its
+    # landing runs through this gap in the rail.
+    gap = geo.box(228 - m.x, 26.4 - m.z, 240 - m.x, 28.5 - m.z)
+    for e in edges(outer):
+        if m.lod:
+            e.box(m, e.w / 2, deck + 0.55, 0, e.w, 0.9, 0.05, "a9afae")
+            continue
+        n = max(1, round(e.w / 1.5))
+        for i in range(n):
+            u = (i + 0.5) * e.w / n
+            if gap.contains(geo.Point(e.xy(u))):
+                continue
+            m.instance("rail12", rail12, e, u, deck, 0, e.w / n, 1)
+    if m.lod:
+        return
+    for e in edges(room):
+        n = max(1, round(e.w / 1.9))
+        for i in range(n):
+            e.box(m, i * e.w / n, (deck + high) / 2, 0.04, 0.09, high - deck, 0.14, "3b4245")
+        e.box(m, e.w / 2, deck + 2.5, 0.04, e.w, 0.08, 0.12, "3b4245")
+    for z in (26.4, 28.5):
+        # Short return rails from the gap to the edge of the slab.
+        cross = geo.LineString([(200 - m.x, z - m.z), (m.x - m.x, z - m.z)])
+        spots = [cross.intersection(q.exterior) for q in (p, outer)]
+        a, b = (min(geo.get_coordinates(s), key=lambda c: c[0]) for s in spots)
+        for y in (0.55, 1.02):
+            m.beam((a[0], deck + y, a[1]), (b[0], deck + y, b[1]), 0.045, 0.045, "c9cdcc")
+    lettering(m, f, "COLLEGE OF EDUCATION 12", 4.4, 3.91, 0.09, 0.36, "2f4fa3")
+    # Cafe tables along the rail, dark discs in the ceiling.
+    ring = p.buffer(-3.6).exterior
+    for i in range(14):
+        x, z = ring.interpolate(i / 14, normalized=True).coords[0]
+        if gap.buffer(1).contains(geo.Point(x, z)):
+            continue
+        m.instance("cafe12", table12, Wall(x, z, 1, 0), 0, deck, 0, 1, 1)
+        if i % 2:
+            m.block(geo.Point(x, z).buffer(0.5, quad_segs=3), 9.5, 9.56, "2b2e30", underside=True)
+
+
+def rail12():
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    for y in (0.28, 0.5, 0.72, 1.05):
+        e.box(m, 0, y, 0, 1, 0.035, 0.035, "c9cdcc")
+    e.box(m, -0.5, 0.53, 0, 0.035, 1.06, 0.05, "c9cdcc")
+    return m
+
+
+def table12():
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    e.box(m, 0, 0.72, 0, 0.8, 0.03, 0.8, "3a3c3d")
+    e.box(m, 0, 0.36, 0, 0.06, 0.72, 0.06, "2c2e2f")
+    for x, z in ((-0.85, 0), (0.85, 0), (0, 0.85), (0, -0.85)):
+        e.box(m, x, 0.44, z, 0.44, 0.04, 0.44, "3a3c3d")
+        e.box(m, x * 1.24, 0.66, z * 1.24, 0.04 if x else 0.44, 0.42, 0.44 if x else 0.04, "3a3c3d")
+        e.box(m, x, 0.21, z, 0.05, 0.42, 0.05, "2c2e2f")
+    return m
+
+
 def education(m):
     # Round the street corner only, retaining the bent east wing of way 238936704.
     p = m.p.simplify(0.38).buffer(-2.35, quad_segs=3).buffer(2.35, quad_segs=3)
     core = p.buffer(-1.54, join_style=2).difference(m.cut)
     m.block(core, -9, 0, "928e87")
-    skin(m, core, 0, 4.12, 1, "6d8182", "glass", 2.25)
-    m.block(p, 4.12, 4.54, "bcb9ae", "86906e")
-    m.block(p.buffer(-6.5), 4.54, 9.65, "6d716b")
+    skin(m, core, 0, 3.7, 1, "6d8182", "glass", 2.25)
+    m.block(p, 3.7, 4.12, "bcb9ae", "9d9c95")
+    terrace12(m, p, frontage(m, 234, 38.2, 5, p))
     for e in edges(m.p.simplify(1)):
         for i in range(3, int(e.w), 7):
-            m.block(geo.Point(e.xy(i, -2.11)).buffer(0.43, quad_segs=3), 4.52, 9.81, "cecfc8")
+            m.block(geo.Point(e.xy(i, -2.11)).buffer(0.43, quad_segs=3), 4.1, 9.81, "cecfc8")
+    # The dark metal belly rounds up to the concrete storeys.
     for j in range(3):
-        m.block(p.buffer(-1.4 + 0.71 * j, join_style=2), 9.54 + j * 0.42, 9.96 + j * 0.42, "babcb6")
+        m.block(p.buffer(-1.4 + 0.71 * j, join_style=2), 9.54 + j * 0.42, 9.96 + j * 0.42, "777b7e")
     m.block(p, 10.8, 17.8, "56656a", ROOF)
     for e in edges(p):
         if m.lod:
@@ -733,7 +968,7 @@ def education(m):
                 e.box(m, i * e.w / count, 14.4, 0.45, 0.35, 6.87, 1.44, IVORY)
     f = frontage(m, 234, 38.2, 5, core)
     entry(m, f, 4.1, 0, -0.23, True)
-    f.box(m, 0, 3.72, 1.43, 7.6, 0.31, 3.75, "c2c7c2")
+    f.box(m, 0, 3.4, 0.9, 5.2, 0.2, 2.4, "c2c7c2")
 
 
 def hospital(m):
@@ -799,14 +1034,15 @@ def flats(m, p, lo, hi, count, ground=True):
     from punched import cellar, evenly, hole, row
 
     if ground:
-        low = p.difference(m.cut)
+        nook = getattr(m, "nook", geo.Polygon())
+        low = p.difference(m.cut).difference(nook)
         core = low.buffer(-0.45, join_style=2)
         m.block(low, -9, 0, "a39a8b")
         cellar(m, low)
         m.block(core, 0, lo, "cfc3ae", underside=False)
         m.block(low, lo - 0.62, lo, "d9d2c4", underside=not m.lod)
         for e in edges(low):
-            if e.w < 1.2:
+            if e.w < 1.2 or nook.buffer(0.02).covers(geo.Point(e.xy(e.w / 2))):
                 continue
             bays = max(1, round(e.w / 4.6))
             w = e.w / bays
@@ -842,7 +1078,9 @@ def flats(m, p, lo, hi, count, ground=True):
     sides = [e for e in edges(p) if e.w >= 3]
     for e in sides:
         # The photographed court bays; other sides keep the narrow white lights.
-        coral = m.b["number"] == "919" and e.w > 24 and (e.s > 0.5 or e.c < -0.5)
+        # The end over the B door shows one plain bay, then coral.
+        end = m.b["number"] == "919" and 8 < e.w < 13 and e.c < -0.9
+        coral = m.b["number"] == "919" and (end or e.w > 24) and (e.s > 0.5 or e.c < -0.5)
         if not coral:
             bays = evenly(e.w, 4.4, 0.85, 2, 0.45, 0.3)
             for j in range(0, count, 2 if m.lod else 1):
@@ -857,7 +1095,7 @@ def flats(m, p, lo, hi, count, ground=True):
                     face(m, e, 0.9, e.w - 0.9, y + 0.9, y + 2.7, 0.05, "7d8385")
                     continue
                 for i in range(n):
-                    if i % 4 == 3:
+                    if i == 0 if end else i % 4 == 3:
                         row(m, e, y + 0.8, 1.75, [(0.6 + (i + 0.5) * w, 0.85)], "slim")
                         continue
                     c = (i * 3 + j * 5) % 7 < 3
@@ -1074,15 +1312,7 @@ def research(m):
         m.block(low.buffer(0.48, join_style=2), 7.5, 8.11, "aaa99e", ROOF)
         entry(m, frontage(m, -289, 346, 5), 4.34, depth=-0.32)
     elif n == "69":
-        m.block(m.p.difference(m.cut), -8, 4, "86664e")
-        m.block(m.p, 4, 24.8, "a47c5e", ROOF)
-        import punched
-
-        punched.punch(m, m.p, [4 + 4.16 * i for i in range(5)], 1.25, 1.75, 3.9, 2.3, "white")
-        for i in range(6):
-            punched.belt(m, m.p, 4 + i * 4.16, 0.37, 0.28, "d3b394")
-        skin(m, m.rect(-16, 9.7, 9, 6), 4.2, 25.2, 5, "68929a", "glass", 2)
-        m.entry()
+        chemistry69(m)
     elif n == "57-1":
         administration(m)
     elif n == "113":

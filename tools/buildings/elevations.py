@@ -199,7 +199,9 @@ def courses(m, p, lo, hi, count):
             y = lo + k * dy
             if end and n in SCIENCE - {"23"}:
                 continue  # one unbroken brick field on the photographed gables
-            if end:
+            if end and not (
+                n == "22" and y > 3 and geo.Point(e.xy(e.w / 2)).distance(geo.Point(m.door)) < 12
+            ):
                 deep = 0.94 if n in BRICK_HALLS | SCIENCE else 0.38
                 e.box(m, e.w / 2, y + dy - deep / 2, 0.09, e.w + 0.08, deep, 0.24, trim)
                 continue
@@ -485,11 +487,20 @@ def lobby(m, f, depth):
                 lintel + 0.26,
                 projection / 2 - 0.1,
                 width + 1.17,
-                0.51 if n in ("10", "21", "17", "54") else 0.24,
+                0.51 if n in ("10", "17", "54") else 0.24,
                 projection + 0.35,
                 tint,
             )
         if n == "21":
+            # web-google-01: a deep white box carries the upper floor over the doors.
+            f.box(m, 0, lintel + 0.95, 1.55, 8.3, 1.5, 3.3, "e3e1da")
+            f.box(m, 0, lintel + 0.17, 1.55, 7.7, 0.1, 2.9, "4a4743")
+            for u in (-4.0, 0, 4.0):
+                f.box(m, u, lintel + 2.65, 0.95, 0.42, 2.1, 1.9, "e3e1da")
+            f.box(m, 0, lintel + 3.75, 0.95, 8.5, 0.36, 1.95, "e3e1da")
+            face(m, f, -3.8, 3.8, lintel + 1.7, lintel + 3.6, 0.16, "43565a", (0.75, 0.9, 1.0, 0.7))
+            for u in (-2.7, -1.35, 1.35, 2.7):
+                f.box(m, u, lintel + 2.65, 0.2, 0.07, 1.9, 0.08, "35393a")
             for i in range(-4, 5):
                 f.box(m, i * 0.8, lintel - 0.04, 1.6, 0.084, 0.14, 2.91, "8f8b81")
             for i in range(4):
@@ -499,6 +510,12 @@ def lobby(m, f, depth):
             # n-e438a79c. The bridge crosses the right end of the beam.
             lettering(m, f, "22동", -2.1, lintel + 1.0, 0.85, 0.72, "2f4fa3")
             f.box(m, 0, 0, 1.35, width + 1.6, 0.28, 1.9, "c0bdb4")
+            # Tall blue-framed light at its right, under and over the glazed bridge.
+            face(m, f, 4.75, 7.45, 0.3, 14.2, 0.3, "4c6d72", (0.6, 0.7, 1.0, 0.9))
+            for u in (4.75, 5.65, 6.55, 7.45):
+                f.box(m, u, 7.25, 0.32, 0.09, 13.9, 0.16, "36456b")
+            for k in range(9):
+                f.box(m, 6.1, 0.35 + k * 1.72, 0.32, 2.7, 0.1, 0.16, "36456b")
         if n == "17":
             # n-5614b3de: black metal legs lean back to the head of the glazed bay.
             for s in (-1, 1):
@@ -696,6 +713,13 @@ def humanities(m):
             m.doors.append(f.pt(0, 0.3 if n == "7" else 0, -depth + 0.43))
 
 
+# Mostly pale clear glass; a few blues, two milky panes, one grey; "" is left open.
+MOSAIC = [
+    *("80a6ad", "7ba3a6", "", "80a6ad", "1580a8", "7ba3a6", "a9cbb8", "", "80a6ad", "2f8a96", "7ba3a6", ""),
+    *("80a6ad", "2c6f96", "7ba3a6", "80a6ad", "", "5f605f", "80a6ad", "55a5b2", "7ba3a6", "a9cbb8", "80a6ad"),
+]
+
+
 def mosaic(m):
     # 4. The curtain wall bows towards the tree court; ground floor follows
     # the straight chord behind the edge of the slab.
@@ -704,21 +728,34 @@ def mosaic(m):
     m.facade(p.buffer(-1, join_style=2), 0, 3.9, 1, "shop", "577576", "bbc6c1")
     arc = [(x, 12.19 - 0.019 * (x + 1) ** 2) for x in range(-14, 15, 2)]
     shell = geo.Polygon([m.axis.xy(*q) for q in [(-15, -12), *arc, (15, -12)]])
-    m.block(shell, 3.9, 18.3, "73939b", ROOF)
+    m.block(shell, 3.9, 18.3, "73939b" if m.lod else "3f5a61", ROOF)
     m.block(shell.buffer(0.66, join_style=2), 18.3, 18.68, LIME, ROOF)
     for e in edges(shell):
-        count = max(1, round(e.w / 1.93))
-        w = e.w / count
+        nz = e.c * m.axis.c + e.s * m.axis.s
         if m.lod:
+            for k in range(3):
+                face(m, e, 0, e.w, 5 + k * 4.6, 7.4 + k * 4.6, 0.05, "8fa9ab")
             continue
+        fine = nz > 0.5
+        count = max(1, round(e.w / (1.16 if fine else 2.3)))
+        rows = 12 if fine else 7
+        w, h = e.w / count, 14.4 / rows
+        # Inner sashes, seen where the outer screen is clear or left out.
+        for i in range(count + 1 if not fine else round(e.w / 2.3) + 1):
+            u = i * e.w / (count if not fine else round(e.w / 2.3) or 1)
+            e.box(m, u, 11.12, 0.05, 0.07, 14.4, 0.1, "5b6a6c")
         for i in range(count):
-            e.box(m, i * w, 11.12, 0.11, 0.06, 14.44, 0.17, "8f9f9f")
-            for k in range(10):
-                q = (round(e.x * 3 + e.z) + i * 7 + k * 3 + k * i) % 17
-                tint = ("1580a8", "2f9aa6", "a9cbb8", "b4cdbd", "2c6f96", "55a5b2", "7d7870")[q % 7]
-                face(m, e, i * w + 0.03, (i + 1) * w - 0.03, 3.92 + k * 1.43, 5.3 + k * 1.43, 0.08, tint)
-        for k in range(11):
-            e.box(m, e.w / 2, 3.9 + k * 1.43, 0.12, e.w, 0.048, 0.17, "c0c5bf")
+            for k in range(rows):
+                q = (round(e.x * 5 + e.z * 3) * 7 + i * 11 + k * 5 + k * i * 3 + k * k) % 23
+                tint = MOSAIC[q]
+                if not tint:
+                    continue
+                l, r = i * w + 0.035, (i + 1) * w - 0.035
+                lo, hi = 3.92 + k * h + 0.03, 3.92 + (k + 1) * h - 0.03
+                d, lean = 0.36, 0.2 if fine and q in (4, 13) else 0
+                m.quad(e.pt(l, lo, d + lean), e.pt(r, lo, d + lean), e.pt(r, hi, d), e.pt(l, hi, d), tint)
+        for k in range(rows + 1):
+            e.box(m, e.w / 2, 3.9 + k * h, 0.3, e.w, 0.035, 0.09, "b3bcb8")
     f = entrance_axis(m)
     lobby(m, f, 1)
     for x in (-10, -4, 2, 8):
@@ -905,34 +942,72 @@ def middle(m, e):
 
 def pharmacy29(m):
     # Low tile wings and raised central stair. Facing estimated; no OSM door.
-    m.block(m.p, -8, 5.96, "d9cdb5", "b4ae9e")
+    from precincts import entry
+
+    south = Wall(*m.axis.xy(0, 8.25), m.axis.c, m.axis.s)
+    tile = "d9cdb5"
+    if m.lod:
+        m.block(m.p, -8, 5.96, tile, "b4ae9e")
+    else:
+        m.block(m.p, -8, -1.16, tile)
+        m.block(m.p.difference(recess(m, south, 5.2, 2.3)), -1.16, 2.3, tile, underside=False)
+        m.block(m.p, 2.3, 5.96, tile, "b4ae9e")
     m.slab(0, 7.42, 0, 13.6, 3.16, 15.64, "d7cab1")
     for s in (-1, 1):
         f = Wall(*m.axis.xy(0, s * 8.25), s * m.axis.c, s * m.axis.s)
         for j in range(-9, 10):
-            if abs(j) < 2:
+            if abs(j) < (3 if s == 1 else 2):
                 continue
             face(m, f, j * 3.11 - 1.1, j * 3.11 + 1.1, 2.11, 4.43, 0.025, "454d50")
             if not m.lod:
                 f.box(m, j * 3.11, 3.78, 0.078, 2.24, 0.11, 0.14, "705647")
                 f.box(m, j * 3.11 + 1.46, 3.14, 0.13, 0.23, 4, 0.51, "e1d4b9")
                 face(m, f, j * 3.11 - 1, j * 3.11 + 1, 0.2, 1, 0.02, "626a68")
+        if s == 1:
+            front29(m, f, entry)
+            continue
         face(m, f, -1.79, 1.79, 4.3, 8.59, 0.06, "3a494b")
         for j in (-1, 0, 1):
             f.box(m, j * 0.91, 6.45, 0.15, 0.1, 4.31, 0.2, "8a5941")
             f.box(m, 0, 6.45 + j, 0.15, 3.65, 0.11, 0.2, "8a5941")
-        f.box(m, 0, 4.29, 0.26, 6.85, 0.72, 1.3, "dacdb6")
-        for u in (-3, 3):
-            f.box(m, u, 2.02, 0.31, 0.74, 4.11, 1.24, "dacdb6")
-        face(m, f, -2.58, 2.58, 0.38, 4, 0.05, "383e41")
-        if s == 1:
-            from precincts import entry
 
-            entry(m, f, 4, 0.51, -0.32, True, False, grade=-2.49)
-            f.box(m, 0, 2.61, 0.17, 4.72, 2.88, 0.25, "617476")
-            for x in (-2, 0, 2):
-                f.box(m, x, 2.57, 0.36, 0.12, 2.94, 0.21, LIME)
-            lettering(m, f, "29", 0, 9.24, 0.09, 0.62, STEEL)
+
+def front29(m, f, entry):
+    """029/web-google-01: orange lattice with a light each side of it, over a deep
+    square porch at the head of a flight of steps."""
+    floor = -1.16
+    face(m, f, -1.75, 1.75, 3.95, 7.5, 0.06, "39474a")
+    for u in (-4.4, 4.4):
+        for y0, y1 in ((5.75, 7.35), (1.9, 3.6)):
+            face(m, f, u - 0.8, u + 0.8, y0, y1, 0.04, "454d50")
+            f.box(m, u, y0 - 0.06, 0.1, 1.75, 0.1, 0.2, "e6dcc4")
+            f.box(m, u, (y0 + y1) / 2, 0.07, 0.07, y1 - y0, 0.08, "705647")
+        face(m, f, u - 0.8, u + 0.8, -0.8, 0.1, 0.04, "4a5254")
+    # Portal: two broad piers and a deep head.
+    f.box(m, 0, 2.95, 0.33, 7.1, 1.3, 1.1, "dacdb6")
+    for u in (-3.08, 3.08):
+        f.box(m, u, 0.0, 0.33, 0.95, 4.7, 1.1, "dacdb6")
+    if m.lod:
+        face(m, f, -2.6, 2.6, floor, 2.3, 0.06, "2f3638")
+        return
+    for t in (-1.75, -0.6, 0.6, 1.75):
+        f.box(m, t, 5.72, 0.14, 0.11, 3.6, 0.17, "b5622f")
+    for y in (3.98, 4.85, 5.72, 6.6, 7.48):
+        f.box(m, 0, y, 0.14, 3.6, 0.11, 0.17, "b5622f")
+    f.box(m, 0, 0.6, -2.26, 5.2, 3.4, 0.06, "33383a")
+    entry(m, f, 4.2, depth=2.1, verified=True, sign=False, grade=floor)
+    # Five steps end 1.3 m out from the wall.
+    for i in range(5):
+        top = floor - (i + 1) * 0.16
+        f.box(m, 0, top - 0.5, 0.15 + i * 0.26, 5.4, 1.0, 0.26, "c3bdb0")
+    # Tile courses in two tones.
+    for y in range(-2, 6):
+        for l, r in ((-31.2, -3.6), (3.6, 31.2)):
+            face(m, f, l, r, y + 0.5, y + 0.54, 0.012, "aeb3ab")
+    for y in (4.2, 5.4, 7.75, 8.6):
+        for l, r in ((-6.75, -1.85), (1.85, 6.75)):
+            face(m, f, l, r, y, y + 0.05, 0.012, "aeb3ab")
+    lettering(m, f, "29", 0, 8.2, 0.09, 0.62, STEEL)
 
 
 def stepped(m):
@@ -1652,25 +1727,30 @@ def terraces(m):
     if m.n == "919":
         from precincts import entry, flats, frontage
 
-        vault = m.p.buffer(0)
+        if m.b["number"] == "919":
+            front = frontage(m, 586.4, -371.3, 3.6)
+            m.nook = recess(m, Wall(*front.xy(-0.6), front.c, front.s), 2.2, 1.5)
         for lo, hi, k in ((4.62, 22.62, 0), (22.62, 29.82, 1), (29.82, 33.42, 2)):
             wing = m.p.intersection(m.rect(-k * 3, -k * 3, 51 - k * 6, 44 - k * 6))
             flats(m, wing, lo, hi, round((hi - lo) / 3.6), ground=not k)
             m.block(wing.buffer(0.23, join_style=2), hi - 0.07, hi + 0.2, "d2d2ce", "8e918c")
-        # web-naver-03: a bowed glass lobby beside the letters of block B.
-        # It keeps clear of the mapped passage; the wall it stands on is inferred.
+        # web-naver-03: a door set back between square piers, the name on the beam
+        # over it, then a round glazed corner. The wall it stands on is inferred.
         f = frontage(m, 586.4, -371.3, 3.6)
-        bow = geo.Point(f.xy(0, 0)).buffer(1.75, quad_segs=4).difference(vault)
-        m.block(bow, 0, 3.4, "5d747c", underside=False)
-        m.block(bow.buffer(0.12), 3.4, 3.62, "d9d2c4")
-        entry(m, Wall(*f.xy(0, 1.58), f.c, f.s), 1.9, depth=-0.1, sign=False)
+        bay = Wall(*f.xy(-0.6), f.c, f.s)
+        bow = geo.Point(f.xy(1.55, -0.7)).buffer(1.05, quad_segs=5)
+        m.block(bow, 0, 3.6, "4d6269", underside=False)
+        m.block(bow.buffer(0.08), 3.5, 3.95, "d9d2c4")
+        f.box(m, -2.03, 2.31, -0.3, 0.72, 4.62, 0.62, "cbbda5")
+        bay.box(m, 0, 2.31, -1.62, 2.3, 4.62, 0.16, "9b9282")
+        bay.box(m, 0, 3.98, -0.32, 2.36, 1.3, 0.72, "e6e2d8")
+        entry(m, bay, 1.8, depth=1.42, sign=False)
         if not m.lod:
             for e in edges(bow):
-                if f.s * (e.x - f.x) - f.c * (e.z - f.z) < -0.1:
-                    e.box(m, 0, 1.7, 0.02, 0.07, 3.4, 0.09, "a9aba6")
+                e.box(m, 0, 1.75, 0.02, 0.06, 3.5, 0.08, "5f6668")
             from detail import lettering
 
-            lettering(m, f, "B동", 5.2, 3.98, 0.1, 0.62, "2e3335")
+            lettering(m, bay, "B동", 0, 4.0, 0.09, 0.62, "2e3335")
         return
     if m.n == "33":
         wing = m.p.difference(m.rect(17, 10, 22, 8))
