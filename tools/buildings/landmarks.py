@@ -257,10 +257,19 @@ def archive(m):
         if e.w > 16:
             e.box(m, e.w / 2, 1.73, 0.15, e.w * 0.86, 2.98, 0.25, "39474a")
             for i in range(2, int(e.w) - 1, 3):
+                # The eastern porch has its own glazing and mullions.
+                x, z = e.xy(i)
+                dx, dz = x - m.axis.x, z - m.axis.z
+                if dx * m.axis.c + dz * m.axis.s > 34 and -11 < dz * m.axis.c - dx * m.axis.s < 22:
+                    continue
                 e.box(m, i, 1.75, 0.34, 0.18, 3.5, 0.3, "97968b")
     m.slab(15, 3.46, -29.6, 34, 0.76, 4.4, "797671")
     m.slab(32, 3.74, 4, 9, 0.56, 25, "797671")
     portal(m, 35.24, 5.5, (1, 0), 0, 6.4)
+    if m.lod:
+        from elevations import distant_entry
+
+        distant_entry(m, Wall(*m.axis.xy(35.24, 5.5), m.axis.s, -m.axis.c), 6.4, -0.22)
     for z in (-4.7, 15.7):
         # n-e3d484ae: glazing runs on beside the doors, under a tiled eave.
         m.slab(34.95, 1.75, z, 0.5, 3.4, 12, "3f565c")
@@ -695,8 +704,16 @@ def engineer_house(m):
                 pt(X, 5, s * 13),
                 pt(X, 16, 0),
                 pt(x, 16, 0),
-                "63818e" if x == -8 else "898989",
+                "626971" if x == -8 else "b7b7af",
             )
+        if not m.lod:
+            # Seams lie on top of the panel plane; grey-blue cells stay
+            # below the glass threshold in the shared material.
+            for j in range(1, 17):
+                t = j / 17
+                m.slab(0, 5.055 + 11 * t, s * (13.06 - 13 * t), 16, 0.046, 0.06, "93999f")
+            for x in range(-7, 8, 2):
+                m.span((x, 5.05, s * 13.05), (x, 16.05, s * 0.05), 0.052, 0.044, "91979c")
         for x in range(-32, 33, 2):
             m.span((x, 5, s * 13), (x, 16, 0), 0.11, 0.095, IVORY)
         for x in range(-30, 31, 6):
@@ -714,6 +731,11 @@ def engineer_house(m):
         for j in range(-11, 12, 2):
             height = 11 * (1 - abs(j) / 13)
             m.slab(32.06 * s, 5 + height / 2, j, 0.18, height, 0.14, IVORY)
+    m.slab(-1.2, 4.18, -14.06, 15.2, 0.41, 5.48, "d4d3c7")
+    m.slab(-1.2, 3.93, -14.06, 14.98, 0.12, 5.29, "484741")
+    if not m.lod:
+        for x in (-7.5, 5.1):
+            m.slab(x, 1.96, -16.06, 0.27, 4.06, 0.27, "b7b9b2")
     portal(m, -1.2, -12.37, (0, -1), 0, 6.54)
     m.doors.append(m.axis.pt(-1.2, 0, -12.37))
 
@@ -1062,7 +1084,35 @@ def pitched(m):
     f = m.count
     h = 3.8 + 3.6 * (f - 1)
     m.block(m.p, -8, 0, "847d72")
-    m.facade(m.p, 0, h, f)
+    if m.n == "926":
+        from elevations import face
+
+        m.block(m.p, 0, h, "61463f", ROOF)
+        for e in edges(m.p):
+            if e.w < 18:
+                continue
+            count = round(e.w / 3.54)
+            w = e.w / count
+            if m.lod:
+                for j in range(count):
+                    face(m, e, j * w + 0.35, j * w + 1.5, 0.8, h - 0.44, 0.05, "374649")
+                continue
+            for j in range(count):
+                u = j * w + 0.88
+                if geo.Point(e.xy(u)).distance(geo.Point(m.door)) < 2.65:
+                    start = 3.66
+                else:
+                    start = 0
+                face(m, e, u - 0.68, u + 0.68, start + 0.24, h - 0.28, 0.05, "403634")
+                for k in range(int(start / 3.6), f):
+                    y = k * 3.6
+                    face(m, e, u - 0.57, u + 0.57, y + 0.76, y + 3.15, 0.08, "536974")
+                    e.box(m, u, y + 2.54, 0.11, 1.12, 0.08, 0.14, "ada99c")
+                    e.box(m, u, y + 0.62, 0.15, 1.32, 0.19, 0.42, "aba394")
+                e.box(m, j * w + (w + 1.6) / 2, (h + start) / 2, 0.25, w - 1.66, h - start, 0.58, "735044")
+            e.box(m, e.w / 2, h - 0.09, 0.26, e.w, 0.27, 0.84, "958e83")
+    else:
+        m.facade(m.p, 0, h, f)
     gable(m, h)
     if m.n == "926":
         for k in range(f):
@@ -1078,7 +1128,7 @@ def pitched(m):
             for z in (-4, 4):
                 m.slab(-16.9, 3.6 * k + 0.55, z, 4.15, 1.25, 0.35, "f1ede5")
                 m.slab(-16.9, 3.6 * k, z, 4.15, 0.29, 1.55, IVORY)
-            for i in range(19):
+            for i in range(0 if m.lod else 19):
                 m.slab(-16.4, 3.6 * k + i * 3.6 / 19, (i - 9) * 0.36 * (-1) ** k, 2, 0.19, 0.41, IVORY)
         for z in (-4, 4):
             m.slab(-16.5, h / 2, z, 0.3, h, 0.36, IVORY)

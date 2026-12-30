@@ -8,7 +8,7 @@ import itertools
 
 import shapely as geo
 from detail import lettering
-from elevations import ROOF, face
+from elevations import ROOF, distant_entry, face
 from landmarks import IVORY, portal
 from mesh import Mesh, Wall, edges
 from precincts import entry, frontage
@@ -36,7 +36,7 @@ STYLES = {
 }
 
 
-def hole(style):
+def hole(style, shade=0):
     """One opening, x -.5 to .5 and y 0 to 1. Depth stays in metres."""
     glass, frame, mullions, transom, lintel, sill, lower, bars = STYLES[style]
     m = Mesh()
@@ -44,6 +44,12 @@ def hole(style):
     face(m, e, -0.5, 0.5, 0, 1, 0.025, frame, (0.9, 0.9, 0.62, 0.62))
     base = 0.24 if lower else 0.05
     face(m, e, -0.45, 0.45, base, 0.94, 0.04, glass, (0.72, 0.9, 1.12, 0.86))
+    if style == "tower":
+        if shade:
+            face(m, e, -0.45, 0.45, 0.94 - shade * 0.15, 0.94, 0.049, "89887e", (0.91, 0.88, 0.64, 0.72))
+        face(m, e, -0.5, 0.5, -0.075, -0.05, 0.021, "7e6755")
+        for x in (-0.48, 0.48):
+            face(m, e, x - 0.023, x + 0.023, 0, 1, 0.13, "806b5b")
     if lower:
         face(m, e, -0.45, 0.45, 0.05, 0.21, 0.04, lower)
     for x in mullions:
@@ -85,8 +91,9 @@ def row(m, e, y, h, items, style):
         if b[0] - a[0] > 3:
             face(m, e, a[0] - a[1] / 2, b[0] + b[1] / 2, y + h * 0.14, y + h * 0.86, 0.05, "6e7170")
         return
-    for u, w in clear:
-        m.instance(("hole", style), lambda: hole(style), e, u, y, 0, w, h)
+    for i, (u, w) in enumerate(clear):
+        shade = (i * 7 + int(y * 2.8) + i * int(y)) % 4 if style == "tower" else 0
+        m.instance(("hole", style, shade), lambda shade=shade: hole(style, shade), e, u, y, 0, w, h)
 
 
 def evenly(length, pitch, w, group=1, gap=0.5, margin=0.8):
@@ -445,9 +452,13 @@ def energy(m):
     # wide ones south. Other sides repeat the wide opening.
     wall = "875045"
     top = 15.4
-    shell(m, m.p, top, wall)
-    coping(m, m.p, top, "4a4643", 0.18, 0.08)
+    from elevations import recess
+
     f = local(m, -14.4, 9.6)
+    cut = recess(m, f, 5.46, 3.24)
+    m.block(m.p.difference(cut), -9, 4.16, wall)
+    m.block(m.p, 4.16, top, wall, ROOF)
+    coping(m, m.p, top, "4a4643", 0.18, 0.08)
     levels = [1.01 + 3.6 * i for i in range(4)]
     west = side(m, "z", 1)
     for e in edges(m.p.simplify(0.05)):
@@ -456,9 +467,13 @@ def energy(m):
         for y in levels:
             if west(e) and e.w > 20:
                 at = (f.x - e.x) * e.c + (f.z - e.z) * e.s
-                left = [(at - 3.1 - 1.75 * i, 1) for i in range(4)][::-1]
-                right = [(at + 3.2 + 3.35 * i, 1.95) for i in range(20)]
+                left = [(at - 3.45 - 1.75 * i, 1) for i in range(4)][::-1]
+                right = [(at + 4.95 + 3.35 * i, 1.95) for i in range(20)]
                 row(m, e, y + 0.75, 1.95, left + right, "red")
+            elif y == levels[0] and (west(e) or e.c > 0.8):
+                # The curb rises 2.65 m above the door datum at the south end.
+                face(m, e, 0, e.w, 0, 2.98, 0.02, "89665b")
+                row(m, e, 3.11, 0.89, evenly(e.w, 3.35, 1.95), "red")
             else:
                 row(m, e, y + 0.75, 1.95, evenly(e.w, 3.35, 1.95), "red")
     # Entrance bay: a shadowed recess with pale balconies between brick cheeks.
@@ -468,9 +483,15 @@ def energy(m):
         f.box(m, 0, levels[j] - 0.1, 0.32, 2.9, 0.42, 0.6, "c7c3b8")
     for u in (-1.75, 1.75):
         f.box(m, u, 9.8, 0.3, 0.6, 11.2, 0.6, wall)
-    f.box(m, 0, 4.25, 0.75, 5.6, 0.34, 1.5, "c7c3b8")
-    entry(m, f, 3, 1.01, 0, True)
-    m.beam(f.pt(4.6, 0, 0.1), f.pt(4.6, top, 0.1), 0.12, 0.12, "43393a")
+    f.box(m, 0, 4.25, -1.28, 5.6, 0.34, 3.98, "c7c3b8")
+    lobby = Wall(*f.xy(0, -2.92), f.c, f.s)
+    entry(m, lobby, 3, 1.01, 0, True, sign=False)
+    if not m.lod:
+        f.box(m, 3.48, 2.29, 0.09, 1.24, 0.59, 0.24, "354855")
+        lettering(m, f, "135", 3.48, 2.29, 0.25, 0.32, "eceadf")
+    for s in (-1, 1):
+        lobby.box(m, s * 2.22, 0.37, 1.26, 0.42, 1.43, 2.86, "c4c1b8")
+    m.beam(f.pt(6.62, 0, 0.1), f.pt(6.62, top, 0.1), 0.12, 0.12, "43393a")
 
 
 def pharmacy5(m):
@@ -810,6 +831,29 @@ def wings(m):
     return out
 
 
+def family_glazing(shade):
+    # Shallow aluminium frame around recessed balcony glazing, with varying blinds.
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    face(m, e, -0.5, 0.5, 0, 1, 0.032, "5e9591" if shade else "527b78")
+    if shade:
+        face(m, e, -0.48, 0.11, 0.37 if shade == 1 else 0.13, 0.98, 0.05, "9ac5b9")
+    for x in (-0.49, -0.18, 0.14, 0.49):
+        face(m, e, x - 0.012, x + 0.012, 0, 1, 0.094, "e2e2d9")
+    for y in (0.04, 0.35, 0.97):
+        face(m, e, -0.5, 0.5, y - 0.014, y + 0.014, 0.098, "dfdfd6")
+    for x in (-0.51, 0.51):
+        m.quad(e.pt(x, 0, 0), e.pt(x, 1, 0), e.pt(x, 1, 0.25), e.pt(x, 0, 0.25), "80594b")
+    e.box(m, 0, -0.04, 0.15, 1.11, 0.09, 0.37, "dedcd4")
+    for y in (0.22, 0.39):
+        face(m, e, -0.49, 0.49, y, y + 0.018, 0.23, "515f5a")
+    if shade == 2:
+        e.box(m, 0.32, 0.17, 0.22, 0.24, 0.23, 0.37, "cccac3")
+        for j in range(4):
+            face(m, e, 0.23, 0.41, 0.1 + j * 0.037, 0.118 + j * 0.037, 0.415, "595d5a")
+    return m
+
+
 def family(m):
     # Married housing: brick gables without openings, glazed balconies over
     # white slabs, and stair bays with round windows. Tiled pitched roof.
@@ -836,32 +880,55 @@ def family(m):
             u = (i + 0.5) * w
             stair = i % 4 == 1
             near = door.distance(geo.Point(e.xy(u))) < 3.2
+            # Keep the step in the road-side apron below the first sill.
+            road = m.n == "932" and e.c > 0.8
+            if stair:
+                e.box(m, u, h / 2, 0.29, w - 0.13, h, 0.67, "925c4c")
+                e.box(m, u, h, 0.33, w, 0.18, 0.81, IVORY)
             for j in range(m.count):
                 y = lo + j * dy
-                if near and j == 0:
-                    continue
                 if stair:
                     if j < m.count - 1:
-                        m.instance("porthole", porthole, e, u, y + dy * 0.98, 0, 1.25, 1.25)
+                        m.instance("porthole", lambda: porthole(28), e, u, y + dy * 0.98, 0.633, 1.25, 1.25)
                     continue
-                row(m, e, y + 0.3, 2.55, [(u, w - 0.75)], "balcony")
-                e.box(m, u, y + 0.16, 0.14, w - 0.5, 0.26, 0.4, "dedcd4")
-                e.box(m, u, y + 1.25, 0.24, w - 0.8, 0.06, 0.05, "5c6462")
-                e.box(m, u, y + 0.85, 0.24, w - 0.8, 0.05, 0.05, "5c6462")
+                if j == 0 and (near or (road and abs(m.x + e.xy(u)[0] - 570) < 3.2)):
+                    continue
+                sill = 1.95 if road and not j else y + 0.3
+                if not j and m.n == "935":
+                    sill = 1.23
+                shade = (i * 7 + j * 5 + i * j) % 3
+                m.instance(
+                    ("balcony", shade),
+                    lambda shade=shade: family_glazing(shade),
+                    e,
+                    u,
+                    sill,
+                    0,
+                    w - 0.65,
+                    y + 2.85 - sill,
+                )
     if m.n == "932":
-        portal(m, 12, -8.86, (0, -1), 0.85)
-        m.slab(12, 0.38, -8.41, 4.45, 1, 1.97, "a4a198")
+        f = frontage(m, 570.1, -743.5, 5)
+        f.box(m, 0, 2.42, 0.35, 4.9, 3.24, 1, "4c4442")
+        entry(m, f, 3.5, depth=-0.94, grade=0.85, sign=False)
+        f.box(m, 0, 0.28, 1, 4.95, 1.14, 2, "a4a198")
+        f.box(m, 0, 4.16, 1.06, 5.18, 0.25, 2.39, IVORY)
+        lettering(m, f, m.n, 0, 4.16, 2.32, 0.21, "383634")
+    elif m.lod and m.n == "931":
+        f = frontage(m, m.x + m.door[0], m.z + m.door[1], 5.36)
+        distant_entry(m, f, 4.9, -0.19)
+        f.box(m, 0, 3.2, 0.85, 5.5, 0.27, 2, IVORY)
     else:
         m.entry()
 
 
-def porthole():
+def porthole(segments=12):
     from math import cos, pi, sin
 
     m = Mesh()
     for r, z, col in ((0.5, 0.03, "c9c4b8"), (0.4, 0.05, "5f7f82")):
-        for i in range(12):
-            a, b = 2 * pi * i / 12, 2 * pi * (i + 1) / 12
+        for i in range(segments):
+            a, b = 2 * pi * i / segments, 2 * pi * (i + 1) / segments
             m.quad((0, 0, z), (r * cos(a), r * sin(a), z), (r * cos(b), r * sin(b), z), (0, 0, z), col)
     m.box(0, 0, 0.06, 0.78, 0.05, 0.03, "c9c4b8")
     return m

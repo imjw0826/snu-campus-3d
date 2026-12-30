@@ -5,7 +5,7 @@ from math import cos, pi, sin
 
 import shapely as geo
 from detail import lettering
-from elevations import face, recess
+from elevations import distant_entry, face, recess
 from landmarks import IVORY, ROOF, portal
 from mesh import Mesh, Wall, edges
 
@@ -24,6 +24,8 @@ def frontage(m, x, z, width=4, p=None):
 
 def entry(m, f, width=4, rise=0, depth=0, verified=False, sign=True, *, grade=0):
     if m.lod:
+        if m.n in ("915", "917", "923", "125-2", "135", "932"):
+            distant_entry(m, f, width, depth - 0.16, rise, grade)
         return
     start = len(m.vertices)
     # Local approach grade can differ from the fixed survey anchor by a full floor.
@@ -87,6 +89,13 @@ def unit(style):
         face(m, e, -0.185, 0.185, 0.01, 0.29, 0.03, "ddd8cd")
         light(m, e, 0.19, 0.25, 0.31, 0.92, "52626a", "aaa698")
         face(m, e, -0.18, 0.18, 0.68, 0.705, 0.076, "d1cbbf")
+    elif style == "bk":
+        face(m, e, -0.5, 0.5, 0.03, 0.97, 0.018, "445560")
+        face(m, e, -0.49, 0.03, 0.08, 0.86, 0.045, "c8774e")
+        face(m, e, 0.045, 0.49, 0.11, 0.86, 0.05, "557482")
+        face(m, e, -0.5, 0.5, 0.87, 0.98, 0.1, "dbd8cd")
+        for x in (-0.49, 0.04, 0.26):
+            face(m, e, x - 0.009, x + 0.009, 0.09, 0.87, 0.083, "c4c3ba")
     elif style == "ribbon":
         light(m, e, 0.496, 0.19, 0.29, 0.78, "687e82", "a6a6a0")
         face(m, e, -0.5, 0.5, 0.93, 0.95, 0.022, "8c8079")
@@ -213,6 +222,24 @@ def museum83(m):
         f.box(m, u, 0.55, 0.4, 0.17, 1.1, 0.9, "b5b6b0")
 
 
+def dorm_light(shade):
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    face(m, e, -0.5, 0.5, 0, 1, 0.02, "344d4e")
+    face(m, e, -0.48, 0.48, 0.04, 0.95, 0.043, "598481")
+    face(m, e, -0.48, 0.48, 0.86 - 0.15 * shade, 0.96, 0.056, "548575")
+    for u in (-0.5, 0.5):
+        m.quad(e.pt(u, 0, 0), e.pt(u, 1, 0), e.pt(u, 1, 0.21), e.pt(u, 0, 0.21), "826d59")
+    face(m, e, -0.49, 0.49, 0.29, 0.34, 0.07, "ccc9bb")
+    face(m, e, -0.018, 0.018, 0, 0.32, 0.07, "ccc9bb")
+    for y in (0.08, 0.2):
+        face(m, e, -0.5, 0.5, y, y + 0.019, 0.18, "a3a498")
+    m.quad(e.pt(-0.54, 0, 0), e.pt(0.54, 0, 0), e.pt(0.54, 0, 0.26), e.pt(-0.54, 0, 0.26), "d3cfc1")
+    face(m, e, -0.54, 0.54, -0.052, 0, 0.26, "bfb8a7")
+    face(m, e, -0.49, 0.49, -0.13, -0.05, 0.013, "947555")
+    return m
+
+
 def dormitory(m, p, lo, hi, count, wall, blank=None):
     """Small separate windows; 904 to 906 fill some gaps with timber panels."""
     from punched import evenly, row
@@ -225,14 +252,21 @@ def dormitory(m, p, lo, hi, count, wall, blank=None):
         spots = evenly(e.w, 3.35, 1.6, margin=0.3)
         for j in range(0, count, 2 if m.lod else 1):
             y = lo + j * dy
-            row(m, e, y + 0.95, 1.42, spots, "dorm")
+            if m.n in ("900", "902", "903") and not m.lod:
+                for i, (u, w) in enumerate(spots):
+                    shade = (i * 7 + j * 3 + i * j) % 4
+                    m.instance(
+                        ("blind", shade), lambda shade=shade: dorm_light(shade), e, u, y + 0.87, 0, w, 1.57
+                    )
+            else:
+                row(m, e, y + 0.95, 1.42, spots, "dorm")
             if m.lod or m.n not in ("904", "905", "906"):
                 continue
             for i, (a, b) in enumerate(itertools.pairwise(spots)):
                 if (i * 7 + j * 5 + i * j) % 9 == 0:
                     face(m, e, a[0] + 0.8, b[0] - 0.8, y + 0.95, y + 2.37, 0.03, "87482b")
         if not m.lod and e.w > 12 and m.n != "901":
-            for u in (e.w * 0.34, e.w * 0.78):
+            for u in (spots[0][0] - 1.36, spots[-1][0] + 1.36):
                 e.box(m, u, (lo + hi) / 2, 0.09, 0.13, hi - lo, 0.13, "4b403a")
 
 
@@ -250,6 +284,67 @@ def tiled(m, p, lo, hi, count, wall):
             row(m, e, y + 0.9, 1.5, evenly(e.w, 3.1, 1.4, margin=0.3), "tower")
             if not m.lod:
                 face(m, e, 0, e.w, y, y + 0.06, 0.02, "7d6d60")
+
+
+def court917(m):
+    """South court at 84.30 and terrace at 87.60, relative to north datum 79.72."""
+    from punched import evenly, hole, row
+
+    court, deck, dy = 4.58, 7.88, 3.14
+    f = frontage(m, 485.5, -622.9, 12)
+    slot = recess(m, f, 6.7, 2.6)
+    # The top two storeys step back above the right-hand apartment stack.
+    setback = recess(m, Wall(*f.xy(8.7), f.c, f.s), 10.7, 5.1)
+    wall = "bfa894"
+    m.block(m.p, -10, 0, "968677")
+    for shape, lo, hi, levels in (
+        (m.p, 0, court, [0.35]),
+        (m.p.difference(slot), court, deck + 5 * dy, [court] + [deck + j * dy for j in range(5)]),
+        (m.p.difference(slot.union(setback)), deck + 5 * dy, deck + 7 * dy, [deck + 5 * dy, deck + 6 * dy]),
+    ):
+        m.block(shape, lo, hi, wall, ROOF)
+        for e in edges(shape):
+            if e.w < 3 or slot.buffer(0.02).covers(geo.Point(e.xy(e.w / 2))):
+                continue
+            spots = evenly(e.w, 2.77, 1.45, margin=0.18)
+            for y in levels:
+                if y <= court and e.c > 0.8:
+                    continue
+                if y < 1:
+                    spots = [(u, w) for u, w in spots if geo.Point(e.xy(u)).distance(geo.Point(m.door)) > 5]
+                    if e.c < -0.8 and not m.lod:
+                        for u, w in spots:
+                            m.instance(("hole", "tower", 0), lambda: hole("tower"), e, u, 1.38, 0, w, 1.85)
+                        continue
+                row(m, e, y + 0.82, 1.65, spots, "tower")
+                if not m.lod:
+                    face(m, e, 0, e.w, y + 0.12, y + 0.17, 0.02, "7c6859")
+    # Glazing at the back of the loggia. The two lower levels meet public paving.
+    for j in range(8):
+        y = court if j == 0 else deck + (j - 1) * dy
+        f.box(m, 0, y + 1.5, -2.54, 6.68, 3.02, 0.15, "374e59")
+        f.box(m, 0, y - 0.15, -1.12, 6.92, 0.3, 3.15, "e5e5dd")
+        if m.lod:
+            continue
+        for u in (-3.21, -1.61, 0, 1.61, 3.21):
+            f.box(m, u, y + 1.5, -2.41, 0.09, 3, 0.12, "727b7b")
+        if j > 1:
+            face(m, f, -3.32, 3.32, y, y + 1.08, 0.27, "6c939c")
+            f.box(m, 0, y + 1.1, 0.27, 6.7, 0.07, 0.09, "404746")
+            for u in (-1.68, 0, 1.68):
+                f.box(m, u, y + 0.54, 0.28, 0.055, 1.08, 0.07, "545b5b")
+    f.box(m, 0, deck + 7 * dy, -1.12, 6.92, 0.35, 3.15, IVORY)
+    if not m.lod:
+        for y in (court, deck):
+            entry(m, f, 4.3, depth=2.16, grade=y, verified=y == court, sign=False)
+        lettering(m, f, "917", 0, deck - 0.29, 0.5, 0.38, "363d40")
+        f.box(m, 0, deck - 0.28, 0.28, 6.96, 0.57, 0.33, IVORY)
+        for u in (-3.47, 3.47):
+            f.box(m, u, court + 11.69, 0.07, 0.24, 23.38, 0.36, wall)
+    north = frontage(m, m.x + m.door[0], m.z + m.door[1], 5)
+    entry(m, north, 3.25, depth=-0.18)
+    north.box(m, 0, -0.44, 0.74, 4.7, 0.88, 1.76, "bdb6a9")
+    north.box(m, 0, 3.43, 0.77, 5.15, 0.29, 2.16, IVORY)
 
 
 def student(m):
@@ -333,7 +428,9 @@ def student(m):
             else:
                 f.box(m, 0, rise + 3.48, 1.5, 5.3, 0.31, 3.85, "373736")
         return
-    family = n in ("915", "916", "917")
+    if n == "917":
+        return court917(m)
+    family = n in ("915", "916")
     arcade = n in ("904", "906")
     ground = 4.28 if arcade or n == "901" else 3.55
     height = ground + (m.count - 1) * 3.14
@@ -349,17 +446,27 @@ def student(m):
     p = m.p
     if family:
         p = m.p.intersection(m.rect(0, 0, m.w, m.d + 1))
+        # Like 917, the short side looks into the court. Depth and bay width estimated.
+        f = frontage(m, 488.6, -570.2, 9) if n == "915" else frontage(m, 477.9, -596.7, 9)
+        p = p.difference(recess(m, f, 6.8, 2.05))
         upper = p.intersection(m.rect(-4, 0, m.w - 8, m.d + 1))
         tiled(m, p, ground, height - 6.28, m.count - 3, wall)
         tiled(m, upper, height - 6.28, height, 2, wall)
-        for s in (-1, 1):
-            f = Wall(*m.axis.xy(-2.8, s * (m.d / 2 - 0.24)), s * m.axis.c, s * m.axis.s)
-            f.box(m, 0, height / 2, 0, 6.6, height, 2, "454e53")
-            for i in range(m.count):
-                f.box(m, 0, i * 3.14 + 0.38, 1.14, 7, 0.29, 1.74, "e4ded4")
-                face(m, f, -3.35, 3.35, i * 3.14 + 0.56, i * 3.14 + 1.47, 1.98, "83a6ac")
-            for x in (-3.48, 3.48):
-                f.box(m, x, height / 2, 1, 0.36, height, 2.04, IVORY)
+        f.box(m, 0, (height + ground) / 2, -1.82, 6.79, height - ground, 0.35, "354c57")
+        for i in range(m.count):
+            y = ground + i * 3.14
+            f.box(m, 0, y - 0.13, -0.77, 6.96, 0.28, 2.84, IVORY)
+            if i == m.count - 1 or m.lod:
+                continue
+            for u in (-2.25, -0.75, 0.75, 2.25):
+                f.box(m, u, y + 1.52, -1.57, 0.08, 3.04, 0.16, "939998")
+            face(m, f, -3.37, 3.37, y, y + 1.06, 0.47, "74949c")
+            f.box(m, 0, y + 1.09, 0.47, 6.8, 0.07, 0.09, "484943")
+            for u in (-1.68, 0, 1.68):
+                f.box(m, u, y + 0.53, 0.48, 0.055, 1.06, 0.08, "525e5e")
+        for u in (-3.5, 3.5):
+            f.box(m, u, (height + ground) / 2, 0.23, 0.25, height - ground, 0.65, IVORY)
+        lettering(m, f, n, 0, ground - 0.15, 0.69, 0.23, "353939")
     else:
         if n == "901":
             f = frontage(m, 529, -214, 10)
@@ -443,10 +550,16 @@ def student(m):
                     f.box(m, -2.95 + t * 0.49, y + 0.62, 1.58, 0.05, 0.92, 0.05, "6d7472")
                 f.box(m, 0, y + 1.1, 1.58, 6.1, 0.08, 0.1, "6d7472")
     f = frontage(m, m.x + m.door[0], m.z + m.door[1], 5)
-    grade = {"916": 0.26, "917": 0.58}.get(n, 0)
+    grade = 0.26 if n == "916" else 0
+    if n == "915":
+        f.box(m, 0, -0.39, 0.58, 4.65, 0.78, 1.85, "b9b5ae")
+        for u in (-2.19, 2.19):
+            f.box(m, u, 1.52, 0.42, 0.34, 3.28, 1.54, "b59b81")
     if arcade:
         f.box(m, 0, 1.67, -0.81, 4.46, 3.44, 1.77, "516066")
-    entry(m, f, 3.25, depth=-0.17 if arcade else 0.07, grade=grade)
+    entry(m, f, 3.25, depth=-0.17 if arcade else 0.07, grade=grade, sign=n != "915")
+    if n == "915":
+        lettering(m, f, n, 0, 3.32, 1.74, 0.26, "343536")
     f.box(m, 0, 3.32 + grade, 0.69, 5.12, 0.31, 1.98, IVORY)
 
 
@@ -738,7 +851,7 @@ def research(m):
             m.slab(-1.8, 0, 10.57, 6.4, 0.1, 1.1, "bdb9ae")
     elif n == "946":
         m.base(m.p, 4.2, 1.7, True)
-        skin(m, m.p, 4.2, 43.8, 12, "c99c84", "ribbon", 3.33)
+        skin(m, m.p, 4.2, 43.8, 12, "867267", "bk", 3.33)
         for e in edges(m.p):
             if e.w < 9:
                 continue
