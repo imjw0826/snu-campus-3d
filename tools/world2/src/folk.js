@@ -11,12 +11,12 @@ mat4 boneAt( float f, int b ) { int y = int( f + .5 ), x = b * 3; vec4 r = texel
 mat4 limb( float b ) { return boneAt( pb.x, int( b + .5 ) ) * ( 1. - pb.z ) + boneAt( pb.y, int( b + .5 ) ) * pb.z; }`;
 export class Folk {
   constructor(scene, tier) { this.scene = scene; this.ready = false; this.near = tier.folkNear; this.cap = tier.folkEach; this.size = tier.folkTex; this.bodies = []; }
-  async load(renderer, camera) {
+  async load(renderer, camera, target, idle = () => 0) {
     const r = await fetch('people/people.bin.gz'), raw = await r.arrayBuffer(), h = new Uint8Array(raw, 0, 2), buf = h[0] === 31 && h[1] === 139 ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
     const dv = new DataView(buf), n = dv.getUint32(0, true), len = Array.from({ length: n }, (_, i) => dv.getUint32(4 + i * 4, true)); let at = 4 * (n + 1), a = at; at += len[0];
     const clips = CLIPS.map(([k, f]) => { const n = RAW[k] || f, q = new Int16Array(buf.slice(a, a += n * BONES * 8)), p = new Float32Array(buf.slice(a, a += n * 12)); if (n > f) for (let i = 1; i < f; i++) { q.copyWithin(i * BONES * 4, i * 2 * BONES * 4, (i * 2 + 1) * BONES * 4); p.copyWithin(i * 3, i * 6, i * 6 + 3); } return { q, p, f }; }); // 느린 대화 동작은 한 장씩 건너뛴다
-    for (let i = 0; i < n - 1; i++) { const b = await this.body(buf, at, clips, i); renderer.initTexture(b.mesh.material.map); this.bodies.push(b); at += len[i + 1]; await new Promise(q => setTimeout(q, 30)); }
-    await renderer.compileAsync?.(this.bodies[0].mesh, camera, this.scene); for (const b of this.bodies) this.scene.add(b.mesh); this.ready = true;
+    for (let i = 0; i < n - 1; i++) { await idle(); const b = await this.body(buf, at, clips, i); renderer.initTexture(b.mesh.material.map); this.bodies.push(b); at += len[i + 1]; await new Promise(q => setTimeout(q, 30)); }
+    await idle(); const old = renderer.getRenderTarget(); renderer.setRenderTarget(target || null); const job = renderer.compileAsync?.(this.bodies[0].mesh, camera, this.scene); renderer.setRenderTarget(old); await job; for (const b of this.bodies) this.scene.add(b.mesh); this.ready = true;
   }
   async body(buf, at, clips, id) {
     const [nv, ni] = new Uint32Array(buf, at, 2); at += 8; const take = (T, n) => { const a = new T(buf.slice(at, at + n * T.BYTES_PER_ELEMENT)); at += n * T.BYTES_PER_ELEMENT; at += (4 - at % 4) % 4; return a; };

@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 // 화면 마무리: 넓은 밝기 범위로 그린 뒤 틈새 그늘(AO) → 밝은 곳 번짐 → 톤매핑·색보정
 const VS = 'varying vec2 v; void main() { v = uv; gl_Position = vec4( position.xy, 0., 1. ); }';
-const pass = (uniforms, fragmentShader, defines = {}) => new THREE.ShaderMaterial({ uniforms, defines, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false });
+// 그리는 넓이(sc.xy)만 줄여도 되게, 그림을 읽는 자리는 모두 이 비율로 옮기고 가장자리(sc.zw)를 넘지 않게 한다
+const SC = { value: new THREE.Vector4(1, 1, 1, 1) }, TX = 'uniform vec4 sc; vec4 T( sampler2D t, vec2 u ) { return textureLod( t, min( u * sc.xy, sc.zw ), 0. ); }\n';
+const pass = (uniforms, fragmentShader, defines = {}) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, sc: SC }, defines, vertexShader: VS, fragmentShader: TX + fragmentShader.replace(/texture2D\(/g, 'T('), depthTest: false, depthWrite: false });
 export class Post {
   constructor(r, tier) {
-    this.r = r; this.ao = true; this.bloom = !!tier.bloom; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.quad);
+    this.r = r; this.s = 1; this.ao = true; this.bloom = !!tier.bloom; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.quad);
     const hdr = tier.small && r.extensions.has('EXT_color_buffer_float'); // 태블릿은 한 점에 4바이트(R11G11B10)로 담아 여러 겹 그림판을 반으로 줄인다
     const H = THREE.HalfFloatType, o = { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     this.main = new THREE.WebGLRenderTarget(4, 4, { ...(hdr ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: H }), samples: tier.samples || 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
@@ -30,7 +32,9 @@ void main() { vec3 c = texture2D( t, v ).rgb;
   #include <colorspace_fragment>
   c = gl_FragColor.rgb; c = mix( c, c * c * ( 3. - 2. * c ), .80 ); c += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5 ) / 255.; gl_FragColor = vec4( c, 1. ); }`);
   }
-  size() { const s = this.r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(2, s.x), h = Math.max(2, s.y), hw = w >> 1, hh = h >> 1; this.main.setSize(w, h); this.a.setSize(hw, hh); this.b.setSize(hw, hh); this.c.setSize(w >> 2, h >> 2); this.d.setSize(w >> 2, h >> 2); this.px.value.set(1 / hw, 1 / hh); this.qx.value.set(4 / w, 4 / h); }
+  size() { const s = this.r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(2, s.x), h = Math.max(2, s.y), hw = w >> 1, hh = h >> 1; this.main.setSize(w, h); this.a.setSize(hw, hh); this.b.setSize(hw, hh); this.c.setSize(w >> 2, h >> 2); this.d.setSize(w >> 2, h >> 2); this.scale(this.s); }
+  // 조작 중 해상도: 그림판을 다시 만들지 않으므로 매 장 바꿔도 멈칫하지 않는다
+  scale(k) { const W = this.main.width, H = this.main.height, w = Math.max(2, Math.round(W * k / 4) * 4), h = Math.max(2, Math.round(H * k / 4) * 4), full = k >= .995; this.s = full ? 1 : k; const u = full ? W : w, v = full ? H : h; this.main.viewport.set(0, 0, u, v); for (const t of [this.a, this.b]) t.viewport.set(0, 0, u >> 1, v >> 1); for (const t of [this.c, this.d]) t.viewport.set(0, 0, u >> 2, v >> 2); SC.value.set(u / W, v / H, full ? 1 : (u - 1.5) / W, full ? 1 : (v - 1.5) / H); this.px.value.set(2 / u, 2 / v); this.qx.value.set(4 / u, 4 / v); }
   draw(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   render(scene, camera) {
     const r = this.r; r.setRenderTarget(this.main); r.render(scene, camera); const auto = r.shadowMap.needsUpdate; this.P.value.copy(camera.projectionMatrix); this.I.value.copy(camera.projectionMatrixInverse); this.nf.value.set(camera.near, camera.far); const u = this.mOut.uniforms;
