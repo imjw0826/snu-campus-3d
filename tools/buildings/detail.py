@@ -1,0 +1,164 @@
+"""Fabrication details in metres. Repeated facade parts share one glTF prototype."""
+
+import itertools
+
+from mesh import Mesh, Wall, color, edges
+
+# Strokes on a 4 by 6 grid. Characters are extruded, not slices from photographs.
+STROKES = {
+    "0": "0040460600",
+    "1": "112026 0636",
+    "2": "004043030646",
+    "3": "00404606 0343",
+    "4": "000343 4046",
+    "5": "400003434606",
+    "6": "400006464303",
+    "7": "004016",
+    "8": "0040460600 0343",
+    "9": "064640000343",
+    "E": "40000646 0333",
+    "N": "06004640",
+    "G": "400006464323",
+    "I": "0040 2026 0646",
+    "R": "0600404303 2346",
+}
+
+
+def lettering(m, frame, label, u, y, d, height, tint):
+    if m.lod:
+        return
+    step = height / 6
+    for i, ch in enumerate(label):
+        for line in STROKES.get(ch, "").split():
+            pts = [
+                frame.pt(
+                    u + (i - (len(label) - 1) / 2) * height + (int(x) - 2) * step,
+                    y + (3 - int(t)) * step,
+                    d,
+                )
+                for x, t in zip(line[::2], line[1::2])
+            ]
+            for a, b in itertools.pairwise(pts):
+                m.beam(a, b, step * 0.88, step * 0.65, tint)
+
+
+def bevel_box(m, e, u, y, d, w, h, t, r, col):
+    # Chamfered perimeter, with the reveal permanently darker than the cap.
+    r = min(r, w * 0.4, h * 0.4, t * 0.45)
+
+    def ring(inset, z):
+        return [
+            e.pt(u + i * (w * 0.5 - inset), y + j * (h * 0.5 - inset), z)
+            for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        ]
+
+    front = ring(r, d + t / 2)
+    mid = ring(0, d + t / 2 - r)
+    back = ring(0, d - t / 2)
+    m.quad(*front, col)
+    for j in range(4):
+        k = (j + 1) % 4
+        m.quad(front[j], front[k], mid[k], mid[j], col)
+        m.quad(mid[j], mid[k], back[k], back[j], col)
+        dark = tuple(round(v * 0.58) for v in color(col)[:3]) + (255,)
+        m.colors[-2:] = [dark, dark]
+
+
+def unitized(raised, first):
+    # Photo 301: black pressure caps around three horizontal lites, recessed
+    # spandrel, two continuous vertical slots on the canopy side.
+    m = Mesh()
+    frame = Wall(0, 0, 1, 0)
+    for i, (lo, hi) in enumerate(((0, 0.27), (0.27, 0.635), (0.635, 1))):
+        tint = ("526a7b" if raised else "384d5b") if not i else "829bae"
+        if first:
+            tint = ("849aa9" if raised else "687f8f") if not i else "91a3ae"
+        m.quad((-0.5, lo, 0.025), (0.5, lo, 0.025), (0.5, hi, 0.025), (-0.5, hi, 0.025), tint)
+        for j, factor in enumerate((0.88, 0.93, 0.74, 0.67)):
+            m.colors[-4 + j] = tuple(round(c * factor) for c in color(tint)[:3]) + (255,)
+        # Narrow caps, bevel on the main horizontal members only.
+        if not i:
+            bevel_box(m, frame, 0, lo + 0.012, 0.082, 1, 0.026, 0.146, 0.005, "26323c")
+        else:
+            m.box(0, lo, 0.071, 1, 0.014, 0.12, "303943")
+    m.box(-0.478, 0.5, 0.087, 0.044, 1, 0.17, "263039")
+    return m
+
+
+def tower_skin(m, tower, h, levels):
+    first = m.n == "301"
+    m.block(tower, 5.2, h, "364652", "a1a7a7")
+    for e in edges(tower):
+        if e.w < 0.6:
+            continue
+        n = max(1, round(e.w / (1.89 if first else 1.64)))
+        w = e.w / n
+        dy = (h - 5.2) / levels
+        for k in range(levels):
+            y = 5.2 + k * dy
+            if m.lod:
+                m.quad(
+                    e.pt(0, y + 0.4, 0.13),
+                    e.pt(e.w, y + 0.4, 0.13),
+                    e.pt(e.w, y + dy, 0.13),
+                    e.pt(0, y + dy, 0.13),
+                    "7795a4",
+                )
+                continue
+            for i in range(n):
+                raised = (i + 3 * k) % 11 > 1
+                m.instance(
+                    ("unit", raised),
+                    lambda raised=raised: unitized(raised, first),
+                    e,
+                    (i + 0.5) * w,
+                    y,
+                    0.01,
+                    w,
+                    dy,
+                )
+            if not first:
+                e.box(m, e.w / 2, y + 0.16, 0.22, e.w + 0.09, 0.32, 0.46, "b1b8b7")
+        for u in (0, e.w):
+            e.box(m, u, (h + 5.2) / 2, 0.12, 0.15, h - 5.2, 0.27, "4f5f65")
+
+
+def engineering_entrance(m):
+    from landmarks import portal
+
+    # Main west entrance at the mapped 301 door, below the central glazing.
+    e = Wall(*m.axis.xy(-44, -20.35), -m.axis.c, -m.axis.s)
+    portal(m, -44, -20.35, (0, -1), 0, 8)
+    for u in (-7, 7):
+        e.box(m, u, 1.84, 0.09, 5.92, 3.72, 0.29, "47616b")
+    for u in range(-10, 11):
+        e.box(m, u, 1.86, 0.29, 0.064, 3.73, 0.16, "b3bcbc")
+    for u in (-3, -1, 1, 3):
+        e.box(m, u, 1.14, 0.432, 0.056, 0.72, 0.087, "d6d6c8")
+    # Recesses run from the soffit to the parapet. Floor edges stop at each jamb.
+    for u in (-8.3, 8.3):
+        e.box(m, u, 31.76, 0.12, 1.89, 53.1, 0.37, "21303b")
+        for side in (-1, 1):
+            e.box(m, u + side * 0.92, 31.8, 0.46, 0.15, 53.2, 0.86, "34414b")
+        for k in range(14):
+            y = 5.2 + k * 3.8
+            e.box(m, u, y + 0.76, 0.33, 1.6, 1.25, 0.14, "57717f")
+            e.box(m, u, y + 1.38, 0.68, 1.84, 0.18, 1.15, "88979e")
+            e.box(m, u, y + 1.25, 1.22, 1.84, 0.15, 0.14, "36434a")
+    # Sloping glass canopy and fascia. No copy of the default door awning.
+    m.span((-44, 4.48, -27.48), (-44, 8.41, -19.88), 0.16, 21, "719ba3")
+    for i in range(11):
+        x = -54.5 + i * 2.1
+        m.span((x, 4.59, -27.48), (x, 8.52, -19.88), 0.16, 0.11, "33444b")
+        if i % 2 == 0:
+            m.span((x, 4.15, -27.42), (x, 4.15, -20), 0.15, 0.14, "45565b")
+            m.span((x, 4.15, -27.42), (x, 8.26, -20), 0.11, 0.13, "52696b")
+    for j in range(1, 5):
+        m.slab(-44, 4.61 + 0.786 * j, -27.48 + 1.52 * j, 21, 0.09, 0.11, "364b51")
+    bevel_box(m, e, 0, 4.01, 7.17, 21.25, 1.07, 0.39, 0.071, "283639")
+    for u in (-9.44, 9.44):
+        bevel_box(m, e, u, 1.35, 6.66, 0.62, 5.27, 0.64, 0.066, "242c32")
+    lettering(m, e, "301", -5.2, 4.01, 7.43, 0.62, "e2e2da")
+    lettering(m, e, "ENGINEERING", 0.88, 4.01, 7.43, 0.58, "d89b4a")
+    for i in range(3):
+        e.box(m, 0, -0.09 - 0.152 * i, 1.55 + i * 0.51, 12 + i * 0.43, 0.19, 3.17 + i * 0.56, "bab7ad")

@@ -185,6 +185,7 @@ def archive(m):
                 e.box(m, i, 1.75, 0.34, 0.18, 3.5, 0.3, "97968b")
     m.slab(15, 3.46, -29.6, 34, 0.76, 4.4, "797671")
     m.slab(32, 3.74, 4, 9, 0.56, 25, "797671")
+    portal(m, 35.24, 5.5, (1, 0), 0, 6.4)
     m.slab(-20, 6.4, 16, 23, 4, 21, "938d82")
     m.slab(-20, 8.52, 16, 24, 0.37, 22, "5c5c55")
     for x in (-27, -21, -15):
@@ -413,6 +414,7 @@ def museum70(m):
     m.slab(-35.61, 2.47, -6.3, 0.55, 4.96, 16.5, "344049")
     for z in range(-14, 3, 2):
         m.slab(-36, 2.26, z, 0.38, 4.51, 0.16, "ada499")
+    portal(m, -36.32, -5.5, (-1, 0), 0, 6.8)
     m.slab(-36.87, 5.05, -6.5, 4.65, 1.13, 17.2, stone)
     m.slab(-36.9, 5.79, -6.5, 4.87, 0.4, 17.44, "4f4038")
     m.slab(-27.1, 5.39, -22, 17, 2.8, 15.6, stone)
@@ -704,6 +706,7 @@ def memorial(m):
         edges(m.p), key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(geo.Point(m.axis.xy(0, 16)))
     )
     u = e.w / 2
+    m.doors.append(e.pt(u, 3.32, 0.64))
     e.box(m, u, 6.13, 0.24, 7.6, 5.99, 0.62, "283538")
     for j in range(-15, 16):
         if abs(j) > 7:
@@ -824,12 +827,14 @@ def finish(m):
     if n in ("34", "39"):
         if n == "34":
             stairs(m, 10, -22, 11, 3.1, 9)
+            m.doors.append(m.axis.pt(10, 3.1, -10.77))
             m.slab(10, 4.37, -10.37, 8, 2.66, 0.69, "354b55")
             for x in range(6, 15, 2):
                 m.slab(x, 4.37, -10.77, 0.1, 2.66, 0.15, IVORY)
         else:
             # Set back between the piers: the road runs right along this face.
             stairs(m, -2.5, 48.3, 6.8, 4.63, -9)
+            m.doors.append(m.axis.pt(-2.5, 4.63, 32.1))
             m.slab(-2.5, 6, 31.7, 9, 2.8, 0.43, GLASS)
             m.slab(-2.5, 4.5, 32.3, 7, 0.27, 3.5, "d4c9b5")
             for x in (-5.5, -3.5, -1.5, 0.5):
@@ -899,13 +904,31 @@ def portal(m, x, z, normal, floor=0, width=4):
     nx, nz = normal
     a = m.axis
     e = Wall(*a.xy(x, z), a.c * nz + a.s * nx, a.s * nz - a.c * nx)
+    # Only photo-located openings are exported; 303 is supplied separately
+    # by the terrain survey and its two doors are still estimates.
+    if m.n in ("58", "61", "65", "70", "86", "103", "152", "203", "301", "940") or (
+        m.n == "59" and normal == (1, 0)
+    ):
+        m.doors.append(e.pt(0, floor, 0))
     e.box(m, 0, floor + 1.52, 0, width, 3.04, 0.34, "31505b")
     for u in (-width / 2, 0, width / 2):
         e.box(m, u, floor + 1.52, 0.2, 0.11, 3.04, 0.15, "ced2ca")
     for u in (-0.22, 0.22):
         e.box(m, u, floor + 1.15, 0.31, 0.055, 0.73, 0.11, IVORY)
     e.box(m, 0, floor + 2.55, 0.21, width, 0.1, 0.13, IVORY)
-    e.box(m, 0, floor + 3.14, 0.39, width + 0.48, 0.21, 1.25, "a5a9a5")
+    if m.n != "301":
+        e.box(m, 0, floor + 3.14, 0.39, width + 0.48, 0.21, 1.25, "a5a9a5")
+    if m.lod:
+        return
+    from detail import bevel_box
+
+    for side in (-1, 1):
+        bevel_box(m, e, side * (width / 2 + 0.094), floor + 1.52, 0.145, 0.17, 3.04, 0.46, 0.028, "7f8785")
+    e.box(m, 0, floor + 0.045, 0.13, width, 0.09, 0.51, "a6aaa6")
+    e.box(m, 0, floor + 2.48, 0.22, width, 0.051, 0.22, "485456")
+    if width > 5:
+        for u in (-width * 0.25, width * 0.25):
+            e.box(m, u, floor + 1.51, 0.22, 0.083, 3, 0.13, "9eabaa")
 
 
 def pharmacy(m):

@@ -189,6 +189,7 @@
     }
   </script>
   <script type="module">
+    import { finishFacades } from "./finish.js";
     import * as T from "three";
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -320,6 +321,7 @@
         63: [-1, 0.39, -0.68, 1.25],
         16: [0.44, 0.13, -1, 1.36],
         1: [0.75, 0.04, 1, 1.53],
+        303: [1, 0.42, 0.55, 1.38],
         302: [-0.85, 0.26, -0.75, 1.64],
       }[number];
       let scale = 1.66;
@@ -438,9 +440,11 @@
         loaded = group;
       }
       model = loaded;
-      ground.position.y = around ? -3 : number === "149" ? -6 : 0;
+      ground.position.y = around ? -3 : ["149", "303"].includes(number) ? -6 : 0;
       model.traverse((o) => {
-        if (o.isMesh) o.castShadow = o.receiveShadow = true;
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        o.material.onBeforeCompile = finishFacades;
       });
       scene.add(model);
       const r = new T.Box3().setFromObject(model).getSize(new T.Vector3()).length() * 0.73;
