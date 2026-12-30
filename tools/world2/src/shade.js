@@ -177,6 +177,7 @@ export function buildingMaterial(far) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
   m.onBeforeCompile = s => { finishFacades(s); Object.assign(s.uniforms, FIELD, { uCn: CUTS.n, uCa: CUTS.a, uCb: CUTS.b }); const put = (a, b) => { if (!s.fragmentShader.includes(a)) throw Error('외벽 셰이더 조각이 바뀌었습니다: ' + a); s.fragmentShader = s.fragmentShader.replace(a, b); };
     put('float seams(', GLSL + 'uniform int uCn; uniform vec4 uCa[ 4 ], uCb[ 4 ]; vec3 inside; float shut, gFres, tint = 0.; ' + ROOM + '\nfloat seams(');
+    put('(grain(floor(tile)+7.3)-.5)', '(fract(id*17.3)-.5)'); put('mix(vec3(1.),vec3(.90,.885,.86),smoothstep(.42,.86,run)*(1.-.55*smoothstep(.2,.06,mean)))', '1.-vec3(.10,.115,.14)*clamp((run-.42)*2.27,0.,1.)*clamp(mean*4.,.45,1.)');
     put('float run=stain(vec2(uv.x*2.7,uv.y*.22))*.6+stain(uv*vec2(.5,.31)+19.)*.4;', 'vec2 rw=sin(vec2(uv.x*2.9+1.9*sin(uv.x*.53+uv.y*.21),uv.x*.83+uv.y*.37)); float run=.52+.25*rw.x+.2*rw.y;'); // 비 자국은 노이즈 여덟 번 대신 물결 두 번으로 그린다
     put('vec3 p=facadePosition,', `for ( int i = 0; i < uCn; i++ ) { vec2 cd = uCb[ i ].xy - uCa[ i ].xy; float cl = length( cd ); cd /= cl; vec2 cq = vFogW.xz - uCa[ i ].xy; float cu = dot( cq, cd ); if ( cu > -.8 && cu < cl + .8 && abs( cq.x * cd.y - cq.y * cd.x ) < uCa[ i ].z && vFogW.y > uCb[ i ].z && vFogW.y < uCb[ i ].w ) discard; } // 도려낸 통로
     vec3 p=facadePosition,`);

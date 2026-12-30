@@ -158,7 +158,7 @@ MT3 = []
 for t in head['models']:
     q = nav.triangles(OUT + 'buildings/' + t['file'])
     if t.get('ry') == 180: q = q * [-1, 1, -1]
-    q = q + [t['x'], t['y'], t['z']]; MT3.append(q[(q[:, :, 1].min(1) < t['y'] + 14)])
+    q = q + [t['x'], t['y'], t['z']]; e_ = q.max(1) - q.min(1); MT3.append(q[(q[:, :, 1].min(1) < t['y'] + 14) & ~((e_[:, 1] > .001) & (e_[:, 1] < .025) & (np.hypot(e_[:, 0], e_[:, 2]) > 2))])  # 외벽 줄눈처럼 얇은 띠는 걸리지 않는다
 np.save(W + 'xt.npy', XT); mb_ = shapely.STRtree([shapely.box(q[:, :, 0].min(), q[:, :, 2].min(), q[:, :, 0].max(), q[:, :, 2].max()) for q in MT3]); shapely.prepare(LD['solid']); NAV = {}; FREE = set(); stat = []; RAW = shapely.unary_union([b_['poly'] for b_ in net['buildings'] if b_['id'] not in OPEN]); shapely.prepare(RAW)
 for t, q in sorted(zip(head['models'], MT3), key=lambda v: v[0]['id']):
     CS = nav.CS; bx = [q[:, :, 0].min() - 2.5, q[:, :, 2].min() - 2.5, q[:, :, 0].max() + 2.5, q[:, :, 2].max() + 2.5]; x0, z0 = np.floor(bx[0]), np.floor(bx[1]); W_, D_ = int(np.ceil((bx[2] - x0) / CS)), int(np.ceil((bx[3] - z0) / CS)); win = shapely.box(x0, z0, x0 + W_ * CS, z0 + D_ * CS); cx_, cz_ = np.meshgrid(x0 + (np.arange(W_) + .5) * CS, z0 + (np.arange(D_) + .5) * CS, indexing='ij'); gh = gf(cx_.ravel(), cz_.ravel()); tm_ = min(head['models'][i_]['y'] for i_ in mb_.query(win)); yb = np.minimum(gh, np.maximum(tm_, gh - 5)).reshape(cx_.shape) - 2; y0, y1 = float(yb.min()), float(yb.max())
