@@ -1,7 +1,7 @@
 """raw npz → pack.mjs가 읽는 단순 이진. 건물 자리와 임시 건물도 여기서 만든다."""
 from common import *
 import pickle, shapely, mapbox_earcut as earcut
-from shapely.geometry import Polygon, Point
+from shapely.geometry import Polygon, Point, LineString
 from scipy.ndimage import map_coordinates
 R = W + 'out/'; G = np.load(W + 'ground.npz')['G']; GS = 1.25; net = pickle.load(open(W + 'net.pkl', 'rb')); LD = pickle.load(open(W + 'layers.pkl', 'rb')); code = pickle.load(open(W + 'code.pkl', 'rb'))
 gf = lambda x, z: map_coordinates(G, [(np.atleast_1d(z) - Z0) / GS, (np.atleast_1d(x) - X0) / GS], order=1, mode='nearest')
@@ -61,7 +61,7 @@ for n, b in enumerate(net['buildings']):
     if b['id'] not in man: continue
     m = man.pop(b['id']); t = model(m, y); head['models'].append(t); foot = y + t['min'][1]
     # 땅이 창을 자르는 칸: 창 아래쪽을 콘크리트 벽으로 막아 층단을 짓고, 남는 창만 드러낸다(추정)
-    LP, LC = LOD[m['id']]; q3 = LP.reshape(-1, 3, 3); c3 = LC.reshape(len(q3), 3, -1)[:, 0, :3] / 255.; fn = np.cross(q3[:, 1] - q3[:, 0], q3[:, 2] - q3[:, 0]); fn /= np.linalg.norm(fn, axis=1)[:, None] + 1e-9; gl = (c3[:, 0] * 1.28 <= c3[:, 2]) & (c3.mean(1) < .34) & (abs(fn[:, 1]) < .3); q3, fn = q3[gl], fn[gl]; wx = q3[:, :, [0, 2]] + [m['origin']['x'], m['origin']['z']]; dr = [Point(e)] + ([Point(ENTRY[b['number']][0])] if b['number'] in ENTRY else [])
+    LP, LC = LOD[m['id']]; q3 = LP.reshape(-1, 3, 3); c3 = LC.reshape(len(q3), 3, -1)[:, 0, :3] / 255.; fn = np.cross(q3[:, 1] - q3[:, 0], q3[:, 2] - q3[:, 0]); fn /= np.linalg.norm(fn, axis=1)[:, None] + 1e-9; gl = (c3[:, 0] * 1.28 <= c3[:, 2]) & (c3.mean(1) < .34) & (abs(fn[:, 1]) < .3); q3, fn = q3[gl], fn[gl]; wx = q3[:, :, [0, 2]] + [m['origin']['x'], m['origin']['z']]; dr = [Point(e)] + [Point(b['poly'].exterior.interpolate(b['poly'].exterior.project(d_)) if hasattr(b['poly'], 'exterior') else d_) for d_ in [Point(m['origin']['x'] + d_['x'], m['origin']['z'] + d_['z']) for d_ in m.get('doors') or []]] + ([Point(ENTRY[b['number']][0])] if b['number'] in ENTRY else [])
     for ring_ in ([] if not len(q3) else [shapely.geometry.polygon.orient(p, 1)]):
         a = np.array(ring_.exterior.coords)
         for u, v in zip(a, a[1:]):
@@ -71,7 +71,7 @@ for n, b in enumerate(net['buildings']):
             if not k.any(): continue
             for i in range(nb):
                 s0, s1 = l * i / nb, l * (i + 1) / nb; sm_ = (s0 + s1) / 2; near = (al.min(1) < s1 - .3) & (al.max(1) > s0 + .3)
-                if not near.any() or any(d_.distance(Point(u + un * sm_)) < 3 for d_ in dr) or any(i_ == b['id'] and shapely.LineString(l_).distance(shapely.LineString([u + un * s0, u + un * s1])) < w_ / 2 + .9 for _, i_, l_, w_, _ in LD['passages']): continue
+                if not near.any() or any(LineString([u + un * s0, u + un * s1]).distance(d_) < 2.7 for d_ in dr) or any(i_ == b['id'] and shapely.LineString(l_).distance(shapely.LineString([u + un * s0, u + un * s1])) < w_ / 2 + .9 for _, i_, l_, w_, _ in LD['passages']): continue
                 gs = gf(*np.array([u + un * t_ + nn_ * .9 for t_ in np.linspace(s0, s1, 4)]).T); g0, g1 = float(gs.min()), float(gs.max()); iv = []
                 for a0_, a1_ in sorted(zip(yy[near].min(1), yy[near].max(1))):
                     if iv and a0_ < iv[-1][1] + .06: iv[-1][1] = max(iv[-1][1], a1_)
