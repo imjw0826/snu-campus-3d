@@ -563,7 +563,8 @@ class Model(Mesh):
         if self.n == "301":
             self.vertices = [(x, -depth if y in (-8, -7) else y, z) for x, y, z in self.vertices]
         else:
-            self.vertices = [(x, -depth if y <= -6 else y, z) for x, y, z in self.vertices]
+            floor = -10.5 if self.n == "62-1" else -6
+            self.vertices = [(x, -depth if y <= floor else y, z) for x, y, z in self.vertices]
         if self.lod or depth < 11 or self.n in ("62-1", "301", "302"):
             return
         for e in edges(self.p):
@@ -1063,120 +1064,129 @@ def museum(m):
 
 
 def kwanjeong(m):
-    # The east reading bar projects beyond its support. Two glazed links meet 62.
-    for x, w, h in [(-42, 18, 18), (-7, 52, 13), (25, 12, 18), (60, 7, 6)]:
-        p = m.rect(x, 0, w, 10 if h == 6 else 12.6).difference(m.cut.buffer(0.65))
-        # Neutral granite prevents the integrated renderer treating these piers as glass.
-        m.block(p, -11, 0, "595853")
-        if h != 13:
-            m.block(p, 0, h, "65635e")
-            if x == 60 and not m.lod:
-                # web-naver-02: glazed threshold to the right of the stairs.
-                # Fit the jambs inside the remaining stone return after cutting
-                # the passage. Threshold level follows the 100.15 m lower plaza.
-                f = Wall(*m.axis.xy(62.16, 5.03), m.axis.c, m.axis.s)
-                f.box(m, 0, -7.1, 0.04, 2.39, 3.5, 0.14, "24292b")
-                glazing(m, f, 2.09, -8.85, 0.134)
-                for side in (-1, 1):
-                    f.box(m, side * 1.1, -7.32, 0.23, 0.13, 3.06, 0.37, "4a4946")
-                f.box(m, 0, -5.62, 0.22, 2.4, 0.36, 0.39, "383b39")
-                f.box(m, 0, -7.57, 0.205, 0.063, 2.58, 0.087, "979d9b")
-            if x == -42 and not m.lod:
-                from precincts import entry
-
-                f = Wall(*m.axis.xy(-42, -6.66), -m.axis.c, -m.axis.s)
-                f.box(m, 0, 3, 0.04, 13.5, 6, 0.25, "486674")
-                for j in range(-6, 7, 2):
-                    f.box(m, j, 3, 0.23, 0.11, 6, 0.14, "a0a9a6")
-                entry(m, f, 5, depth=-0.46, sign=False)
-            for e in edges(p):
-                if e.w < 1.8:
-                    continue
-                e.box(m, e.w / 2, h - 0.48, 0, e.w + 0.24, 0.96, 0.54, "a29b90")
-                if m.lod:
-                    continue
-                for y in range(2, h, 2):
-                    e.box(m, e.w / 2, y, 0.019, e.w, 0.035, 0.045, "716e68")
-                for j in range(2, int(e.w), 3):
-                    e.box(m, j, h / 2, 0.022, 0.029, h, 0.05, "726e67")
-                if e.w > 8:
-                    for y in range(4, h - 1, 4):
-                        e.box(m, e.w / 2, y, 0.05, e.w * 0.48, 0.39, 0.13, "494741")
-                        e.box(
-                            m,
-                            e.w / 2,
-                            y + 0.21,
-                            0.16,
-                            e.w * 0.51,
-                            0.075,
-                            0.36,
-                            "bcb5a5",
-                        )
-        else:
-            m.block(p, 0, 2, "89877f")
-            m.block(p, 12.7, 13, "b6b0a3")
-        if h == 13:
-            # Long inset gallery behind the perforated upper bar.
-            m.facade(p, 2, 12.7, 3, "glass", "568c90", dark)
-            for e in edges(p):
-                if e.w > 20:
-                    for y in (2, 5.55, 9.1, 12.69):
-                        e.box(m, e.w / 2, y, 0.47, e.w, 0.31, 1.34, "b6b4ac")
-    bar = m.rect(0, 0, 127.6, 13.3)
-    m.block(bar, 18, 34.5, "24486b", "9d9f9c")
-    m.slab(0, 17.91, 0, 127.8, 0.25, 13.6, "beb6a6")
-    m.slab(0, 34.67, 0, 128, 0.34, 13.75, "ddd5bc")
-    if not m.lod:
-        for i in range(-57, 61, 6):
-            m.slab(i, 34.97, 0, 5.8, 0.22, 6.12, "7a8081")
+    # Fitted to web-google-01, web-naver-01 and web-naver-02. The survey outline
+    # stops at u=64. All three views, and the winter shadow, put the clad south
+    # block and its stone podium about 18 m further out. Origin is unchanged.
+    granite, taupe = "686866", "968b7a"
+    south, inner, soffit = 82, 50, -1.4
+    pier = m.rect(-47.6, 0, 7, 10.2)
+    gallery = m.rect(-20, -0.2, 48.2, 12.8)
+    screen = m.rect(13, 0, 18, 10.2)
+    podium = m.rect((61 + south - 1.2) / 2, -0.2, south - 62.2, 10.6).difference(m.cut.buffer(0.4))
+    for p, h in ((pier, 18), (screen, 14), (podium, soffit)):
+        m.block(p, -11, h, granite)
+    m.block(gallery, -11, 1.1, granite)
+    m.facade(gallery, 1.1, 9.2, 2, "glass", "568c90", dark)
+    m.slab(-20, 9.42, -0.2, 48.6, 0.5, 13.6, "c9c7bf")
+    # Stone transfer beam, drawn in from the folded skin above.
+    m.block(m.rect(2.5, 0, 107, 10.2), 13.6, 16.7, granite)
+    m.block(m.rect(2.5, 0, 106, 9.6), 16.7, 18, "333c40")
+    m.block(m.rect(-20, 0, 48, 7), 9.6, 13.6, "39434a")
+    bar = m.rect((south - 63.8) / 2, 0, south + 63.8, 13.3)
+    block = m.rect((south + inner) / 2, 0, south - inner, 13.3)
+    m.block(bar, 18, 34.5, taupe, "9d9f9c")
+    m.block(block, soffit, 18.01, taupe)
+    m.slab((south - 63.8) / 2, 34.62, 0, south + 64, 0.24, 13.9, "b9b09e")
     for x in (-25, 12):
         dest = translate(sites["62"], -m.x, -m.z)
         ray = geo.LineString([m.axis.xy(x, 6), m.axis.xy(x, 23)])
         length = ray.interpolate(0).distance(dest) + 1
         m.facade(m.rect(x, 6 + length / 2, 5, length), 4.4, 8.55, 1, "glass")
         m.slab(x, 4.4, 6 + length / 2, 5.55, 0.35, length, white)
-    # Cladding returns down the sides of the stair opening.
-    apron = m.rect(22, 0, 20, 13.3)
-    return_end = m.rect(55.2, 0, 17.2, 13.3)
-    m.block(return_end, 5.8, 18.01, "456581")
-    m.slab(55.2, 5.72, 0, 17.5, 0.22, 13.72, "c0b6a4")
-    m.block(apron, 9.9, 18.02, "456581")
-    m.slab(22, 9.82, 0, 20.3, 0.23, 13.71, "c0b6a4")
     if m.lod:
+        # Staggered lights read as grey blue bands from across the campus.
+        for p, lo, rows in ((bar, 18, 5), (block, soffit, 6)):
+            for e in edges(p):
+                for j in range(rows):
+                    y = lo + 2.5 + j * 2.76
+                    m.quad(*(e.pt(u, v, 0.1) for u, v in ((1, y), (e.w - 1, y), (e.w - 1, y + 1), (1, y + 1))), "6d8298")
         return
+    from detail import lettering
+    from elevations import face
+    from precincts import entry
 
-    def fold(color):
-        mesh = Mesh()
-        # A folded champagne panel casts a short shadow on the glazing.
-        mesh.quad((-0.42, 0.04, 0.07), (0.25, 0.04, 0.34), (0.25, 0.96, 0.34), (-0.42, 0.96, 0.07), color)
-        mesh.quad((0.25, 0.04, 0.34), (0.39, 0.04, 0.02), (0.39, 0.96, 0.02), (0.25, 0.96, 0.34), "947e60")
-        for y in (0.04, 0.96):
-            mesh.quad((-0.42, y, 0.07), (0.25, y, 0.34), (0.39, y, 0.02), (-0.42, y, 0.02), "baa57f")
-        return mesh
+    def scale(kind):
+        # Two folded facets. Metal steps out over its lower half; the return
+        # holds a light and a panel, half a module out of step next door.
+        t = Mesh()
+        near, far, step = 0.52, 0.05, 0.74
 
-    panels = (
-        [(e, 18.22, 8) for e in edges(bar)]
-        + [(e, 10.05, 4) for e in edges(apron)]
-        + [(e, 5.95, 6) for e in edges(return_end)]
-    )
-    for e, bottom, rows in panels:
-        cols = round(e.w / 1.43)
+        def leaf(lo, hi, out, tint):
+            t.quad((-0.5, lo, far), (0.02, lo, near + out), (0.02, hi, near + out), (-0.5, hi, far), tint)
+
+        if kind == "close":
+            leaf(0, 1, 0, "bbae99")
+            t.quad((0.02, 0, near), (0.5, 0, far), (0.5, 1, far), (0.02, 1, near), "857b6b")
+            t.quad((-0.5, 0, 0), (0.5, 0, 0), (0.5, 0, far), (0.02, 0, near), "6d6559")
+            return t
+        light = kind == "light"
+        leaf(0, 0.5, 0, "cbbfad" if light else "b3a691")
+        leaf(0.5, 1, 0.2, "bfb29d" if light else "d0c5b3")
+        t.quad((-0.5, 0.5, far), (0.02, 0.5, near), (0.02, 0.5, near + 0.2), (-0.5, 0.5, far), "3b352e")
+        t.quad((0.02, 0.5, 0.2), (0.02, 0.5, near + 0.2), (0.02, 1, near + 0.2), (0.02, 1, 0.2), "6a6154")
+        t.quad((0.02, step, near), (0.5, step, far), (0.5, 1, far), (0.02, 1, near), "7f7565" if light else "938876")
+        t.quad((0.02, 0, 0.2), (0.5, 0, 0.03), (0.5, step, 0.03), (0.02, step, 0.2), "4e79a8" if light else "466a90")
+        t.quad((0.02, 0, 0.2), (0.02, 0, near), (0.02, step, near), (0.02, step, 0.2), "675e52")
+        t.quad((0.02, step, 0.2), (0.5, step, 0.03), (0.5, step, far), (0.02, step, near), "3b352e")
+        return t
+
+    def clad(e, lo, hi, rows, left=0, right=0):
+        cols = round((e.w - left - right) / 2.42)
+        w = (e.w - left - right) / cols
+        # Solid closing courses above and below the perforated field.
         for i in range(cols):
+            u = left + (i + 0.5) * w
+            shift = 0.5 * (i % 2)
+            dy = (hi - lo) / (rows + 1.5)
+            m.instance("close", lambda: scale("close"), e, u, lo, 0.01, w, dy * (0.5 + shift))
+            m.instance("close", lambda: scale("close"), e, u, hi - dy * (1 - shift), 0.01, w, dy * (1 - shift))
             for j in range(rows):
-                c = ["cfb788", "ad9169", "e5d7b7"][(i + j) % 3]
-                m.instance(
-                    c,
-                    lambda c=c: fold(c),
-                    e,
-                    (i + 0.5) * e.w / cols,
-                    bottom + 1.94 * j + (i % 2) * 0.98,
-                    0.01,
-                    e.w / cols,
-                    1.69,
-                )
-    m.slab(41, 17.82, 0, 21, 0.3, 13.47, "56585a")
-    for i in range(14):
-        m.slab(41, 17.64, i - 0.5 * 13, 21, 0.11, 0.08, "676965")
+                tint = "light" if (i + 2 * j) % 5 < 3 else "deep"
+                m.instance(tint, lambda tint=tint: scale(tint), e, u, lo + dy * (0.5 + shift + j), 0.01, w, dy)
+
+    for e in edges(bar):
+        x = (e.xy(e.w / 2)[0] - m.axis.x) * m.axis.c + (e.xy(e.w / 2)[1] - m.axis.z) * m.axis.s
+        if e.w < 20:
+            clad(e, soffit if x > 0 else 18, 34.5, 12 if x > 0 else 5)
+            continue
+        side = (e.c * m.axis.c + e.s * m.axis.s) > 0
+        run = south - inner
+        clad(e, 18, 34.5, 5, 0 if side else run, run if side else 0)
+        clad(e, soffit, 34.5, 12, e.w - run if side else 0, 0 if side else e.w - run)
+    for e in edges(block):
+        x = (e.xy(e.w / 2)[0] - m.axis.x) * m.axis.c + (e.xy(e.w / 2)[1] - m.axis.z) * m.axis.s
+        if e.w < 20 and x < inner + 1:
+            clad(e, soffit, 18, 6)
+    for x in range(-57, 78, 9):
+        m.slab(x, 34.97, 0, 8.6, 0.4, 5.6, "8b8f8f")
+    m.slab(28, 35.8, -0.6, 15, 2.1, 7, "a4a29a")
+    # Running stone courses on the exposed supports.
+    for p, h in ((pier, 18), (podium, soffit), (screen, 14)):
+        for e in edges(p):
+            if e.w < 3:
+                continue
+            for k in range(1, int((h + 9) / 1.8)):
+                e.box(m, e.w / 2, h - k * 1.8, 0.012, e.w, 0.05, 0.03, "565451")
+    end = Wall(*m.axis.xy(-51.1, 0), -m.axis.s, m.axis.c)
+    for y in (5.2, 8.7, 12.2):
+        for u in (-1.6, -0.8, 0, 0.8, 1.6):
+            face(m, end, u - 0.36, u + 0.36, y, y + 1.05, 0.05, "9b8a63")
+    # Splayed opening of the lower entrance, with the raised name stone.
+    f = Wall(*m.axis.xy(72.6, 5.1), m.axis.c, m.axis.s)
+    ground = -8.75
+    f.box(m, 0, ground + 2.35, 0.03, 9.4, 4.7, 0.1, "2e3130")
+    for u, w in ((-4.9, 0.7), (4.6, 0.5)):
+        f.box(m, u, ground + 2.4, 0.34, w, 4.8, 0.8, "5c5a57")
+    f.box(m, -0.1, ground + 4.95, 0.34, 10.3, 0.5, 0.8, "5c5a57")
+    for u in (-3.2, 0, 3.2):
+        glazing(m, Wall(*f.xy(u), f.c, f.s), 3.1, ground, 0.16)
+    f.box(m, 0, ground + 3.05, 0.2, 9.2, 0.12, 0.2, "c3c5c2")
+    f.box(m, 0, ground + 3.8, 0.14, 8.8, 1.2, 0.08, "d9d6cd")
+    f.box(m, -8, ground + 3.2, 0.1, 2.2, 0.95, 0.16, "4c4a45")
+    lettering(m, f, "62-1", -8, ground + 3.2, 0.22, 0.42, "c9a94e")
+    m.doors.append(f.pt(0, ground, 0.2))
+    f = Wall(*m.axis.xy(-40, -6.66), -m.axis.c, -m.axis.s)
+    entry(m, f, 5, depth=-0.3, sign=False)
 
 
 def engineering(m):
