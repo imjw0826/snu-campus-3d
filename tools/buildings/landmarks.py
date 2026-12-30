@@ -1262,22 +1262,48 @@ def economics(m):
         m.slab(1 + i * 0.66, 13.3, 13.36, 0.15, 13, 1.48, "d3d4d1")
 
 
+def hillside_window():
+    from elevations import face
+
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    face(m, e, -0.36, 0.36, 1, 3.24, 0.06, "463e3b")
+    face(m, e, -0.33, 0.33, 1.09, 3.14, 0.09, "72949c")
+    e.box(m, 0, 2.1, 0.12, 0.023, 2.1, 0.1, "bdb5a6")
+    e.box(m, 0, 1.05, 0.17, 0.74, 0.11, 0.44, "c3b8a5")
+    return m
+
+
 def hillside(m):
+    from elevations import face
+
     # Approximate upper grade at each bay from the integrated site sections.
     h = m.count * 3.85
     m.block(m.p.difference(m.cut), -8, 3.85, "948476")
     m.block(m.p, 3.85, h, "a37560", ROOF)
     # web-naver-01: the lift tower stands two storeys over the wings.
-    m.slab(15, h / 2 + 3.5, -7.4, 8.8, h + 7, 10.4, "c9ab8a")
-    m.slab(15, h + 7.2, -7.4, 9.4, 0.45, 11, "d8c4a8")
-    for j in range(9 if not m.lod else 0):
-        m.slab(17.6, 5 + j * 3.85, -2.15, 1.3, 1.5, 0.12, "50616a")
-    lettering(m, Wall(*m.axis.xy(14, -2.2), m.axis.c, m.axis.s), "918", 0, h + 5.6, 0.12, 1.3, "f0ece0")
+    from precincts import entry, frontage
+
+    f = frontage(m, m.x + m.door[0], m.z + m.door[1], 11)
+    tower = Wall(*f.xy(3.46, 0.53), f.c, f.s)
+    tower.box(m, 0, h / 2 + 3.5, -5.2, 8.46, h + 7, 10.4, "c9ab8a")
+    tower.box(m, 0, h + 7.2, -5.2, 8.81, 0.45, 10.71, "d8c4a8")
+    for j in range(7 if not m.lod else 0):
+        y = 9.85 + j * 3.85
+        face(m, tower, -2.96, -1.48, y, y + 1.7, 0.03, "56737e")
+        tower.box(m, -2.22, y + 0.85, 0.06, 0.065, 1.7, 0.09, "b5a692")
+    lettering(m, tower, "918", -2.22, h + 5.6, 0.12, 1.3, "f0ece0")
     for e in edges(m.p):
         if e.w < 1:
             continue
         bays = max(1, round(e.w / 3.5))
         w = e.w / bays
+        if not m.lod:
+            # Continuous beams and piers instead of one solid per room.
+            for k in range(1, m.count):
+                e.box(m, e.w / 2, k * 3.85 + 0.08, 0.08, e.w, 0.31, 0.6, "cfb393")
+            for j in range(0, bays, 2):
+                e.box(m, j * w + 0.17, (h + 3.85) / 2, 0.13, 0.29, h - 3.85, 0.54, "d6b899")
         for j in range(bays):
             u = (j + 0.5) * w
             dx, dz = e.xy(u, 1)
@@ -1302,31 +1328,45 @@ def hillside(m):
                             "50616a",
                         )
                     continue
-                e.box(m, u, y + 1.925, 0.088, w, 3.84, 0.2, "988e81" if buried else wall)
-                e.box(m, u, y + 0.15, 0.19, w, 0.5, 0.5, "c9ab8a")
-                if not m.lod and j % 2 == 0:
-                    e.box(m, j * w + 0.17, y + 1.925, 0.19, 0.34, 3.85, 0.5, "c9ab8a")
+                face(m, e, u - w / 2, u + w / 2, y, y + 3.85, 0.03, "988e81" if buried else wall)
                 if buried:
                     continue
-                e.box(m, u, y + 2.1, 0.22, w * 0.75, 1.73, 0.1, "50616a")
-                if not m.lod:
-                    e.box(m, u, y + 2.1, 0.31, 0.09, 1.74, 0.13, IVORY)
-                    e.box(m, u, y + 1.2, 0.31, w * 0.91, 0.12, 0.53, "c3b8a5")
+                # The windows flank a dark vertical panel between pairs.
+                center = u + (0.08 if j % 2 == 0 else -0.08) * w
+                m.instance("room918", hillside_window, e, center, y, 0, w, 1)
         e.box(m, e.w / 2, h, 0.15, e.w + 0.26, 0.48, 0.92, IVORY)
     m.top(m.p, h, False)
     # Two-storey glazed hall in a beige frame around the mapped door.
-    from precincts import entry, frontage
-
-    f = frontage(m, m.x + m.door[0], m.z + m.door[1], 11)
-    f.box(m, 0, 3.8, 0.5, 10.6, 8.2, 1.1, "c9ab8a")
-    for j, y in enumerate((1.95, 5.75)):
-        f.box(m, 0, y, 1.06, 9.4, 3.1, 0.1, "5d8791")
-        for i in range(1, 5 if not m.lod else 1):
-            if j or i in (1, 4):
-                f.box(m, -4.7 + i * 1.88, y, 1.14, 0.22, 3.1, 0.14, "c9ab8a")
-    entry(m, Wall(*f.xy(0, 1.15), f.c, f.s), 3.6)
+    # Three tall lights, with the door under the right-hand light.
+    # The shallow segmental roof is set back behind the parapet.
+    f = Wall(*f.xy(-4.85), f.c, f.s)
+    sand = "d4b897"
+    f.box(m, 0.8, -0.04, -2.47, 12.5, 15.92, 7.04, sand)
+    count = 6 if m.lod else 12
+    for i in range(count):
+        u = -4.6 + 10.8 * i / count
+        v = u + 10.8 / count
+        y, Y = (9.23 - 0.045 * (t - 0.8) ** 2 for t in (u, v))
+        m.quad(f.pt(u, y, 0.46), f.pt(v, Y, 0.46), f.pt(v, Y, -6), f.pt(u, y, -6), "b8a28b")
+        m.quad(f.pt(u, 7.91, 0.46), f.pt(v, 7.91, 0.46), f.pt(v, Y, 0.46), f.pt(u, y, 0.46), sand)
+        m.quad(f.pt(v, 7.91, -6), f.pt(u, 7.91, -6), f.pt(u, y, -6), f.pt(v, Y, -6), sand)
+    for u in (-3.25, 0.8, 4.85):
+        face(m, f, u - 1.71, u + 1.71, 4.01, 7.07, 1.07, "67818a")
+        if not m.lod:
+            for y in (4.01, 5.03, 6.05, 7.07):
+                f.box(m, u, y, 1.12, 3.45, 0.085, 0.1, "473c36")
+            for x in (-1.7, 0, 1.7):
+                f.box(m, u + x, 5.54, 1.12, 0.09, 3.12, 0.1, "473c36")
     if not m.lod:
-        m.doors.append(f.pt(0, 0, 1.35))
+        for u in (-3.25, 0.8):
+            face(m, f, u - 1.71, u + 1.71, 0.09, 3.27, 1.07, "516571")
+            for y in (1.09, 2.17, 3.27):
+                f.box(m, u, y, 1.12, 3.43, 0.08, 0.12, "463733")
+            f.box(m, u, 1.66, 1.12, 0.09, 3.28, 0.12, "463733")
+        for u in (-1.21, 2.82):
+            f.box(m, u, 3.56, 1.08, 0.49, 7.12, 0.11, "895e49")
+        face(m, f, -1.8, 2.9, 8.07, 8.23, 0.5, "554d44")
+        entry(m, Wall(*f.xy(4.85, 1.35), f.c, f.s), 3.15, verified=True)
 
 
 def education67(m):

@@ -107,16 +107,43 @@ def curved_hall(m):
     # Shared deck y=190.50 meets the west side of 301 (base y=193.20).
     # These access leaves are estimated. Do not add to photographed doors.
     landing = Wall(20.22 - m.x, 1072.5 - m.z, 0, 1)
-    landing.box(m, 0, -2.82, -1.43, 13, 0.24, 3.61, "a6a59d")
+    # Keep the whole joint closed along the oblique west wall. The deck
+    # ends at x=19.9, and the next paved court starts at z=1083.2.
+    landing.box(m, -3.05, -3, -1.45, 27.7, 0.6, 3.54, "a6a59d")
     landing.box(m, 0, -1.08, -0.67, 8.72, 3.24, 1.52, "44646e")
     for j in range(-4, 5):
         landing.box(m, j, -1.08, 0.17, 0.086, 3.24, 0.14, LIME)
     landing.box(m, 0, 0.64, 0.04, 9.44, 0.22, 1.67, "b4b3ac")
-    for j in (-0.21, 0.21):
-        landing.box(m, j, -1.45, 0.34, 0.085, 0.83, 0.09, LIME)
     landing.box(m, 0, -0.15, 0.21, 8.1, 0.11, 0.12, "b5bebc")
-    for j in (-6.32, 6.32):
-        landing.box(m, j, -2.16, -1.4, 0.095, 1.04, 3.47, STEEL)
+    if not m.lod:
+        from detail import glazing
+
+        glazing(m, landing, 4, -2.7, 0.27)
+        # Side wall of the curved hall seen across the deck.
+        for j in range(9):
+            x = 49.08 + j * 2.25
+            top = 13.87 if x < 56.65 else 1.7 + 12.2 * (1 - ((x - 56.65) / 10.5) ** 2) ** 0.5
+            m.slab(x, (top + 0.83) / 2, z0 - 0.06, 0.095, top - 0.83, 0.12, STEEL)
+        for y in (1.73, 5.2, 8.7, 12.2):
+            end = 56.65 + 10.5 * (1 - ((y - 1.7) / 12.2) ** 2) ** 0.5
+            m.slab((49 + end) / 2, y, z0 - 0.07, end - 49, 0.17, 0.16, STEEL)
+        landing.box(m, 8.47, -1.35, -0.97, 8.24, 2.7, 1.26, "4b6570")
+        for j in range(6):
+            landing.box(m, 4.48 + j * 1.58, -1.35, -0.26, 0.12, 2.7, 0.18, "a6b2b4")
+        # Join the mapped western opening to up301 at y=190.40. The survey
+        # fixes the position but does not show the doors or canopy in detail.
+        west = Wall(19.8 - m.x, 1089.64 - m.z, 0, 1)
+        west.box(m, 0, -3.08, -0.69, 9.4, 0.56, 2.66, "aba99e")
+        west.box(m, 0, -1.09, -0.54, 8.15, 3.42, 1.72, "40616a")
+        west.box(m, 0, 0.79, 0.82, 9.36, 0.36, 2.94, "c1c2ba")
+        for u in (-4.12, -2.15, 2.15, 4.12):
+            west.box(m, u, -1.09, 0.38, 0.15, 3.42, 0.23, "a8b4b6")
+        for u in (-4.47, 4.47):
+            west.box(m, u, -1.08, 1.82, 0.23, 3.4, 0.23, "939c9b")
+        glazing(m, west, 4.18, -2.8, 0.38)
+        west.box(m, 0, -0.26, 0.47, 8.25, 0.1, 0.13, STEEL)
+        for j in range(1, 11):
+            landing.box(m, -16.5 + j * 2.5, -2.696, -0.04, 0.023, 0.012, 0.77, "696f6c")
     m.slab(52.85, 24.53, -8.4, 7.78, 0.22, 21.4, "8a979a")
     m.slab(56.3, 18.53, 8.79, 25.33, 6.09, 13.7, "78828a")
     for height in (15.7, 17.52, 19.34, 21.23):
