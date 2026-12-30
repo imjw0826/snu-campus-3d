@@ -216,7 +216,7 @@ FRONTS = {
     "16-1": (18, -4.6, 4.8, 2.24, 0),
     "17": (26.1, -3.4, 5, 0, 2.15),
     "21": (0, 10.55, 6.8, 0.84, 3.07),
-    "22": (-43.8, -0.3, 5.1, 0.15, 1.14),
+    "22": (-43.8, -0.3, 7.4, 0.15, 1.6),
     "30": (-11.4, 26.9, 4.6, 0.22, 1.04),
     "30-2": (-6, 3, 4, 0.68, 0.96),
     "35": (-10.8, 12.7, 4, 0, 0.46),
@@ -262,7 +262,7 @@ def lobby(m, f, depth):
         if n in ("135", "142", "66")
         else 0.36
         if n in ("21", "22", "30", "35", "4", "10-1", "68-1", "30-2", "16-1")
-        else 0.08
+        else 0.72
     ) - depth
     m.doors.append(f.pt(0, rise, door))
     lintel = rise + 3.01
@@ -375,6 +375,32 @@ def lobby(m, f, depth):
                 f.box(m, i * 0.8, lintel - 0.04, 1.6, 0.084, 0.14, 2.91, "8f8b81")
             for i in range(4):
                 f.box(m, 0, lintel - 0.05, 0.6 + i * 0.72, 7.67, 0.16, 0.085, "847f76")
+        if n == "22":
+            # n-e438a79c: white beam with blue numerals, glazed stair beside it.
+            f.box(m, 0, lintel + 1.2, 0.75, width + 1.6, 1.5, 0.5, "e6e4dc")
+            lettering(m, f, "22", -0.55, lintel + 1.2, 1.02, 0.85, "3553a5")
+            lettering(m, f, "동", 0.85, lintel + 1.2, 1.02, 0.95, "3553a5")
+            f.box(m, width / 2 + 2, 7.2, 0.5, 2.3, 14.4, 1.2, "3f8b8c")
+            for i in range(9):
+                f.box(m, width / 2 + 2, 0.4 + i * 1.75, 1.13, 2.4, 0.1, 0.12, "45586a")
+            for s in (-1.15, 0, 1.15):
+                f.box(m, width / 2 + 2 + s, 7.2, 1.13, 0.1, 14.4, 0.12, "45586a")
+        if n == "17":
+            # n-5614b3de: black metal legs lean back to the head of the glazed bay.
+            for s in (-1, 1):
+                m.beam(f.pt(s * 4.1, 0, 3.1), f.pt(s * 3, 15.4, 0.9), 1.05, 0.75, "343231")
+            f.box(m, 0, lintel + 1.15, 2.85, 7.9, 0.95, 0.5, "343231")
+            lettering(m, f, "서울대학교", -1.95, lintel + 1.15, 3.14, 0.55, "d8b154")
+            lettering(m, f, "법학전문대학원", 1.75, lintel + 1.15, 3.14, 0.55, "d8b154")
+            for i in range(4):
+                y = 6.6 + i * 2.5
+                m.quad(
+                    f.pt(-2.6, y, 2.2 - 0.14 * y),
+                    f.pt(2.6, y, 2.2 - 0.14 * y),
+                    f.pt(2.6, y + 2.2, 1.9 - 0.14 * y),
+                    f.pt(-2.6, y + 2.2, 1.9 - 0.14 * y),
+                    "5f8795",
+                )
         if n == "30":
             lettering(m, f, "30 ENGINEERING", 0, lintel + 0.22, 1.2, 0.32, "904333")
         if n == "30-2":
@@ -528,9 +554,7 @@ def mosaic(m):
             e.box(m, i * w, 11.12, 0.11, 0.06, 14.44, 0.17, "8f9f9f")
             for k in range(10):
                 q = (round(e.x * 3 + e.z) + i * 7 + k * 3 + k * i) % 17
-                tint = ("337a90", "57989e", "7db4b2", "a0b7af", "577480", "87a3a8", "456069")[
-                    min(q, 6) if q < 7 else 5
-                ]
+                tint = ("1580a8", "2f9aa6", "a9cbb8", "b4cdbd", "2c6f96", "55a5b2", "7d7870")[q % 7]
                 face(m, e, i * w + 0.03, (i + 1) * w - 0.03, 3.92 + k * 1.43, 5.3 + k * 1.43, 0.08, tint)
         for k in range(11):
             e.box(m, e.w / 2, 3.9 + k * 1.43, 0.12, e.w, 0.048, 0.17, "c0c5bf")
@@ -768,7 +792,7 @@ def stepped(m):
     base = m.p.difference(recess(m, f, FRONTS[n][2] + 0.24, depth)).difference(m.cut)
     h = 3.8 + 3.6 * (m.count - 1)
     if n == "30":
-        m.block(m.p.buffer(1.18, join_style=2), h + 0.36, h + 0.64, LIME, "798b7f")
+        m.block(m.p.buffer(1.18, join_style=2), h + 0.36, h + 0.64, LIME, "54744c")
         if not m.lod:
             for z in range(-24, 25, 8):
                 m.slab(-4.4, h + 1.18, z, 3.14, 1.08, 2.1, "bcbfb5")
@@ -937,7 +961,18 @@ def studios(m):
         m.block(p.buffer(-0.59, join_style=2), h, h + 2.68, "674449", ROOF)
     else:
         m.top(p, h, False)
-    if n not in ("50", "54", "52", "52-1"):
+    if n in ("52", "52-1"):
+        # Glazed doors on the brick base behind the undercroft; place estimated.
+        from precincts import entry
+
+        at = geo.Point(m.door)
+        e = min(
+            (e for e in edges(base) if e.w > 6),
+            key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(at),
+        )
+        u = min(max(geo.LineString([e.xy(0), e.xy(e.w)]).project(at), 3), e.w - 3)
+        entry(m, Wall(*e.xy(u), e.c, e.s), 2.6, sign=False)
+    elif n not in ("50", "54"):
         m.entry()
 
 
@@ -958,10 +993,39 @@ def utilities(m):
                     face(m, e, e.w * 0.27 - 2.8, e.w * 0.27 + 2.8, i * 0.19, i * 0.19 + 0.042, 0.14, "a3aaa9")
         return
     if n == "15-1":
-        m.block(m.p.difference(m.cut), -8, 5.4, "a5a9a8")
-        m.block(m.p, 5.4, 14.65, "dadbd6", "9aa09e")
+        # web-google-01 looks at the wall towards the road: a two-storey porch on
+        # tall white columns around the passage, a car deck under its left half.
+        from punched import local, row
+
+        white, porch = "dadbd6", m.rect(-30, -0.8, 7, 21.6)
+        front = local(m, -31.62, 0, "x", -1)
+        m.block(m.p.difference(m.cut).difference(porch), -8, 5.4, "c9cbc7")
+        m.block(m.p.intersection(porch).difference(m.cut), -8, -0.75, "a5a9a8")
+        m.block(m.p.difference(porch), 5.4, 8.7, white)
+        m.block(m.p, 8.7, 14.65, white, "9aa09e")
+        m.slab(-26.45, 7.05, -0.8, 0.12, 3.3, 21.4, "55727b")
+        m.slab(-28.4, 5.3, 0.5, 4, 0.32, 5.4, white)
+        for z, w in ((-7.1, 9), (6.6, 6.6)):
+            m.slab(-26.45, 2.2, z, 0.12, 5.7, w, "5b757c")
+            if not m.lod:
+                for i in range(int(w / 1.5) + 1):
+                    m.slab(-26.55, 3.9, z - w / 2 + i * 1.5, 0.12, 9.4, 0.09, "e3e4df")
+                m.slab(-26.55, 5.4, z, 0.16, 0.4, w, "e3e4df")
+        for z, w in ((-10.6, 2), (-3.1, 1.2), (4.1, 1.1), (6.2, 1.1), (9.2, 1.5)):
+            m.slab(-31.1, 3.95, z, 1.25, 9.6, w, "e6e6e1")
+        front.box(m, -0.8, 9, 0.25, 22.2, 0.7, 0.9, "e6e6e1")
+        for u in (-7.4, 7):
+            for i in range(4):
+                front.box(m, u + (i - 1.5) * 1.55, 12, 0.02, 0.6, 2.7, 0.6, "4a565a")
+        row(m, front, 2.4, 1.7, [(-17.6, 10.6)], "strip")
+        front.box(m, -17.6, -0.1, 0.03, 10.6, 2.9, 0.1, "33383a")
+        for i in range(4):
+            front.box(m, -22.7 + i * 3.4, -0.1, 0.1, 0.34, 3, 0.2, "c9cbc7")
         for e in edges(m.p):
-            if e.w < 28:
+            if e.w > 3:
+                e.box(m, e.w / 2, 15.2, -0.12, e.w, 1.1, 0.05, "8fccbb")
+        for e in edges(m.p):
+            if e.w < 28 or geo.Point(e.xy(e.w / 2)).distance(geo.Point(front.xy(0))) < 3:
                 continue
             face(m, e, e.w * 0.33, e.w * 0.69, 5.48, 7.5, 0.06, "546770")
             for u in (0.31, 0.71):
@@ -1151,7 +1215,7 @@ def terraces(m):
         m.facade(wing, 0 if i == 0 else 3.8 + (i - 1) * 3.6, 3.8 + i * 3.6, 1)
     h = 3.8 + (top - 1) * 3.6
     roof = wing.buffer(1.5, join_style=2)
-    m.block(roof, h, h + 0.5, LIME, "718878")
+    m.block(roof, h, h + 0.5, LIME, "54744c" if n != "25" else "9b9d98")
     for e in edges(roof.simplify(0.4)):
         e.box(m, e.w / 2, h + 0.98, -0.16, e.w, 0.25, 0.28, "dcd9cd")
         for j in range(0 if m.lod else round(e.w / 3.1) + 1):

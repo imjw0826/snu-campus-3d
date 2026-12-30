@@ -907,7 +907,7 @@ class Model(Mesh):
                 self.d + 0.5,
                 height,
                 0.19 * min(self.d, 10),
-                "78878b",
+                "b1b3b2",
                 2,
             )
         if n == "932":
@@ -1082,14 +1082,16 @@ def kwanjeong(m):
     m.block(m.rect(2.5, 0, 107, 10.2), 13.6, 16.7, granite)
     m.block(m.rect(2.5, 0, 106, 9.6), 16.7, 18, "333c40")
     m.block(m.rect(-20, 0, 48, 7), 9.6, 13.6, "39434a")
-    bar = m.rect((south - 63.8) / 2, 0, south + 63.8, 13.3)
+    # The aerial view gives the skin about a fifth of its length in depth, more than
+    # the mapped outline. It is widened over the rear lawn only, 18 m up. Estimate.
+    bar = m.rect((south - 63.8) / 2, -2.6, south + 63.8, 18.5)
     block = m.rect((south + inner) / 2, 0, south - inner, 13.3)
     m.block(bar, 18, 34.5, taupe, "9d9f9c")
     # Headroom where the outdoor stair climbs out under the rear half.
     lift, notch = soffit + 2 * 35.9 / 13.5, 59.5
     m.block(block.difference(m.rect((inner + notch) / 2 - 1, -3.25, notch - inner + 2, 10.5)), soffit, lift, taupe)
     m.block(block, lift, 18.01, taupe)
-    m.slab((south - 63.8) / 2, 34.62, 0, south + 64, 0.24, 13.9, "b9b09e")
+    m.slab((south - 63.8) / 2, 34.72, -2.6, south + 64, 0.4, 19, "6a6d6f")
     for x in (-25, 12):
         dest = translate(sites["62"], -m.x, -m.z)
         ray = geo.LineString([m.axis.xy(x, 6), m.axis.xy(x, 23)])
@@ -1150,7 +1152,7 @@ def kwanjeong(m):
     for e in edges(bar):
         x = (e.xy(e.w / 2)[0] - m.axis.x) * m.axis.c + (e.xy(e.w / 2)[1] - m.axis.z) * m.axis.s
         if e.w < 20:
-            clad(e, soffit if x > 0 else 18, 34.5, 12 if x > 0 else 5)
+            clad(e, 18, 34.5, 5)
             continue
         side = (e.c * m.axis.c + e.s * m.axis.s) > 0
         run = south - inner
@@ -1158,15 +1160,23 @@ def kwanjeong(m):
         if side:
             clad(e, soffit, 34.5, 12, e.w - run, 0)
         else:
-            clad(e, soffit, 34.5, 12, 0, e.w - (south - notch))
-            clad(e, lift, 34.5, 10, south - notch, e.w - run)
+            clad(e, 18, 34.5, 5, 0, e.w - run)
     for e in edges(block):
         x = (e.xy(e.w / 2)[0] - m.axis.x) * m.axis.c + (e.xy(e.w / 2)[1] - m.axis.z) * m.axis.s
-        if e.w < 20 and x < inner + 1:
-            clad(e, lift, 18, 4)
+        if e.w < 20:
+            clad(e, lift if x < inner + 1 else soffit, 18, 4 if x < inner + 1 else 6)
+        elif (e.c * m.axis.c + e.s * m.axis.s) < 0:
+            clad(e, soffit, 18, 6, 0, e.w - (south - notch))
+            clad(e, lift, 18, 4, south - notch, 0)
     for x in range(-57, 78, 9):
-        m.slab(x, 34.97, 0, 8.6, 0.4, 5.6, "8b8f8f")
-    m.slab(28, 35.8, -0.6, 15, 2.1, 7, "a4a29a")
+        m.slab(x, 35.1, -2.6, 0.5, 0.16, 18.4, "8d9091")
+    # Standing-seam roof between the plant at both ends.
+    for i in range(int((south + 61) / 1.5)):
+        m.slab(-61.5 + i * 1.5, 34.98, -2.6, 0.16, 0.2, 17.9, "8d9091")
+    for x in (-57, south - 8):
+        m.slab(x, 35.9, -2.6, 9, 2.2, 11, "a4a5a2")
+        for i in range(4):
+            m.slab(x - 3.3 + i * 2.2, 37.3, -2.6, 1.5, 0.7, 7, "bfc1be")
     # Running stone courses on the exposed supports.
     for p, h in ((pier, 18), (podium, soffit), (screen, 14)):
         for e in edges(p):

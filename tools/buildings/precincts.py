@@ -76,6 +76,10 @@ def unit(style):
     elif style == "ribbon":
         light(m, e, 0.496, 0.19, 0.29, 0.78, "687e82", "a6a6a0")
         face(m, e, -0.5, 0.5, 0.93, 0.95, 0.022, "8c8079")
+    elif style == "glass38":
+        light(m, e, 0.499, 0.16, 0.03, 0.985, "1597a6", "a9c4c4")
+        face(m, e, -0.5, 0.5, 0.015, 0.21, 0.06, "16727f")
+        face(m, e, -0.5, 0.5, 0.66, 0.679, 0.06, "a9c4c4")
     elif style == "glass":
         light(m, e, 0.499, 0.16, 0.03, 0.985, "6499ae", "bdc7c6")
         face(m, e, -0.5, 0.5, 0.015, 0.21, 0.06, "52737c")
@@ -232,6 +236,7 @@ def tiled(m, p, lo, hi, count, wall):
 
 def student(m):
     import punched
+    from punched import evenly, row
 
     n = m.n
     if n in ("921", "922", "923", "924", "925"):
@@ -262,6 +267,15 @@ def student(m):
                 run = 1.15 + round(rise / 0.17) * 0.32
                 f.box(m, side * 2.46, rise / 2 + 0.27, run / 2, 0.3, rise + 1.19, run, "deddd6")
                 f.box(m, side * 2.21, 1.76 + rise, 2.14, 0.14, 3.51, 0.14, "dadacb")
+            if n == "922":
+                # web-naver-01: a broad flat beige canopy hides the green arch.
+                f.box(m, 0, rise + 3.3, inset + 0.35, 6.1, 0.42, 3.2, "cbb393")
+                f.box(m, 0, rise + 3.55, inset + 0.35, 6.3, 0.1, 3.4, "8f7a5e")
+                for s in (-1, 1):
+                    f.box(m, s * 2.62, (rise + 3.1) / 2, inset - 0.3, 0.36, rise + 3.1, 0.36, "e6e2d6")
+                    for j in range(7):
+                        f.box(m, s * 2.46, rise + 1.2, 0.5 + j * 0.35, 0.05, 0.9, 0.05, "eceae2")
+                    f.box(m, s * 2.46, rise + 1.66, 1.6, 0.08, 0.07, 2.5, "eceae2")
             if n in ("921", "922", "924"):
                 for j in range(10):
                     a, b = j * pi / 10, (j + 1) * pi / 10
@@ -269,8 +283,8 @@ def student(m):
                     def pt(t, d):
                         return f.pt(2.41 * cos(t), rise + 3.34 + 0.83 * sin(t), d)
 
-                    m.quad(pt(a, -0.45), pt(a, 2.77), pt(b, 2.77), pt(b, -0.45), "428a80")
-                    m.beam(pt(a, 2.77), pt(b, 2.77), 0.085, 0.11, "285451")
+                    m.quad(pt(a, -0.45), pt(a, 2.77), pt(b, 2.77), pt(b, -0.45), "8ccf9c")
+                    m.beam(pt(a, 2.77), pt(b, 2.77), 0.085, 0.11, "3f8b6c")
             else:
                 f.box(m, 0, rise + 3.48, 1.5, 5.3, 0.31, 3.85, "373736")
         return
@@ -304,8 +318,27 @@ def student(m):
     else:
         if n == "901":
             f = frontage(m, 529, -214, 10)
-            mid = p.difference(recess(m, f, 10, 2.7))
-            dormitory(m, mid, ground, height - 6.28, m.count - 3, wall)
+            void = recess(m, Wall(*f.xy(1), f.c, f.s), 13, 3.2)
+            low = ground + 3.14
+            dormitory(m, p, ground, low, 1, wall)
+            mid = p.difference(void)
+            # web-naver-01: dark brick lines the void, a glass strip stands left of it.
+            liner = Wall(*f.xy(1, -3.2), f.c, f.s)
+            liner.box(m, 0, (low + height - 6.28) / 2, 0.03, 13, height - 6.28 - low, 0.1, "705c4b")
+            if not m.lod:
+                for y in range(1, m.count - 3):
+                    row(
+                        m,
+                        Wall(*liner.xy(-6.5, 0.09), f.c, f.s, 13),
+                        low + (y - 1) * 3.14 + 0.95,
+                        1.42,
+                        evenly(13, 3.35, 1.6),
+                        "dorm",
+                    )
+            f.box(m, -7.6, (ground + height) / 2, 0.06, 1.7, height - ground, 0.16, "4f908f")
+            for j in range(m.count * 2 if not m.lod else 0):
+                f.box(m, -7.6, ground + j * (height - ground) / (m.count * 2), 0.16, 1.8, 0.1, 0.1, "e4e1d8")
+            dormitory(m, mid, low, height - 6.28, m.count - 4, wall)
             dormitory(m, p, height - 6.28, height, 2, wall)
             hall = geo.Polygon([f.xy(u, d) for u, d in [(-13, -1), (-13, 3.6), (9, 3.6), (9, -1)]])
             m.block(hall, -8, 0.2, "796657")
