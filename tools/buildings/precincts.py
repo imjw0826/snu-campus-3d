@@ -187,7 +187,7 @@ def museum83(m):
     entry(m, f, 4, depth=1.24)
     f.box(m, 0, 3.45, 0.31, 7.1, 0.32, 4.33, IVORY)
     for u in [-3, 3]:
-        f.box(m, u, 0.55, 1.75, 0.17, 1.1, 3.9, "b5b6b0")
+        f.box(m, u, 0.55, 0.4, 0.17, 1.1, 0.9, "b5b6b0")
 
 
 def student(m):
@@ -470,7 +470,14 @@ def research(m):
         skin(m, body, 4.5, 22.9, 5, "927260", "ribbon")
         m.block(tower, -9, 26.4, "a3765c", ROOF)
         lettering(m, Wall(*m.axis.xy(-18, 16.92), m.axis.c, m.axis.s), "101", 0, 24.42, 0.23, 1.16, IVORY)
-        m.slab(-18, 13, 16.85, 1.25, 26.2, 0.25, "555f63")
+        # Two columns of tall windows between dark floor beads.
+        for i in range(5):
+            y = 4.6 + i * 4.3
+            m.slab(-18, y, 10, 8.66, 0.24, 13.66, "4a5557")
+            for z, w in ((13.6, 1.7), (6.6, 0.8)):
+                m.slab(-22.3, y + 2.4, z, 0.12, 3.1, w, "7d97a3")
+            for x, w in ((-16.2, 1.7), (-20.8, 0.7)):
+                m.slab(x, y + 2.4, 16.8, w, 3.1, 0.12, "7d97a3")
         for i in range(5):
             y = 4.5 + i * 3.68
             m.slab(-12, y + 1.52, 12, 5, 3, 5, "63848e")

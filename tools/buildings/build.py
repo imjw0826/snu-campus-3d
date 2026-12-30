@@ -98,8 +98,8 @@ floors = {
     "69": 6,
     "22": 4,
     "60": 5,
-    "62": 8,
-    "62-1": 8,
+    "62": 6,
+    "62-1": 7,
     "63": 6,
     "58": 4,
     "65": 2,
@@ -277,7 +277,7 @@ def palette(n, b):
         return (
             "ribbon",
             {
-                "16": "dfdbd4",
+                "16": "dcdedd",
                 "63": "dededa",
                 "65": "764f45",
                 "111": "825e4d",
@@ -563,7 +563,8 @@ class Model(Mesh):
         if self.n == "301":
             self.vertices = [(x, -depth if y in (-8, -7) else y, z) for x, y, z in self.vertices]
         else:
-            self.vertices = [(x, -depth if y <= -6 else y, z) for x, y, z in self.vertices]
+            floor = -10.5 if self.n == "62-1" else -6
+            self.vertices = [(x, -depth if y <= floor else y, z) for x, y, z in self.vertices]
         if self.lod or depth < 11 or self.n in ("62-1", "301", "302"):
             return
         for e in edges(self.p):
@@ -607,7 +608,7 @@ class Model(Mesh):
             if geo.Point(e.xy(e.w * 0.5)).distance(p.boundary) > 0.08:
                 continue
             if self.lod:
-                if e.w > 4 and not (self.n in elevations.BRICK_HALLS and e.w < 25):
+                if e.w > 4 and not (self.n in elevations.BRICK_HALLS | elevations.SCIENCE and elevations.gable(self, e)):
                     for k in range(count):
                         y = lo + (k + 0.56) * h
                         self.quad(
@@ -667,9 +668,13 @@ class Model(Mesh):
             for e in edges(p):
                 if e.w < 4:
                     continue
-                n = max(1, round(e.w / 6.7))
+                n = max(1, round(e.w / (8.62 if self.n == "60" else 6.7)))
                 for j in range(n):
                     u = (j + 0.5) * e.w / n
+                    if self.n == "302" and self.rect(-21.6, -24.7, 2.7, 8.85).covers(
+                        geo.Point(e.xy(u, -0.48))
+                    ):
+                        continue
                     if self.n == "60":
                         pier = geo.Point(e.xy(u, -0.48))
                         if any(self.rect(x, 11.45, 3.22, 5.92).covers(pier) for x in (-5.48, 14.1)):
@@ -795,7 +800,13 @@ class Model(Mesh):
             return
         # The main wall and canopy share an axis. Keep the curb clear.
         style = self.kind
-        if style == "glass":
+        if self.n == "302":
+            # The tensioned roof is generated with the engineering wing.
+            f.box(self, 0, 1.73, 0.02, 7.64, 3.44, 0.2, "425a61")
+            glazing(self, f, 6.71, 0, 0.13)
+            for u in (-3.43, 3.43):
+                f.box(self, u, 1.73, 0.21, 0.17, 3.47, 0.31, "a7aaa5")
+        elif style == "glass":
             f.box(self, 0, 3.14, 1.06, wide, 0.13, 2.6, "91b4b7")
             for i in (-1, 1):
                 self.beam(
@@ -1053,104 +1064,135 @@ def museum(m):
 
 
 def kwanjeong(m):
-    # The east reading bar projects beyond its support. Two glazed links meet 62.
-    for x, w, h in [(-42, 18, 18), (-7, 52, 13), (25, 12, 18), (60, 7, 6)]:
-        p = m.rect(x, 0, w, 10 if h == 6 else 12.6).difference(m.cut.buffer(0.65))
-        # Neutral granite prevents the integrated renderer treating these piers as glass.
-        m.block(p, -11, 0, "595853")
-        if h != 13:
-            m.block(p, 0, h, "65635e")
-            if x == -42 and not m.lod:
-                from precincts import entry
-
-                f = Wall(*m.axis.xy(-42, -6.66), -m.axis.c, -m.axis.s)
-                f.box(m, 0, 3, 0.04, 13.5, 6, 0.25, "486674")
-                for j in range(-6, 7, 2):
-                    f.box(m, j, 3, 0.23, 0.11, 6, 0.14, "a0a9a6")
-                entry(m, f, 5, depth=-0.46, sign=False)
-            for e in edges(p):
-                if e.w < 1.8:
-                    continue
-                e.box(m, e.w / 2, h - 0.48, 0, e.w + 0.24, 0.96, 0.54, "a29b90")
-                if m.lod:
-                    continue
-                for y in range(2, h, 2):
-                    e.box(m, e.w / 2, y, 0.019, e.w, 0.035, 0.045, "716e68")
-                for j in range(2, int(e.w), 3):
-                    e.box(m, j, h / 2, 0.022, 0.029, h, 0.05, "726e67")
-                if e.w > 8:
-                    for y in range(4, h - 1, 4):
-                        e.box(m, e.w / 2, y, 0.05, e.w * 0.48, 0.39, 0.13, "494741")
-                        e.box(
-                            m,
-                            e.w / 2,
-                            y + 0.21,
-                            0.16,
-                            e.w * 0.51,
-                            0.075,
-                            0.36,
-                            "bcb5a5",
-                        )
-        else:
-            m.block(p, 0, 2, "89877f")
-            m.block(p, 12.7, 13, "b6b0a3")
-        if h == 13:
-            m.facade(p, 2, 12.7, 3, "glass", "697982", dark)
-    bar = m.rect(0, 0, 127.6, 13.3)
-    m.block(bar, 18, 34.5, "345777", "9d9f9c")
-    m.slab(0, 17.91, 0, 127.8, 0.25, 13.6, "beb6a6")
-    m.slab(0, 34.67, 0, 128, 0.34, 13.75, "ddd5bc")
-    if not m.lod:
-        for i in range(-57, 61, 6):
-            m.slab(i, 34.97, 0, 5.8, 0.22, 6.12, "7a8081")
+    # Fitted to web-google-01, web-naver-01 and web-naver-02. The survey outline
+    # stops at u=64. All three views, and the winter shadow, put the clad south
+    # block and its stone podium about 18 m further out. Origin is unchanged.
+    granite, taupe = "686866", "968b7a"
+    south, inner, soffit = 82, 50, -1.4
+    pier = m.rect(-47.6, 0, 7, 10.2)
+    gallery = m.rect(-20, -0.2, 48.2, 12.8)
+    screen = m.rect(13, 0, 18, 10.2)
+    podium = m.rect((61 + south - 1.2) / 2, -0.2, south - 62.2, 10.6).difference(m.cut.buffer(0.4))
+    for p, h in ((pier, 18), (screen, 14), (podium, soffit)):
+        m.block(p, -11, h, granite)
+    m.block(gallery, -11, 1.1, granite)
+    m.facade(gallery, 1.1, 9.2, 2, "glass", "568c90", dark)
+    m.slab(-20, 9.42, -0.2, 48.6, 0.5, 13.6, "c9c7bf")
+    # Stone transfer beam, drawn in from the folded skin above.
+    m.block(m.rect(2.5, 0, 107, 10.2), 13.6, 16.7, granite)
+    m.block(m.rect(2.5, 0, 106, 9.6), 16.7, 18, "333c40")
+    m.block(m.rect(-20, 0, 48, 7), 9.6, 13.6, "39434a")
+    bar = m.rect((south - 63.8) / 2, 0, south + 63.8, 13.3)
+    block = m.rect((south + inner) / 2, 0, south - inner, 13.3)
+    m.block(bar, 18, 34.5, taupe, "9d9f9c")
+    # Headroom where the outdoor stair climbs out under the rear half.
+    lift, notch = soffit + 2 * 35.9 / 13.5, 59.5
+    m.block(block.difference(m.rect((inner + notch) / 2 - 1, -4, notch - inner + 2, 9)), soffit, lift, taupe)
+    m.block(block, lift, 18.01, taupe)
+    m.slab((south - 63.8) / 2, 34.62, 0, south + 64, 0.24, 13.9, "b9b09e")
     for x in (-25, 12):
         dest = translate(sites["62"], -m.x, -m.z)
         ray = geo.LineString([m.axis.xy(x, 6), m.axis.xy(x, 23)])
         length = ray.interpolate(0).distance(dest) + 1
         m.facade(m.rect(x, 6 + length / 2, 5, length), 4.4, 8.55, 1, "glass")
         m.slab(x, 4.4, 6 + length / 2, 5.55, 0.35, length, white)
-    # Cladding returns down the sides of the stair opening.
-    apron = m.rect(22, 0, 20, 13.3)
-    return_end = m.rect(55.2, 0, 17.2, 13.3)
-    m.block(return_end, 5.8, 18.01, "456581")
-    m.slab(55.2, 5.72, 0, 17.5, 0.22, 13.72, "c0b6a4")
-    m.block(apron, 9.9, 18.02, "456581")
-    m.slab(22, 9.82, 0, 20.3, 0.23, 13.71, "c0b6a4")
     if m.lod:
+        # Staggered lights read as grey blue bands from across the campus.
+        for p, lo, rows in ((bar, 18, 5), (block, soffit, 6)):
+            for e in edges(p):
+                for j in range(rows):
+                    y = lo + 2.5 + j * 2.76
+                    m.quad(*(e.pt(u, v, 0.1) for u, v in ((1, y), (e.w - 1, y), (e.w - 1, y + 1), (1, y + 1))), "6d8298")
         return
+    from detail import lettering
+    from elevations import face
+    from precincts import entry
 
-    def fold(color):
-        mesh = Mesh()
-        # A folded champagne panel casts a short shadow on the glazing.
-        mesh.quad((-0.42, 0.04, 0.07), (0.32, 0.04, 0.46), (0.32, 0.96, 0.46), (-0.42, 0.96, 0.07), color)
-        mesh.quad((0.32, 0.04, 0.46), (0.39, 0.04, 0.02), (0.39, 0.96, 0.02), (0.32, 0.96, 0.46), "947e60")
-        for y in (0.04, 0.96):
-            mesh.quad((-0.42, y, 0.07), (0.32, y, 0.46), (0.39, y, 0.02), (-0.42, y, 0.02), "baa57f")
-        return mesh
+    def scale(kind):
+        # Two folded facets. Metal steps out over its lower half; the return
+        # holds a light and a panel, half a module out of step next door.
+        t = Mesh()
+        near, far, step = 0.52, 0.05, 0.74
 
-    panels = (
-        [(e, 18.22, 8) for e in edges(bar)]
-        + [(e, 10.05, 4) for e in edges(apron)]
-        + [(e, 5.95, 6) for e in edges(return_end)]
-    )
-    for e, bottom, rows in panels:
-        cols = round(e.w / 1.22)
+        def leaf(lo, hi, out, tint):
+            t.quad((-0.5, lo, far), (0.02, lo, near + out), (0.02, hi, near + out), (-0.5, hi, far), tint)
+
+        if kind == "close":
+            leaf(0, 1, 0, "bbae99")
+            t.quad((0.02, 0, near), (0.5, 0, far), (0.5, 1, far), (0.02, 1, near), "857b6b")
+            t.quad((-0.5, 0, 0), (0.5, 0, 0), (0.5, 0, far), (0.02, 0, near), "6d6559")
+            return t
+        light = kind == "light"
+        leaf(0, 0.5, 0, "cbbfad" if light else "b3a691")
+        leaf(0.5, 1, 0.2, "bfb29d" if light else "d0c5b3")
+        t.quad((-0.5, 0.5, far), (0.02, 0.5, near), (0.02, 0.5, near + 0.2), (-0.5, 0.5, far), "3b352e")
+        t.quad((0.02, 0.5, 0.2), (0.02, 0.5, near + 0.2), (0.02, 1, near + 0.2), (0.02, 1, 0.2), "6a6154")
+        t.quad((0.02, step, near), (0.5, step, far), (0.5, 1, far), (0.02, 1, near), "7f7565" if light else "938876")
+        t.quad((0.02, 0, 0.2), (0.5, 0, 0.03), (0.5, step, 0.03), (0.02, step, 0.2), "4e79a8" if light else "466a90")
+        t.quad((0.02, 0, 0.2), (0.02, 0, near), (0.02, step, near), (0.02, step, 0.2), "675e52")
+        t.quad((0.02, step, 0.2), (0.5, step, 0.03), (0.5, step, far), (0.02, step, near), "3b352e")
+        return t
+
+    def clad(e, lo, hi, rows, left=0, right=0):
+        cols = round((e.w - left - right) / 2.42)
+        w = (e.w - left - right) / cols
+        # Solid closing courses above and below the perforated field.
         for i in range(cols):
+            u = left + (i + 0.5) * w
+            shift = 0.5 * (i % 2)
+            dy = (hi - lo) / (rows + 1.5)
+            m.instance("close", lambda: scale("close"), e, u, lo, 0.01, w, dy * (0.5 + shift))
+            m.instance("close", lambda: scale("close"), e, u, hi - dy * (1 - shift), 0.01, w, dy * (1 - shift))
             for j in range(rows):
-                c = ["d5c9ae", "bdaa8a", "e1d6bd"][(i + j) % 3]
-                m.instance(
-                    c,
-                    lambda c=c: fold(c),
-                    e,
-                    (i + 0.5) * e.w / cols,
-                    bottom + 1.94 * j + (i % 2) * 0.98,
-                    0.01,
-                    e.w / cols,
-                    1.69,
-                )
-    m.slab(41, 17.82, 0, 21, 0.3, 13.47, "56585a")
-    for i in range(14):
-        m.slab(41, 17.64, i - 0.5 * 13, 21, 0.11, 0.08, "676965")
+                tint = "light" if (i + 2 * j) % 5 < 3 else "deep"
+                m.instance(tint, lambda tint=tint: scale(tint), e, u, lo + dy * (0.5 + shift + j), 0.01, w, dy)
+
+    for e in edges(bar):
+        x = (e.xy(e.w / 2)[0] - m.axis.x) * m.axis.c + (e.xy(e.w / 2)[1] - m.axis.z) * m.axis.s
+        if e.w < 20:
+            clad(e, soffit if x > 0 else 18, 34.5, 12 if x > 0 else 5)
+            continue
+        side = (e.c * m.axis.c + e.s * m.axis.s) > 0
+        run = south - inner
+        clad(e, 18, 34.5, 5, 0 if side else run, run if side else 0)
+        if side:
+            clad(e, soffit, 34.5, 12, e.w - run, 0)
+        else:
+            clad(e, soffit, 34.5, 12, 0, e.w - (south - notch))
+            clad(e, lift, 34.5, 10, south - notch, e.w - run)
+    for e in edges(block):
+        x = (e.xy(e.w / 2)[0] - m.axis.x) * m.axis.c + (e.xy(e.w / 2)[1] - m.axis.z) * m.axis.s
+        if e.w < 20 and x < inner + 1:
+            clad(e, lift, 18, 4)
+    for x in range(-57, 78, 9):
+        m.slab(x, 34.97, 0, 8.6, 0.4, 5.6, "8b8f8f")
+    m.slab(28, 35.8, -0.6, 15, 2.1, 7, "a4a29a")
+    # Running stone courses on the exposed supports.
+    for p, h in ((pier, 18), (podium, soffit), (screen, 14)):
+        for e in edges(p):
+            if e.w < 3:
+                continue
+            for k in range(1, int((h + 9) / 1.8)):
+                e.box(m, e.w / 2, h - k * 1.8, 0.012, e.w, 0.05, 0.03, "565451")
+    end = Wall(*m.axis.xy(-51.1, 0), -m.axis.s, m.axis.c)
+    for y in (5.2, 8.7, 12.2):
+        for u in (-1.6, -0.8, 0, 0.8, 1.6):
+            face(m, end, u - 0.36, u + 0.36, y, y + 1.05, 0.05, "9b8a63")
+    # Splayed opening of the lower entrance, with the raised name stone.
+    f = Wall(*m.axis.xy(72.6, 5.1), m.axis.c, m.axis.s)
+    ground = -8.75
+    f.box(m, 0, ground + 2.35, 0.03, 9.4, 4.7, 0.1, "2e3130")
+    for u, w in ((-4.9, 0.7), (4.6, 0.5)):
+        f.box(m, u, ground + 2.4, 0.34, w, 4.8, 0.8, "5c5a57")
+    f.box(m, -0.1, ground + 4.95, 0.34, 10.3, 0.5, 0.8, "5c5a57")
+    for u in (-3.2, 0, 3.2):
+        glazing(m, Wall(*f.xy(u), f.c, f.s), 3.1, ground, 0.16)
+    f.box(m, 0, ground + 3.05, 0.2, 9.2, 0.12, 0.2, "c3c5c2")
+    f.box(m, 0, ground + 3.8, 0.14, 8.8, 1.2, 0.08, "d9d6cd")
+    f.box(m, -8, ground + 3.2, 0.1, 2.2, 0.95, 0.16, "4c4a45")
+    m.doors.append(f.pt(0, ground, 0.2))
+    f = Wall(*m.axis.xy(-40, -6.66), -m.axis.c, -m.axis.s)
+    entry(m, f, 5, depth=-0.3, sign=False)
 
 
 def engineering(m):
@@ -1203,10 +1245,10 @@ def engineering(m):
     else:
         crossings.curved_hall(m)
     m.top(tower, h)
-    for e in edges(tower):
+    for e in edges(tower.simplify(0.4)):
         if e.w < 24:
             continue
-        for s in (-1, 1) if not first else ():
+        for s in (-1, 1) if not first and e.w > 50 else ():
             u = e.w * (0.5 + s * 0.27)
             e.box(m, u, (5 + h) / 2, 0.3, 1.65, h - 5, 0.56, "293844")
             if not m.lod:
@@ -1221,7 +1263,7 @@ def engineering(m):
                         0.42,
                         "899599",
                     )
-        if not m.lod:
+        if not m.lod and not first:
             for y in (h + 0.1, h + 2.58):
                 e.box(m, e.w / 2, y, 0, e.w, 0.16, 0.22, white)
             k = round(e.w / 2.6)
@@ -1237,6 +1279,13 @@ def engineering(m):
         m.door = m.axis.xy(-44, -20)
     if not first:
         m.entry(10)
+        if not m.lod:
+            # Close the gap between the two existing tension rods and the
+            # shallow generic awning, without moving the grade reference.
+            m.slab(-23.08, 3.48, -24.7, 2.94, 0.19, 8.72, "819899")
+            m.slab(-24.51, 3.49, -24.7, 0.14, 0.23, 8.88, "495962")
+            for i in range(-4, 5):
+                m.slab(-23.08, 3.59, -24.7 + i, 2.95, 0.067, 0.08, "455358")
         # 302 has two mapped thresholds but lacks photographic confirmation.
         for i in range(3):
             m.slab(-22.15 - i * 0.44, -0.09 - i * 0.14, -24.7, 1.4, 0.18, 9.1, "c0beb8")
@@ -1297,11 +1346,34 @@ def halls(m):
     n = m.n
     p = m.p
     if n == "60":
-        m.base(p, 5.1, 2.2, True)
-        m.facade(p, 5.1, 20.4, 4)
-        m.block(p.buffer(0.75, join_style=2), 20.4, 21.53, "dcd7cb", roof)
-        m.top(p, 21.53)
+        # Three office storeys of egg-crate over the recessed ground floor.
+        m.base(p, 5.2, 2.6, True)
+        m.facade(p, 5.2, 16.9, 3)
+        m.block(p.buffer(0.62, join_style=2), 16.9, 18.5, "d3cfc4", roof)
+        for x in (-25.9, 25.9):
+            m.slab(x, 20.1, -2, 7.5, 3.4, 6, "c9c5ba")
+            m.slab(x, 21.9, -2, 8, 0.28, 6.5, "b5b1a6")
+        m.slab(10, 19.5, 2, 10, 2, 5, "b9bab6")
+        for e in edges(p.simplify(0.3)):
+            if e.w > 30:
+                continue
+            # Framed glazed bay and a column of slits in the solid end wall.
+            u = e.w * 0.42
+            for y in (5.42, 9.32, 13.22, 17.1):
+                e.box(m, u, y, 0.7, 9, 0.44, 1.4, "d3cfc4")
+            for t in (-4.3, 4.3):
+                e.box(m, u + t, 11.05, 0.7, 0.4, 11.7, 1.4, "d3cfc4")
+            for k in range(3):
+                y = 5.64 + k * 3.9
+                e.box(m, u, y + 1.9, 0.08, 7.8, 2.7, 0.12, "3f525c")
+                e.box(m, e.w * 0.82, y + 1.7, 0.08, 0.6, 2, 0.12, "3f525c")
+                for t in (-1.3, 1.3) if not m.lod else ():
+                    e.box(m, u + t, y + 1.9, 0.18, 0.09, 2.7, 0.1, silver)
         m.slab(4.2, 4.48, 12, 21.7, 0.46, 5.4, "d7d3cb")
+        if not m.lod:
+            for u in (-5.48, 14.1):
+                m.slab(u, 3.93, 9.26, 5.42, 0.28, 0.56, "a7a9a4")
+                m.slab(u, -0.09, 9.51, 5.65, 0.2, 0.92, "beb9ae")
         for u in (-5.48, 14.1):
             m.slab(u, -1.5, 13.64, 0.62, 12, 0.62, white)
             m.slab(u, 1.99, 8.89, 5.31, 4.19, 0.46, "485f68")
@@ -1314,21 +1386,20 @@ def halls(m):
         for u in (-24, -21, -18):
             m.slab(u, 5.8, 14, 0.105, 13.8, 0.105, silver)
     elif n == "63":
-        import precincts
-
         a = p.intersection(m.rect(-10.5, 20, 41, 60))
         b = p.difference(a)
-        m.base(p, 4.7, 1.8, True)
-        m.facade(a, 4.7, 12.5, 2)
-        m.facade(a.buffer(-0.58, join_style=2), 12.5, 16, 1, "glass")
-        m.facade(b, 4.7, 15.2, 3, "ribbon", "c4b7a1", white)
-        # The plaza bar stays low. Step back the upper floors on the rear wing.
-        upper = b.buffer(-1.8, join_style=2)
-        m.block(b, 15.2, 15.52, "c9c5b8", roof)
-        precincts.skin(m, upper, 15.52, 22.3, 2, "b2ab99", "ribbon")
-        m.top(upper, 22.3, False)
-        m.block(a.buffer(0.83, join_style=2), 16, 16.34, dark, roof)
-        m.top(a, 16.34)
+        m.base(p, 4.6, 1.8, True)
+        # North-west block: two window-band floors under a clerestory floor.
+        m.facade(a, 4.6, 12.6, 2)
+        m.block(a, 12.6, 13.9, "d0d2cf")
+        m.facade(a.buffer(-0.12, join_style=2), 13.9, 16.5, 1, "glass")
+        m.block(a.buffer(0.75, join_style=2), 16.5, 16.8, "555b5e", roof)
+        m.slab(-6, 18.7, 24, 11, 3.8, 8, "e4e3dd")
+        m.slab(-18, 17.45, 40, 6, 1.3, 4, "c4c7c4")
+        # Older south-east wing: three floors of white bands over the shops.
+        m.facade(b, 4.6, 15.3, 3)
+        m.block(b, 15.3, 16.2, "dfdfd9", roof)
+        m.slab(20, 17.8, -20, 6, 3.2, 5, "e0dfd9")
         m.slab(-18, 2.3, -6.55, 15, 4.6, 1.75, "8e5237")
         # Meet the landing at its outer edge rather than burying the last
         # three treads in the slab. Keep the plaza toe fixed.
@@ -1351,6 +1422,10 @@ def halls(m):
         for u in (-20.8, -18.9, -17, -15.1, -13.2):
             m.slab(u, 6.3, -8.71, 0.14, 3.25, 0.14, white)
         m.slab(-17, 8.04, -9.3, 10, 0.36, 4, white)
+        if not m.lod:
+            for side in (-1, 1):
+                m.slab(-17 + 4.09 * side, 6.27, -8.11, 0.27, 3.22, 1.19, "c9c2b5")
+            m.slab(-17, 7.57, -8.74, 7.93, 0.5, 0.23, "465658")
         glazing(m, Wall(*m.axis.xy(-17, -8.69), -m.axis.c, -m.axis.s), 7.6, 4.71, 0)
         fascia(m, -17, -11.3, 8.04, -1, "63", 10, 4, 0.27)
         if not m.lod:
@@ -1421,12 +1496,17 @@ def halls(m):
     elif n == "16":
         low = p.intersection(m.rect(61, 0, 66, 100))
         high = p.difference(low)
-        m.base(p, 4.65, 1.5, True)
-        m.facade(high, 4.65, 20.2, 4, "pier", "ded8cc", "c4bba9")
+        # The street photographs show window rows down to the ground floor.
+        # The mapped walk cuts under the corner of the wing.
+        walk = geo.LineString([m.axis.xy(-72.5, -33), m.axis.xy(-51, -24.4), m.axis.xy(-47.4, -23)])
+        ground = p.difference(walk.buffer(1.8, cap_style=2))
+        m.block(ground, -8, 0, "a3a5a4")
+        m.facade(ground, 0, 4.65, 1, "pier", "dcdedd", "c4c6c5")
+        m.facade(high, 4.65, 20.2, 4, "pier", "dcdedd", "c4c6c5")
         for e in edges(high):
             if e.w < 24:
                 continue
-            e.box(m, e.w * 0.24, 10.35, 0.58, 6.7, 20.5, 1.52, "dfdbd0")
+            e.box(m, e.w * 0.24, 10.35, 0.58, 6.7, 20.5, 1.52, "dcdedd")
             e.box(m, e.w * 0.24, 10.72, 1.39, 1.48, 18.86, 0.29, "485968")
             for j in range(4):
                 e.box(m, e.w * 0.24, 4.65 + j * 3.87, 1.6, 1.65, 0.31, 0.62, "b8b6b0")
@@ -1552,6 +1632,15 @@ def halls(m):
         m.entry()
     else:
         h = m.ordinary()
+        if n == "23":
+            # Broad white fascia projecting past the paired lab windows.
+            m.block(p.buffer(1.12, join_style=2), h + 0.2, h + 0.69, "e1e0d5", roof)
+            if not m.lod:
+                from detail import lettering
+
+                for e in edges(p):
+                    if e.w > 35 and e.c > 0:
+                        lettering(m, e, "23", e.w * 0.76, h + 0.44, 1.16, 0.41, "29384b")
         if n in ("23", "25", "27"):
             for e in edges(p):
                 if e.w < 15:

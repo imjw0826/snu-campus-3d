@@ -355,32 +355,42 @@ def roadside_science(m):
     # outline. The service opening is aligned with the end of the lab wing.
     cut = m.rect(-36, 0, 9.6, 26)
     m.cut = m.cut.union(cut)
-    m.block(m.p.difference(cut), -10, 7.25, "a49d94")
-    m.block(m.p, 7.25, 25.7, "ac7254", "787b75")
+    from elevations import face, panel
+
+    # The continuous road front is south of the service passage. Both
+    # rows of lower lights stop at the ramp, including the overhead lintel.
+    m.block(m.p.difference(cut), -10, 7.25, "bcb9b6")
+    m.block(m.p, 7.25, 25.7, "b98b70", "787b75")
     for e in edges(m.p):
         if e.w < 3:
             continue
+        bays = max(1, round(e.w / 7))
+        pitch = e.w / bays
         for k in range(5):
             y = 7.25 + 3.69 * k
-            e.box(m, e.w / 2, y + 1.99, 0.07, e.w, 1.82, 0.19, "4b5557")
-            e.box(m, e.w / 2, y + 1, 0.21, e.w, 0.16, 0.5, "d1b29a")
-            e.box(m, e.w / 2, y + 3.4, 0.14, e.w, 1.05, 0.37, "bc805e")
-        for j in range(1, int(e.w), 7):
-            e.box(m, j, 16.44, 0.18, 0.81, 18.5, 0.49, "ba805d")
-            if not m.lod:
-                for dx in (2, 4, 6):
-                    if j + dx < e.w:
-                        e.box(m, j + dx, 16.44, 0.193, 0.065, 18.5, 0.056, "8b827e")
+            if m.lod:
+                face(m, e, 0, e.w, y + 1.15, y + 2.95, 0.1, "676f71")
+            else:
+                for i in range(bays):
+                    m.instance(
+                        "science", lambda: panel("502", "normal"), e, (i + 0.5) * pitch, y, 0.015, pitch, 3.69
+                    )
+        for i in range(bays):
+            j = i * pitch
             if (
                 m.cut.intersects(geo.Point(e.xy(j)).buffer(0.94))
                 or geo.Point(e.xy(j)).distance(geo.Point(-322 - m.x, 54 - m.z)) < 4.5
             ):
                 continue
             m.beam(e.pt(j, -0.55, 1.53), e.pt(j, 7.27, 0.47), 0.95, 0.73, "c2bdb5")
-            if j + 6.4 > e.w or m.cut.intersects(geo.LineString([e.xy(j), e.xy(j + 6.4)])):
+            if pitch < 5.7 or m.cut.intersects(geo.LineString([e.xy(j), e.xy(j + pitch)])):
                 continue
-            for y in (1.8, 4.67):
-                e.box(m, j + 3.45, y, 0.13, 5.35, 1.21, 0.31, "505758")
-                e.box(m, j + 3.45, y - 0.67, 0.23, 5.62, 0.17, 0.53, "cdc7be")
+            u = j + pitch / 2
+            for y, h in ((1.85, 1.48), (4.55, 0.68)):
+                face(m, e, u - 2.61, u + 2.61, y - h / 2, y + h / 2, 0.03, "454a4c")
+                if not m.lod:
+                    for x in (-2.6, -1.31, 0, 1.31, 2.6):
+                        face(m, e, u + x - 0.042, u + x + 0.042, y - h / 2, y + h / 2, 0.08, "c2c2bc")
+                    e.box(m, u, y - h / 2 - 0.03, 0.12, 5.35, 0.09, 0.34, "e1dfd7")
         e.box(m, e.w / 2, 25.93, 0.26, e.w + 0.57, 0.51, 1.09, "877466")
     m.entry()
