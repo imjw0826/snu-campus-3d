@@ -1,3 +1,4 @@
+STAIRB = unary_union([LY['stair'], *[LineString(w_['c']).buffer(w_['w'] / 2) for w_ in ways if w_['type'] == 'steps']]).buffer(.25)
 # features.py 안에서 읽는다: 자리를 정해 놓은 것들(보행 상판, 승강기, 주차장 문, 화단, 산울타리, 정류장, 차단기, 주차칸)
 def slab(p, y, th, c, under='dark'):
     P_ = shapely.geometry.polygon.orient(Polygon(p), 1); t = np.array([np.array(q.exterior.coords)[:3] for q in shapely.constrained_delaunay_triangles(P_).geoms]); up = np.dstack([t[..., 0], np.full(t.shape[:2], y), t[..., 1]]); n = np.cross(up[:, 1] - up[:, 0], up[:, 2] - up[:, 0]); up[n[:, 1] < 0] = up[n[:, 1] < 0][:, [0, 2, 1]]; tri3(up, c); dn = up[:, [0, 2, 1]].copy(); dn[..., 1] = y - th; tri3(dn, code[under]); a = np.array(P_.exterior.coords)
@@ -107,9 +108,9 @@ for p0_, p1_, ya_, yb_, w_, _ in STEPBR:
     for (s0, s1, y), nx_ in zip(prof_, prof_[1:] + [None]):
         q = [P3_(s0, r, y), P3_(s1, r, y), P3_(s1, -r, y), P3_(s0, -r, y)]; tri = np.array([[q[0], q[1], q[2]], [q[0], q[2], q[3]]]); tri = tri if np.cross(tri[0, 1] - tri[0, 0], tri[0, 2] - tri[0, 0])[1] > 0 else tri[:, [0, 2, 1]]; tri3(tri, code['ped'])
         if nx_: u, v = P3_(s1, r, y), P3_(s1, -r, y); quad(u, v, (v[0], nx_[2], v[2]), (u[0], nx_[2], u[2]), code['deck']); quad(v, u, (u[0], nx_[2], u[2]), (v[0], nx_[2], v[2]), code['deck'])
-    for o in (-r, r): beam(P3_(0, o, ya_ - .2), P3_(l0, o, ya_ - .2), .2, .5, code['fin']); beam(P3_(l0, o, ya_ - .2), P3_(L_ - l0, o, yb_ - .2), .2, .5, code['fin']); beam(P3_(L_ - l0, o, yb_ - .2), P3_(L_, o, yb_ - .2), .2, .5, code['fin'])
+    for o in (-r, r): beam(P3_(l0, o, ya_ - .2), P3_(L_ - l0, o, yb_ - .2), .2, .5, code['fin']); beam(P3_(L_ - l0, o, yb_ - .2), P3_(L_, o, yb_ - .2), .2, .5, code['fin'])
     lo_ = [P3_(l0, r, ya_ - .45), P3_(L_ - l0, r, yb_ - .45), P3_(L_ - l0, -r, yb_ - .45), P3_(l0, -r, ya_ - .45)]; quad(*lo_, code['dark']); quad(*lo_[::-1], code['dark'])
-    ss_ = np.r_[0, l0, np.linspace(l0, L_ - l0, 12)[1:-1], L_ - l0, L_]
+    ss_ = np.r_[l0 - .25, l0, np.linspace(l0, L_ - l0, 12)[1:-1], L_ - l0, L_]
     for o in (-r + .08, r - .08): pp = [P3_(s, o, 0) for s in ss_]; railing([(q[0], q[2]) for q in pp], np.interp(ss_, [q[0] for q in prof_] + [L_], [q[2] for q in prof_] + [yb_]), 1.1, 'metal', 1.6, 4)
     DECK.append(LineString([a, b]).buffer(r + .3, cap_style='flat'))
     for s in np.arange(5, L_ - 3, 6.5):
@@ -123,6 +124,7 @@ for s in (sx - r_['w'] / 2 - 1.0, sx + r_['w'] / 2 + 1.0, sx - r_['w'] / 2 - 11,
     if not 1.5 < s < L_ - 1.5 or solidp.distance(Point(at(s, 0, 0)[::2])) < .8: continue
     for o in (-hw + .28, hw - .28): q = at(s, o, 0); beam((q[0], float(gf(q[0], q[2])) - .5, q[2]), (q[0], yb, q[2]), .55, .7, code['deck'], (n[0], 0, n[1]))
     beam(at(s, -hw, yb - .22), at(s, hw, yb - .22), .55, .45, code['deck']); DECK.append(LineString([at(s, -hw, 0)[::2], at(s, hw, 0)[::2]]).buffer(.4))
+quad(at(0, -hw + .2, yb + .512), at(L_, -hw + .2, yb + .512), at(L_, hw - .2, yb + .512), at(0, hw - .2, yb + .512), code['side']); quad(at(0, hw - .2, yb + .512), at(L_, hw - .2, yb + .512), at(L_, -hw + .2, yb + .512), at(0, -hw + .2, yb + .512), code['side'])  # 다리 바닥 타일(사진)
 log('concrete bridge', yb)
 # 줄무늬 길
 for w in ways:
@@ -227,7 +229,7 @@ for e in osm():
     R_ = [P2(m_, s * A / 2, t * B / 2) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; F_ = LineString(R_ + R_[:1]); L_ = F_.length; k_ = np.arange(0, L_, 2.9)
     for s0 in k_:
         s1 = min(L_, s0 + 2.9); p_, q_ = F_.interpolate(s0), F_.interpolate(s1)
-        if abs(s0 - A / 2) < 2.2 or solidp.distance(p_) < .3 or LY['road'].contains(p_): continue  # 드나드는 문
+        if abs(s0 - A / 2) < 2.2 or STAIRB.intersects(LineString([p_, q_])) or solidp.distance(p_) < .3 or LY['road'].contains(p_): continue  # 드나드는 문
         ya, yb = g_((p_.x, p_.y)), g_((q_.x, q_.y)); tube((p_.x, ya - .2, p_.y), (p_.x, ya + 3.05, p_.y), .035, .035, code['green'], 5)
         for k in (.08, 1.05, 2.05, 3.02): beam((p_.x, ya + k, p_.y), (q_.x, yb + k, q_.y), .035, .035, code['green'])
         for t in np.arange(.12, 1, .125): x_, z_ = p_.x + (q_.x - p_.x) * t, p_.y + (q_.y - p_.y) * t; y_ = ya + (yb - ya) * t; beam((x_, y_ + .08, z_), (x_, y_ + 3.02, z_), .008, .008, code['green'], (1, 0, 0))
@@ -521,7 +523,7 @@ for p, y, num in net['pads']:
         q = [f_ + t * 2.6 + n * .5, f_ + t * 2.6 + n * 3.4, f_ + t * 9.5 + n * 3.4]
         if solidp.distance(LineString(q[1:])) > .5 and not LY['road'].intersects(LineString(q)): railing(q, [gf(*v) for v in q], 1.05, 'dark', gap=1.3, bars=2); CARS.append(LineString(q).buffer(.08)); wall(LineString([f_ + t * 3.2 + n * 4.1, f_ + t * 9.5 + n * 4.1]), .5, .5, .35, 'redpave')
 # 85동 큰 계단 오른쪽: 계단 옆벽을 따라 올라가는 화단과 낮은 돌벽, 주목과 회양목(사진 085/web-google-02). 치수는 추정
-BED = []; _o = [(164.9, -798.6), (164.1, -795.4), (163.7, -792.6), (163.0, -790.2), (161.0, -788.6)]; _i = [(160.6, -798.6), (161.7, -795.4), (162.3, -792.6), (162.3, -790.9), (160.9, -789.4)]
+BED = []; RB = np.random.default_rng(77); _o = [(164.9, -798.6), (164.1, -795.4), (163.7, -792.6), (163.0, -790.2), (161.0, -788.6)]; _i = [(160.6, -798.6), (161.7, -795.4), (162.3, -792.6), (162.3, -790.9), (160.9, -789.4)]
 wall(LineString(_o), .55, .55, .26, 'stair'); wall(LineString([_o[0], _i[0]]), .55, 1.0, .26, 'stair'); _P = lambda a, h: (a[0], gf(*a) + h, a[1])
 for k in range(4): quad(_P(_o[k], .44), _P(_o[k + 1], .44), _P(_i[k + 1], .60 + .3 * (k < 2)), _P(_i[k], .85), code['grass'])
 CARS.append(Polygon(_o + _i[::-1]).buffer(.13)); DOORK = [((163.9, -797.4), 3.4, 2), ((163.0, -794.0), 2.9, 2), ((162.6, -791.6), 2.2, 2)]
@@ -532,6 +534,21 @@ for a, b, y_ in DECKBED:
     a, b = np.array(a), np.array(b); l_ = math.dist(a, b); beam((a[0], y_ + .2, a[1]), (b[0], y_ + .2, b[1]), 1.05, .44, code['granite']); CARS.append(LineString([a, b]).buffer(.55, cap_style='flat'))
     for s_ in np.arange(.4, l_ - .2, .62):
         for o_ in (-.24, .24): q = a + (b - a) * (s_ + o_ * .5) / l_; BED.append((q[0], y_ + .36, q[1] + o_, .72, 4))
+for p_, y_ in PLANT:  # 화단: 돌아가며 심은 낮은 관목
+    q_ = Polygon(p_).difference(road.buffer(.5)).buffer(-.55); b_ = q_.bounds if not q_.is_empty else (0, 0, 0, 0); isl = p_ is ISLE[0][0]
+    for x_ in np.arange(b_[0], b_[2] + .1, .85):
+        for z_ in np.arange(b_[1], b_[3] + .1, .85):
+            c_ = Point(x_ + RB.uniform(-.15, .15), z_ + RB.uniform(-.15, .15))
+            if q_.contains(c_) and (not isl or q_.buffer(-.9).contains(c_) is False): BED.append((c_.x, y_ - .05, c_.y, RB.uniform(.6, .85), 4))
+for a, b in EDGES:  # 찻길 가의 낮은 턱과 난간
+    a, b = np.array(a), np.array(b); pp = np.array([a + (b - a) * v for v in np.linspace(0, 1, int(math.dist(a, b) / 1.5) + 2)]); n_ = np.array([-(b - a)[1], (b - a)[0]]) / math.dist(a, b); hh = [max(gf(*(v + n_ * o)) for o in (-1.2, -.6, .6, 1.2)) for v in pp]
+    for u, v, h0, h1 in zip(pp, pp[1:], hh, hh[1:]): beam((u[0], h0 - .1, u[1]), (v[0], h1 - .1, v[1]), .24, .7, code['retain'])
+    railing(pp, [h + .24 for h in hh], .9, 'metal', 1.5, 3, 0)
+for p_, y_ in RAILAT: railing(p_, [y_] * len(p_), 1.05, 'metal', 1.6, 4, 0)
+for (x_, z_), n_, t_ in BLUESIGN:  # 파란 표지판
+    n_ = np.array(n_, float); d_ = np.array([-n_[1], n_[0]]); y_ = gf(x_, z_); at = lambda u, k, o=0.: (x_ + d_[0] * u + n_[0] * o, y_ + k, z_ + d_[1] * u + n_[1] * o)
+    beam(at(-1.1, 1.75), at(1.1, 1.75), .1, 1.0, code['signblue']); [beam(at(u, -.3), at(u, 2.25), .08, .08, code['metal'], (1, 0, 0)) for u in (-1.14, 1.14)]; c_ = at(0, 1.72, .07); STONES.append((t_, round(float(c_[0]), 2), round(float(c_[1]), 2), round(float(c_[2]), 2), round(math.atan2(n_[0], n_[1]), 4), .55, 1))
+pickle.dump(STONES, open(W + 'stones.pkl', 'wb'))
 # 사람이 걷는 길과 차가 다니는 길
 WALKS = []
 for w in ways:

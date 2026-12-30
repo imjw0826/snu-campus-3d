@@ -13,7 +13,7 @@ net = pickle.load(open(W + 'net.pkl', 'rb')); ways = net['ways']; BLD = net['bui
 LD = pickle.load(open(W + 'layers.pkl', 'rb')); LY = LD['layers']; code = pickle.load(open(W + 'code.pkl', 'rb')); M = np.load(W + 'mesh.npz'); V, TRI, TC, VQ, FC = M['V'], M['tri'], M['tcls'], M['VQ'], M['fcls']
 G = np.load(W + 'ground.npz')['G']; GS = 1.25; dem = np.load(W + 'dem.npz'); H0 = dem['H']
 for f_ in ('observed.py', 'observed_surface.py'): exec(open(os.path.dirname(os.path.abspath(__file__)) + '/' + f_).read().replace('WIDTH.update({', 'WIDTH = dict({'))
-TIERS += [(p, w_[4], 'retain') for p, w_ in zip(WELLP, WELL)] + [(p, y, 'timber') for p, y in TIMBER] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND]; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads']]
+TIERS += [(p, w_[4], 'retain') for p, w_ in zip(WELLP, WELL)] + [(p, y, 'timber') for p, y in TIMBER] + [(p, y, 'grass') for p, y in PLANT] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND]; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads']]
 def gf(x, z): r = map_coordinates(G, [(np.atleast_1d(z).astype(float) - Z0) / GS, (np.atleast_1d(x).astype(float) - X0) / GS], order=1, mode='nearest'); return r if np.ndim(x) else float(r[0])
 b0 = lambda x, z: map_coordinates(H0, [(np.asarray(z, float) - float(dem['z0'])) / 2.5, (np.asarray(x, float) - float(dem['x0'])) / 2.5], order=1, mode='nearest')
 for n in ['white', 'yellow', 'metal', 'dark', 'deck', 'wood_deck', 'lamp', 'far', 'fartown', 'green', 'redpave', 'guard', 'darkstone', 'rock', 'canopy', 'greystone', 'fin', 'glass', 'shutter', 'timber', 'carwhite', 'cardark', 'carblue', 'tyre', 'signblue', 'clear', 'granite', 'orange', 'guidepink', 'guideblue', 'bluestone', 'bluestone2']: code.setdefault(n, len(code))
@@ -256,7 +256,7 @@ for wi, w in enumerate(ways):
     if t_.get('cheek'): [cheek(L, sg * (w['w'] / 2 + .1), hs, code[t_['cheek']]) for sg in (-1, 1)]
     for o in (t_['rail'] if 'rail' in t_ else (-t_['bench'], 0, t_['bench']) if t_.get('bench') else (0,) if t_.get('cheek') else (-1, 1) if w['w'] < 6 else (-1, 0, 1)):  # 옆, 가운데 난간
         o = o if t_.get('bench') else o * (w['w'] / 2 - .12)
-        g = L.offset_curve(o) if o else L; g = g.difference(unary_union([solidp, road, DOORC]))
+        g = L.offset_curve(o) if o else L; g = g.difference(unary_union([solidp, road, DOORC])); runs_ = [LineString([L.interpolate(v) for v in np.linspace(q['s'][0], q['s'][-1], max(2, int((q['s'][-1] - q['s'][0]) / .5)))]).buffer(w['w'] / 2 + .05, cap_style='flat') for q in prof[wi]]; ll_ = [LineString([L.interpolate(p['s'][-1]), L.interpolate(q['s'][0])]).buffer(w['w'] / 2 + .05, cap_style='flat').buffer(.02) for p, q in zip(prof[wi], prof[wi][1:]) if q['s'][0] - p['s'][-1] > .05]; g = g.intersection(unary_union(runs_ + ll_).buffer(.02)).difference(LD['open'] if o else Polygon()) if runs_ else g  # 난간은 디딤판이 있는 데와 중간 참에만, 옆길 입구는 비운다
         for q in getattr(g, 'geoms', [g]):
             if q.geom_type != 'LineString' or q.length < 1.2: continue
             t = np.arange(0, q.length, 1.0).tolist() + [q.length]; pp = [q.interpolate(a) for a in t]; railing([(a.x, a.y) for a in pp], [hs(L.project(a)) + .08 for a in pp], .92, gap=1.0 if rise / L.length > .2 else 1.8); nst += 1
