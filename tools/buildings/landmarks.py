@@ -661,7 +661,7 @@ def science502(m):
     # Turn into the transverse passage from the road facade (way-329398248).
     m.cut = m.cut.union(passage).union(m.rect(21, 6.6, 25, 9.6))
     base = m.p.difference(m.cut)
-    m.block(base, -8, 6.8, "b5b1ae")
+    m.block(base, -8, 6.8, "a9a9ad")
     for e in edges(base):
         if e.w < 9:
             continue
@@ -671,13 +671,15 @@ def science502(m):
                 geo.Point(e.xy(j)).buffer(0.95)
             ):
                 continue
-            m.beam(e.pt(j, -0.65, 1.14), e.pt(j, 6.83, 0.29), 0.85, 0.65, "cac7c1")
-    m.facade(m.p, 6.8, 25.3, 5, "ribbon", "bd8c70", "a67962")
+            m.beam(e.pt(j, -0.65, 1.14), e.pt(j, 6.83, 0.29), 0.85, 0.65, "b7b7ba")
+    m.facade(m.p, 6.8, 27.2, 6, "ribbon", "b98562", "a67962")
     for x in (-30.5, 30.5):
-        for i in range(5):
-            m.slab(x, 7.51 + 3.7 * i, 0, 1.41, 1.43, 29.1, "b88263")
-            m.slab(x, 9.23 + 3.7 * i, 0, 1.17, 1.91, 27.4, "46555a")
-    m.top(m.p, 25.3)
+        for i in range(6):
+            m.slab(x, 7.51 + 3.4 * i, 0, 1.41, 1.43, 29.1, "b88263")
+            m.slab(x, 9.17 + 3.4 * i, 0, 1.17, 1.91, 27.4, "46555a")
+    # Dark cornice and a set-back grey top floor.
+    m.block(m.p.buffer(0.45, join_style=2), 27.2, 27.6, "45423f", ROOF)
+    m.block(m.p.buffer(-3, join_style=2), 27.6, 30.6, "9b9ea0", ROOF)
     m.entry()
 
 
@@ -685,13 +687,20 @@ def screens(m):
     dental = m.n == "86"
     h = 8 if dental else 6.8
     m.base(m.p, h, 1.45, True)
-    m.facade(m.p.buffer(-1.3), h, 20, 3, "glass", "706b61", "756954")
+    if dental:
+        m.facade(m.p.buffer(-1.3), h, 20, 3, "glass", "706b61", "756954")
+    else:
+        # 14: brick and windows behind sparse fins, white slab edges.
+        m.facade(m.p.buffer(-1.3, join_style=2), h, 20, 3, "brick", "6f5548", "d9d6cc")
+        for side in (-1, 1):
+            for k in (1, 2):
+                m.slab(0, h + 4.4 * k, side * (m.d / 2 - 0.1), m.w, 0.42, 2.2, IVORY)
     for side in (-1, 1):
         m.slab(0, h, side * m.d / 2, m.w, 0.64, 3, IVORY)
-        for x in range(-int(m.w * 0.45), int(m.w * 0.45), 1):
+        for x in range(-int(m.w * 0.45), int(m.w * 0.45), 1 if dental else 2):
             if dental and (x < -12 or 2 < x < 13):
                 continue
-            m.slab(x, (20 + h) / 2, side * m.d / 2, 0.23, 20 - h, 1.1, "9e7957")
+            m.slab(x, (20 + h) / 2, side * m.d / 2, 0.23 if dental else 0.14, 20 - h, 1.1, "9e7957" if dental else "8a6852")
     if dental:
         m.slab(-25, 15, 0, 29, 14, 33, "d8c4ac")
         m.slab(-8, 21.82, 2, 49, 0.45, 26, "b8ac97")
@@ -707,11 +716,14 @@ def screens(m):
     else:
         for x in (-23, -11, 6, 21):
             m.span((x, -1, 10), (x + 3, 7, 10), 1.11, 1.36, "c6c3bd")
-        m.slab(0, 20.24, 0, 57, 0.58, 25, "858f6f")
-        for x in range(-26, 28, 6):
+        m.slab(0, 20.24, 0, 57, 0.58, 25, IVORY)
+        # Sixth-floor glass room; the rest is an open terrace on columns.
+        m.slab(-15, 21.95, 0, 20, 2.9, 17, "5d7682")
+        m.slab(17, 21.95, 0, 12, 2.9, 12, "6f5548")
+        for x in range(-26, 28, 13):
             for z in (-10, 10):
-                m.slab(x, 22, z, 0.26, 3.6, 0.31, IVORY)
-        m.slab(0, 23.93, 0, 59, 0.5, 26, IVORY)
+                m.slab(x, 22, z, 0.7, 3.1, 0.7, IVORY)
+        m.slab(0, 23.6, 0, 59, 0.45, 26, IVORY)
     if dental:
         m.slab(26, 15, -1.7, 25, 14, 36, "d6c3a9")
         m.slab(26, 6.08, -14, 24.6, 3.82, 3.8, "75a1b1")
@@ -1191,22 +1203,4 @@ def glass38(m):
     m.slab(3, 3.39, -23, 7, 0.25, 6, "afbebd")
 
 
-def science25(m):
-    m.block(m.p, -8, 15.8, "894e41", "848880")
-    for s in (-1, 1):
-        for y in (2, 5.8, 9.6, 13.4):
-            m.slab(0, y, s * 10.85, 86.5, 1.87, 0.49, "46585d")
-            m.slab(0, y - 1, s * 11.12, 87, 0.26, 0.91, IVORY)
-            if not m.lod:
-                for x in range(-42, 43, 2):
-                    m.slab(x, y, s * 11.17, 0.09, 1.94, 0.14, "b5b4ac")
-        for x in (-41, -24, 0, 24, 41):
-            m.slab(x, 8, s * 11.2, 4.35, 16, 0.94, "955947")
-        m.slab(s * 43.6, 8, 0, 1, 16, 21.6, "864e3d")
-    m.slab(21, 8.7, 9.2, 8, 17.4, 5, "ccc6ba")
-    m.slab(21, 9, 11.82, 2.6, 15.5, 0.36, "526269")
-    m.slab(-18, 16.87, 0, 16, 2.14, 7.8, "94574a")
-    portal(m, -44.25, 0, (-1, 0), 0, 5.8)
-
-
-special.update({"38": glass38, "25": science25})
+special.update({"38": glass38})

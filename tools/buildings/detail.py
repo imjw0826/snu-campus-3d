@@ -78,9 +78,9 @@ def unitized(raised, first):
     # spandrel, two continuous vertical slots on the canopy side.
     m = Mesh()
     for i, (lo, hi) in enumerate(((0, 0.27), (0.27, 0.635), (0.635, 1))):
-        tint = ("526a7b" if raised else "384d5b") if not i else "829bae"
+        tint = ("5a7b95" if raised else "36495a") if not i else "7d9ebb"
         if first:
-            tint = ("abb5b8" if raised else "a1aaad") if not i else "9da9ae"
+            tint = ("a9b5b9" if raised else "3b464e") if not i else "a5b2b7"
         m.quad((-0.5, lo, 0.025), (0.5, lo, 0.025), (0.5, hi, 0.025), (-0.5, hi, 0.025), tint)
         for j, factor in enumerate((0.88, 0.93, 0.74, 0.67)):
             m.colors[-4 + j] = tuple(round(c * factor) for c in color(tint)[:3]) + (255,)
@@ -96,7 +96,7 @@ def unitized(raised, first):
 def tower_skin(m, tower, h, levels):
     first = m.n == "301"
     m.block(tower, 5.2, h, "364652", "a1a7a7")
-    for e in edges(tower):
+    for e in edges(tower.simplify(0.4)):
         if e.w < 0.6:
             continue
         n = max(1, round(e.w / (1.71 if first else 1.64)))
@@ -110,7 +110,7 @@ def tower_skin(m, tower, h, levels):
                     e.pt(e.w, y + 0.4, 0.13),
                     e.pt(e.w, y + dy, 0.13),
                     e.pt(0, y + dy, 0.13),
-                    "a1abad" if first else "7795a4",
+                    "a1abad" if first else "7596b0",
                 )
                 continue
             for i in range(n):
@@ -126,7 +126,7 @@ def tower_skin(m, tower, h, levels):
                     dy,
                 )
             if not first:
-                e.box(m, e.w / 2, y + 0.16, 0.22, e.w + 0.09, 0.32, 0.46, "b1b8b7")
+                e.box(m, e.w / 2, y + 0.09, 0.12, e.w + 0.09, 0.14, 0.26, "8497a4")
         for u in (0, e.w):
             e.box(m, u, (h + 5.2) / 2, 0.12, 0.15, h - 5.2, 0.27, "4f5f65")
 
@@ -149,7 +149,7 @@ def engineering_entrance(m):
             e.box(m, u, 1.89, 3.97, 0.33, 3.87, 5.49, "283437")
             e.box(m, u, 3.82, 3.97, 1.97, 0.38, 5.49, "313a39")
     # Recesses run from the soffit to the parapet. Floor edges stop at each jamb.
-    for u in (-8.3, 8.3):
+    for u in (-11.7, 11.7):
         e.box(m, u, 31.76, 0.12, 1.89, 53.1, 0.37, "21303b")
         for side in (-1, 1):
             e.box(m, u + side * 0.92, 31.8, 0.46, 0.15, 53.2, 0.86, "34414b")
