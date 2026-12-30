@@ -9,7 +9,7 @@ def shed(p, d, w, dp, h, glass=True):
     for s in (-w / 2 + .12, w / 2 - .12):
         beam(q(s, -dp / 2 + .1, -.4), q(s, -dp / 2 + .1, h), .12, .12, code['dark'], (1, 0, 0)); beam(q(s, dp / 2 - .25, h - .12), q(s, -dp / 2, h - .12), .09, .14, code['dark'])
     beam(q(-w / 2 - .2, .12, h + .05), q(w / 2 + .2, .12, h + .05), dp + .3, .1, code['canopy']); beam(q(-w / 2 - .22, dp / 2 + .28, h + .05), q(w / 2 + .22, dp / 2 + .28, h + .05), .05, .18, code['dark'])
-    a, b, c_, e = q(-w / 2 + .2, -dp / 2 + .1, .35), q(w / 2 - .2, -dp / 2 + .1, .35), q(w / 2 - .2, -dp / 2 + .1, h - .3), q(-w / 2 + .2, -dp / 2 + .1, h - .3); quad(a, b, c_, e, code['glass']); quad(b, a, e, c_, code['glass']); beam(a, b, .05, .05, code['dark']); beam(e, c_, .05, .05, code['dark'])
+    a, b, c_, e = q(-w / 2 + .2, -dp / 2 + .1, .35), q(w / 2 - .2, -dp / 2 + .1, .35), q(w / 2 - .2, -dp / 2 + .1, h - .3), q(-w / 2 + .2, -dp / 2 + .1, h - .3); beam(q(-w / 2 + .2, -dp / 2 + .1, h / 2 + .025), q(w / 2 - .2, -dp / 2 + .1, h / 2 + .025), .03, h - .65, code['clear']); beam(a, b, .05, .05, code['dark']); beam(e, c_, .05, .05, code['dark'])
     beam(q(-w / 2 + .5, -dp / 2 + .5, .45), q(w / 2 - .5, -dp / 2 + .5, .45), .42, .06, code['wood_deck']); [beam(q(s, -dp / 2 + .5, 0), q(s, -dp / 2 + .5, .43), .08, .3, code['dark'], (1, 0, 0)) for s in (-w / 2 + .8, w / 2 - .8)]
 for S_ in SLABS:
     P_ = slab(S_['p'], S_['y'], S_['th'], code['ped']); y = S_['y']; DECK.append(P_); gaps = unary_union([box(*q) for q in S_['open']]); edge = P_.buffer(-.12).exterior.difference(gaps)
@@ -31,7 +31,7 @@ for (x, z), y in LIFTS:
     for sx in (-1, 1):
         for sz in (-1, 1): beam((x + sx * r, g, z + sz * r), (x + sx * r, top, z + sz * r), .14, .14, code['dark'], (1, 0, 0))
     for k in np.arange(g + .4, top + .1, 2.2): [beam(a, b, .08, .1, code['dark']) for a, b in (((x - r, k, z - r), (x + r, k, z - r)), ((x - r, k, z + r), (x + r, k, z + r)), ((x - r, k, z - r), (x - r, k, z + r)), ((x + r, k, z - r), (x + r, k, z + r)))]
-    for a, b in (((x - r, z - r), (x + r, z - r)), ((x + r, z - r), (x + r, z + r)), ((x + r, z + r), (x - r, z + r)), ((x - r, z + r), (x - r, z - r))): quad((a[0], g, a[1]), (a[0], top, a[1]), (b[0], top, b[1]), (b[0], g, b[1]), code['glass'])
+    for a, b in (((x - r, z - r), (x + r, z - r)), ((x + r, z - r), (x + r, z + r)), ((x + r, z + r), (x - r, z + r)), ((x - r, z + r), (x - r, z - r))): [beam((a[0], (k0 + min(k0 + 2.2, top)) / 2, a[1]), (b[0], (k0 + min(k0 + 2.2, top)) / 2, b[1]), .03, min(2.2, top - k0), code['clear']) for k0 in np.arange(g, top - .1, 2.2)]
     beam((x - r - .15, top + .08, z), (x + r + .15, top + .08, z), 2 * r + .3, .16, code['dark']); beam((x, y - .1, z - r - .1), (x, y - .1, z - r - .6), 1.8, .2, code['deck'])
 for a, b, h in GARAGE:
     a, b = np.array(a, float), np.array(b, float); t = (b - a) / math.dist(a, b); n = np.array([-t[1], t[0]]); n = n if road.distance(Point(*((a + b) / 2 + n))) < road.distance(Point(*((a + b) / 2 - n))) else -n; g = min(gf(*(a + n * 1.2)), gf(*(b + n * 1.2))); p3 = lambda q, o, k: (q[0] + n[0] * o, g + k, q[1] + n[1] * o)
@@ -242,13 +242,39 @@ for w in cars:
         a, b = L_.interpolate(s - .5), L_.interpolate(s + .5); t = np.array([b.x - a.x, b.y - a.y]); t = t / (np.hypot(*t) + 1e-9); n = np.array([-t[1], t[0]]); p = np.array([(a.x + b.x) / 2, (a.y + b.y) / 2]); c = p + n * w['w'] * (.2 if k % 2 else -.22); MH.append(disc(c, .37).difference(disc(c, .31))); MI.append(disc(c, .31))
         for s_ in (-1, 1): c = p + t * 7 * s_ + n * s_ * (w['w'] / 2 - .24); DR.append(LineString([c - t * .27, c + t * .27]).buffer(.17, cap_style='flat'))
 clean_ = road.buffer(-.05).difference(XA); inr = lambda gs: [g for g in gs if clean_.contains(g)]; shapely.prepare(clean_); paint(inr(MH), code['dark']); paint(inr(MI), code['darkstone']); paint(inr(DR), code['dark']); log('manholes', len(MH), 'median', nm)
-# 외국인 기숙사 앞: 둥근 마당을 감싸는 곡선 지붕길(사진을 눈으로 보고 정함, 치수 추정)
-(cx, cz), r_, _ = ROUND[0]; an = np.radians(np.arange(88, 296, 8)); yt = max(gf(cx + 11 * math.cos(a), cz + 11 * math.sin(a)) for a in an) + 2.95; at = lambda a, r, y: (cx + r * math.cos(a), y, cz + r * math.sin(a))
-for a, b in zip(an, an[1:]):
-    r0, r1 = 9.9, 12.3; quad(at(a, r0, yt + .4), at(a, r1, yt + .4), at(b, r1, yt + .4), at(b, r0, yt + .4), code['deck']); quad(at(b, r0, yt), at(b, r1, yt), at(a, r1, yt), at(a, r0, yt), code['timber'])
-    for r, f in ((r0, 1), (r1, -1)): q = [at(a, r, yt - .06), at(b, r, yt - .06), at(b, r, yt + .5), at(a, r, yt + .5)]; quad(*(q if f > 0 else q[::-1]), code['canopy']); quad(*(q if f < 0 else q[::-1]), code['canopy'])
-for a in an[::3]:
-    for r in (10.4, 11.9): p = at(a, r, 0); y = gf(p[0], p[2]); tube((p[0], y - .2, p[2]), (p[0], yt, p[2]), .11, .11, code['greystone'], 10); CARS.append(Point(p[0], p[2]).buffer(.2, 2))
+# 외국인 기숙사 앞: 마당을 감싸는 단층 건물. 유리 가게 앞면, 짙은 처마띠, 걷는 옥상과 난간, 917동 쪽 계단
+yb_, yt = DORM['y'], DORM['top']; DECK.append(slab(DORM['deck'], yt, .5, code['ped'])); fr = np.array(DORM['front']); cc_ = np.array([490.5, -603]); back = lambda p, d: tuple(np.array(p) + (np.array(p) - cc_) / np.hypot(*(np.array(p) - cc_)) * d)
+Q3 = lambda p, y: (p[0], y, p[1]); face = [back(p, .9) for p in fr] + [(496.5, -613.9), (496.5, -623.9)]; edge_ = [back(p, -.05) for p in fr] + [(497.2, -613.3)]
+for a, b in zip(edge_, edge_[1:]):
+    quad(Q3(a, yt - .75), Q3(b, yt - .75), Q3(b, yt + .28), Q3(a, yt + .28), code['darkstone']); quad(Q3(b, yt - .75), Q3(a, yt - .75), Q3(a, yt + .28), Q3(b, yt + .28), code['darkstone'])
+    a2, b2 = back(a, .28), back(b, .28); quad(Q3(a, yt + .28), Q3(b, yt + .28), Q3(b2, yt + .28), Q3(a2, yt + .28), code['darkstone']); quad(Q3(a2, yt + .28), Q3(b2, yt + .28), Q3(b, yt + .28), Q3(a, yt + .28), code['darkstone']); quad(Q3(b2, yt), Q3(a2, yt), Q3(a2, yt + .28), Q3(b2, yt + .28), code['darkstone'])
+for a, b in zip(face, face[1:]):
+    quad(Q3(a, yb_), Q3(b, yb_), Q3(b, yt - .5), Q3(a, yt - .5), code['glass']); quad(Q3(b, yb_), Q3(a, yb_), Q3(a, yt - .5), Q3(b, yt - .5), code['glass']); d = np.subtract(b, a); l = np.hypot(*d); d = d / l
+    for s in np.linspace(0, 1, max(2, int(l / 1.25) + 1)): q = np.add(a, np.subtract(b, a) * s); beam(Q3(q, yb_), Q3(q, yt - .5), .06, .1, code['white'], (d[0], 0, d[1]))
+    for h in (.06, 2.2): beam(Q3(a, yb_ + h), Q3(b, yb_ + h), .1, .1, code['white'])
+CARS.append(LineString(face).buffer(.12, cap_style='flat'))
+for p in fr[2::4]: q = back(p, .45); tube(Q3(q, yb_ - .2), Q3(q, yt - .5), .17, .17, code['greystone'], 12); CARS.append(Point(q).buffer(.2, 2))
+for p in fr[::2]: q = back(p, .6); beam((q[0] - .1, yt - .52, q[1]), (q[0] + .1, yt - .52, q[1]), .2, .03, code['lamp'])
+railing([back(p, .14) for p in edge_], [yt + .28] * len(edge_), .85, 'dark', gap=1.1, bars=4); railing([(497.1, -613.3), (497.1, -621.6)], [yt] * 2, 1.1, 'dark', gap=1.1, bars=4)
+slab([(497.2, -623.9), (499.3, -623.9), (499.3, -621.8), (497.2, -621.8)], yt, .4, code['ped']); nr = int(round((yt - yb_) / .165))
+for i in range(1, nr): z_ = -621.8 + (i - 1) * .3; y_ = yt - i * (yt - yb_) / nr; beam((498.25, (y_ + yb_ - .1) / 2, z_), (498.25, (y_ + yb_ - .1) / 2, z_ + .3), 2.1, y_ - yb_ + .1, code['greystone'])
+[railing([(x_, -621.8), (x_, -621.8 + nr * .3)], [yt, yb_], 1.0, 'dark', gap=1.1, bars=3) for x_ in (497.3, 499.2)]; railing([(499.25, -621.8), (499.25, -623.8)], [yt] * 2, 1.1, 'dark', gap=1.1, bars=4)
+for a, b in zip(fr[3:-4], fr[4:-3]):  # 난간 안쪽 낮은 화단
+    if solidp.distance(LineString([a, b])) > 3.4: m_ = [Q3(back(q, .75), yt + .2) for q in (a, b)]; beam(*m_, .7, .4, code['deck']); HEDGE_T = np.concatenate([HEDGE_T, [(*(np.array(m_[0]) * (1 - u) + np.array(m_[1]) * u + [0, .15, 0]), .62, 5 + 8 * k) for k, u in ((3, .25), (11, .75))]])
+# 유리 로비: 비탈에 드러난 민벽 앞에 바닥부터 천장까지 유리, 금빛 문틀, 파란 안내판
+for q_ in LOBBY:
+    f_ = next(b for b in net['buildings'] if b['id'] == q_['id']); m_ = next(m for m in json.load(open(OUT + 'buildings/manifest.json')) if q_['id'] in m['id']); e_ = Point(m_['origin']['x'] + m_['entrance']['x'], m_['origin']['z'] + m_['entrance']['z']); o_ = f_['poly'].buffer(1.6).exterior; o_ = o_.interpolate(o_.project(f_['poly'].exterior.interpolate(f_['poly'].exterior.project(e_)))); top = gf(o_.x, o_.y) - .12
+    for o, t, n, s0, s1 in q_['runs']:
+        at = lambda s, d, y: (o[0] + t[0] * s + n[0] * d, y, o[1] + t[1] * s + n[1] * d); d0 = -q_['back']; ss = np.linspace(s0 + 1, s1, int((s1 - s0) / 1.3) + 1) if s0 < 0 else np.linspace(s0, s1, 8); ss[0] = -d0 * .0 + max(0, -s0 - 1); g_ = [gf(*at(s, .2, 0)[::2]) for s in ss]
+        for a, b, ga, gb in zip(ss, ss[1:], g_, g_[1:]):
+            if top - max(ga, gb) < 1.2: continue
+            c4 = [at(a, d0, ga - .3), at(b, d0, gb - .3), at(b, d0, top), at(a, d0, top)]; quad(*c4, code['glass']); quad(*c4[::-1], code['glass']); beam(at(a, d0 + .04, ga - .3), at(a, d0 + .04, top), .07, .14, code['white'], (n[0], 0, n[1])); beam(at(a, d0 + .05, ga + .12), at(b, d0 + .05, gb + .12), .12, .26, code['greystone'])
+            for h in (2.5,): beam(at(a, d0 + .04, max(ga, gb) + h), at(b, d0 + .04, max(ga, gb) + h), .1, .07, code['white'])
+        beam(at(ss[0], d0 + .08, top), at(ss[-1], d0 + .08, top), .2, .3, code['canopy'])
+    o, t, n = q_['door']; at = lambda s, d, y: (o[0] + t[0] * s + n[0] * d, y, o[1] + t[1] * s + n[1] * d); g = gf(*at(0, .6, 0)[::2]); d0 = -q_['back'] + .12
+    for s in (-1.05, 0, 1.05): beam(at(s, d0, g), at(s, d0, g + 2.45), .12, .12, code['yellow'], (n[0], 0, n[1]))
+    for y in (.06, 2.45): beam(at(-1.1, d0, g + y), at(1.1, d0, g + y), .12, .12, code['yellow'])
+    c4 = [at(-1, d0 - .02, g), at(1, d0 - .02, g), at(1, d0 - .02, g + 2.4), at(-1, d0 - .02, g + 2.4)]; quad(*c4, code['glass']); quad(*c4[::-1], code['glass']); [beam(at(s, d0 + .1, g + .8), at(s, d0 + .1, g + 1.5), .04, .04, code['metal'], (n[0], 0, n[1])) for s in (-.15, .15)]
 # 체육관(71동)과 71-1동을 잇는 흰 지붕 건물: 있다는 것만 확인했고 크기·입면은 추정. 1층은 트여 걸어서 지난다
 g0, n = np.array([46.0, -789.2]), np.array([.368, .930]); t = np.array([n[1], -n[0]]); LL = 33.5; hw = 5.2; y0 = max(gf(*(g0 + n * s)) for s in (2, 12, 22, 31)); at = lambda s, o, y: (g0[0] + n[0] * s + t[0] * o, y, g0[1] + n[1] * s + t[1] * o)
 def slab(s0, s1, o0, o1, a, b, c):

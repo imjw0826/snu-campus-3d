@@ -119,6 +119,11 @@ if ( isWater ) { bool own = uProbeAt.w > 0. && distance( vW.xz, uProbeAt.xz ) < 
   float F = .04 + .96 * pow( 1. - max( dot( -V, wn ), 0. ), 4.2 ), rim = 1. - smoothstep( 0., .75, vAO ); vec3 q = p + R * t; vec3 mir; if ( own ) mir = textureLod( uProbe, q, 1.2 ).rgb * .6 + textureLod( uProbe, q + vec3( 0., r * .05, 0. ), 2.6 ).rgb * .4; else { float hz = .20 + .16 * vn( vec2( atan( R.x, R.z ) * 5., 2. ) ); mir = mix( vec3( .035, .055, .024 ), mix( vec3( .62, .73, .90 ), vec3( .26, .42, .78 ), smoothstep( .1, .8, R.y ) ), smoothstep( hz - .06, hz + .05, R.y ) ); } mir = min( mir, vec3( 2.2 ) ) * .82;
   vec3 deep = mix( vec3( .026, .044, .027 ), vec3( .046, .058, .030 ), n2 * .6 + rim * .4 ); outgoingLight = mix( deep * ( .5 + .5 * vAO ), mir, clamp( F, 0., .9 ) ); outgoingLight += vec3( 1., .93, .8 ) * 5. * pow( max( dot( R, ${v3(SUN)} ), 0. ), 900. ) * step( .4, max( directLight.color.r, 0. ) ); { float sp = distance( vW.xz, vec2( 108.6, 696. ) ); if ( sp < 9. ) { float fo = smoothstep( .35, .9, vn( vW.xz * 5. - uTime * 1.6 ) * .6 + vn( vW.xz * 13. + uTime * 2.4 ) * .4 + .55 - sp * .13 ); outgoingLight = mix( outgoingLight, vec3( .75, .80, .82 ), fo * .85 ); } }
 }
+if ( ci == ${code.glass} && abs( wN.y ) < .3 ) { // 유리 안쪽: 얕은 방 하나를 어림해 천장등과 뒷벽을 비친다
+  vec3 V = normalize( vW - cameraPosition ), T = normalize( vec3( -wN.z, 0., wN.x ) ); float fy = max( fUp, 0. ), into = max( -dot( V, wN ), .03 ), dBack = 6.5 / into, dCeil = V.y > 0. ? ( 3. - min( fy, 2.95 ) ) / V.y : 1e3, dFloor = V.y < 0. ? fy / -V.y : 1e3, d = min( dBack, min( dCeil, dFloor ) ); vec3 P = vW + V * d; vec2 r = vec2( dot( P, T ), dot( P - vW, -wN ) );
+  float fd = 1. - smoothstep( 60., 200., dist ), day = exp( -r.y * .32 ); vec3 c = d == dCeil ? vec3( .15, .145, .13 ) : d == dFloor ? vec3( .12, .105, .085 ) * ( .5 + 1.1 * day ) : vec3( .17, .155, .13 ) * ( .7 + .3 * step( .5, fract( r.x / 3.7 ) ) );
+  if ( d == dCeil ) c += vec3( 1.5, 1.4, 1.2 ) * fd * step( abs( fract( r.x / 2.6 ) - .5 ), .22 ) * step( abs( fract( r.y / 2.2 ) - .5 ), .06 ); c = mix( vec3( .10, .098, .09 ), c, .25 + .75 * fd );
+  outgoingLight = c * .55 * ( 1. - .6 * pow( 1. - into, 3. ) ) + outgoingLight; }
 #endif
 #include <opaque_fragment>`);
     if (opt.far) s.fragmentShader = '#define FARLAND\n' + s.fragmentShader;

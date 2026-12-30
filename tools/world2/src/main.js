@@ -25,7 +25,8 @@ function aim(l, c, r, n) { const right = new THREE.Vector3(0, 1, 0).cross(SUN).n
 // 지면
 const gm = groundMaterial(H.code, tex), pm = groundMaterial(H.code, tex, { paint: true }), fm = groundMaterial(H.code, tex, { far: true }), bm = Object.assign(buildingMaterial(), { shadowSide: THREE.BackSide }), bfar = Object.assign(buildingMaterial(true), { shadowSide: THREE.BackSide }), ground = new Ground(H), put = (g, m, t) => { const o = new THREE.Mesh(g, m); if (t) { o.position.set(...t.o); o.scale.setScalar(t.s); } o.updateMatrixWorld(); o.matrixAutoUpdate = false; o.receiveShadow = true; scene.add(o); return o; };
 const terrain = []; for (const t of H.tiles) { const g = H.surface(t), o = put(g, gm, t); o.castShadow = true; terrain.push(o); ground.add(t, g); }
-const bars = H.beams.map(t => { const o = put(H.bars(t), gm, { o: t.o, s: 1 }); o.castShadow = true; return o; });
+const clear = new THREE.MeshStandardMaterial({ color: 0x9db4b8, roughness: .06, metalness: 0, transparent: true, opacity: .26, depthWrite: false, envMapIntensity: 1.5 }); // 비쳐 보이는 유리(정류장, 승강기, 난간)
+const bars = H.beams.flatMap(t => [[false, gm], [true, clear]].map(([c, m]) => { const g = H.bars(t, c); if (!g) return null; const o = put(g, m, { o: t.o, s: 1 }); o.castShadow = !c; return o; }).filter(Boolean));
 for (const t of H.temp) { const o = put(H.surface(t), gm, t); o.castShadow = o.userData.temp = true; } const paint = H.paint.map(t => put(H.surface(t), pm, t)); for (const t of H.far) put(H.land(t), fm).receiveShadow = true; prog(.92);
 (H.cuts || []).slice(0, 4).forEach((c, i) => { CUTS.a.value[i].set(c.a[0], c.a[1], c.w, 0); CUTS.b.value[i].set(c.b[0], c.b[1], c.y[0], c.y[1]); CUTS.n.value = i + 1; });
 // 건물: 원거리 모형은 모두, 상세 모형은 가까운 것만 불러온다
