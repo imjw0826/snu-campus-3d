@@ -173,12 +173,37 @@ def skin(m, p, lo, hi, count, wall, style, pitch=3.3, short=2.6):
 def labs(m):
     if m.n == "139-1":
         # 139/rv-kakao. The pink tiled facade in 139-1/rv-naver is signed G132.
-        skin(m, m.p, -0.1, 9.28, 2, "c3c8c8", "lab", 4.1)
-        m.block(m.p.difference(m.cut), -9, -0.1, "868782")
+        # The road front stands on the upper pavement: a glazed hall is set back
+        # under the long canopy, with the doors a third of the way along it.
+        floor, wall = 2.48, "c3c8c8"
         f = frontage(m, 216, 530, 15)
-        f.box(m, 0, 5.96, 1.26, 16, 0.37, 2.9, "343939")
-        f.box(m, 0, 4.06, 0.14, 13.7, 3.3, 0.34, "627277")
-        entry(m, f, 4, depth=-0.42, grade=2.48)
+        hall = recess(m, Wall(*f.xy(1.6), f.c, f.s), 13.4, 1.5)
+        m.block(m.p.difference(m.cut), -9, 0, "868782")
+        m.block(m.p, 0, floor, wall)
+        m.block(m.p.difference(hall), floor, 5.75, wall)
+        m.block(m.p, 5.75, 9.28, wall, ROOF)
+        for e in edges(m.p):
+            if e.w < 2.6:
+                continue
+            bays = max(1, round(e.w / 4.1))
+            w = e.w / bays
+            # Only the southwest side has open ground below the lower windows.
+            for y in (0, 4.6) if e.s > 0.3 and e.c > 0.6 else (4.6,):
+                if m.lod:
+                    face(m, e, 0.38, e.w - 0.38, y + 1.4, y + 3.4, 0.05, "726f68")
+                    continue
+                for k in range(bays):
+                    m.instance("lab", lambda: unit("lab"), e, (k + 0.5) * w, y, 0, w, 4.6)
+        back = Wall(*f.xy(1.6, -1.5), f.c, f.s)
+        back.box(m, 0, floor + 1.62, 0.04, 13.4, 3.24, 0.1, "4f5f64")
+        for i in range(10 if not m.lod else 0):
+            u = -6.7 + i * 1.489
+            if abs(u + 1.6) > 2.1:
+                back.box(m, u, floor + 1.62, 0.12, 0.07, 3.24, 0.1, "8f9492")
+        f.box(m, 3.4, 5.96, 1.2, 17.6, 0.34, 3.0, "3b3c3a")
+        for u in (-5.2, 0.4, 6, 11.6) if not m.lod else ():
+            m.beam(f.pt(u, 7.4, 0.05), f.pt(u, 6.15, 2.4), 0.07, 0.07, "55575a")
+        entry(m, f, 4, depth=1.3, verified=True, grade=floor)
         return
     m.base(m.p, 4, 1.55)
     skin(m, m.p, 4, 16, 3, "b28e81", "ribbon")
@@ -190,37 +215,6 @@ def labs(m):
         for y in (4.2, 8.2, 12.2):
             e.box(m, e.w / 2, y, 0.4, e.w, 0.36, 1.13, "a08076")
     m.entry()
-
-
-def institute(m):
-    # Three parts of the 105 union. Fit the cafe and front stairs to the
-    # west opening. Neither end of the annex is visible in the same photo.
-    west = m.rect(6.4, 7.58, 23.6, 11.04)
-    old = m.rect(-16.25, 0, 21.7, 25.6)
-    annex = m.rect(10.9, -5.4, 32.6, 15.1)
-    for p in (west, old, annex):
-        m.block(p.difference(m.cut), -8, 0, "9b9a93")
-    skin(m, annex, 0, 12.6, 3, "d9dbd7", "ribbon")
-    m.slab(10.7, 6.6, -12.8, 4.2, 13.2, 1, "9c9e9d")
-    skin(m, old, 0, 16.45, 4, "cfd2cb", "ribbon")
-    drum = geo.Point(m.axis.xy(-16, -12)).buffer(2.34, quad_segs=4)
-    m.block(drum, -7, 17.2, "92a6aa", "c4c6c5")
-    for h in (4, 8, 12, 16):
-        m.block(drum.buffer(0.08), h, h + 0.18, "c7cbca")
-    f = Wall(*m.axis.xy(6.4, 13.1), m.axis.c, m.axis.s)
-    m.block(west.difference(recess(m, f, 7.6, 1.45)).difference(m.cut), 0, 5.2, "809ca0")
-    skin(m, west, 5.2, 25.5, 5, "bcc8c6", "glass", 2.35)
-    f.box(m, 7, 15.3, 0.2, 8.9, 20.3, 0.59, "d7d7ce")
-    for i in range(5):
-        f.box(m, -10.5 + i * 1.9, 14.8, 0.53, 0.77, 22.7, 1.74, "626665")
-        if not m.lod:
-            for k in range(5):
-                f.box(m, 3.2 + i * 1.66, 7.5 + 4 * k, 0.52, 0.63, 2.3, 0.11, "9ba8a9")
-    f.box(m, 0, 4.98, 1.04, 13, 0.48, 4.45, "cdcfc9")
-    f.box(m, -7.8, 0.61, 1.15, 7.4, 1.22, 2.41, "aaa89c")
-    entry(m, f, 6.5, 1.19, 1.16, True, False)
-    if not m.lod:
-        lettering(m, f, "105-2", 6.54, 23.44, 0.56, 0.83, "525754")
 
 
 def museum83(m):
@@ -262,7 +256,7 @@ def dorm_light(shade):
     return m
 
 
-def dormitory(m, p, lo, hi, count, wall, blank=None):
+def dormitory(m, p, lo, hi, count, wall, blank=None, door=None):
     """Small separate windows; 904 to 906 fill some gaps with timber panels."""
     from punched import evenly, row
 
@@ -272,11 +266,18 @@ def dormitory(m, p, lo, hi, count, wall, blank=None):
         if e.w < 3 or (blank and geo.Point(e.xy(e.w / 2)).distance(geo.Point(blank.xy(0))) < 1):
             continue
         spots = evenly(e.w, 3.35, 1.6, margin=0.3)
+        if m.n == "903" and e.s > 0.8:
+            # web-naver-01: the short bay beyond the glazed strip is blank brick.
+            spots = [(u, 1.6) for u in (1.9, 5.2, 8.3, 11.4, 14.5)] if e.w > 12 else []
+            if not spots:
+                continue
+        if m.n == "905" and 10 < e.w < 12 and e.c < -0.8 and e.z < -40:
+            spots = [(1.5, 1.4), (4.6, 1.4)]
         for j in range(0, count, 2 if m.lod else 1):
             y = lo + j * dy
             if m.n in ("900", "902", "903", "905") and not m.lod:
                 for i, (u, w) in enumerate(spots):
-                    if y < 3 and geo.Point(e.xy(u)).distance(geo.Point(m.door)) < 3.6:
+                    if y < 3 and geo.Point(e.xy(u)).distance(geo.Point(door or m.door)) < 3.6:
                         continue
                     shade = (i * 7 + j * 3 + i * j) % 4
                     m.instance(
@@ -376,6 +377,55 @@ def court917(m):
     north.box(m, 0, 3.43, 0.77, 5.15, 0.29, 2.16, IVORY)
 
 
+def strip903(m, e, height):
+    """A recessed-looking brown field over a ledge, and a glazed strip in the corner."""
+    face(m, e, 3.5, 15.6, 7.0, height - 0.1, 0.012, "8d6a55")
+    e.box(m, 9.55, 6.95, 0.08, 12.1, 0.16, 0.24, "d9cbb4")
+    e.box(m, 16.75, height / 2 + 0.2, 0.05, 1.5, height - 0.6, 0.16, "4c6a68")
+    if m.lod:
+        return
+    for j in range(m.count + 1):
+        e.box(m, 16.75, 0.3 + j * 3.14, 0.1, 1.54, 0.7, 0.14, "e2e2dc")
+        e.box(m, 16.75, 1.9 + j * 3.14, 0.12, 1.5, 0.06, 0.1, "33353a")
+    for u in (16.0, 17.5):
+        e.box(m, u, height / 2 + 0.2, 0.12, 0.08, height - 0.6, 0.14, "dfe0da")
+
+
+def balcony():
+    """905/web-naver-01: white slab and cheek on the corner side, dark rail beside it."""
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    white, iron = "e6e3dc", "3f3a36"
+    face(m, e, -1.25, 0.75, 0.14, 2.35, 0.03, "4c4a47")
+    face(m, e, -1.1, -0.35, 0.2, 2.2, 0.05, "55757a")
+    e.box(m, 0, 0.02, 0.72, 3.3, 0.24, 1.44, white)
+    e.box(m, 1.59, 0.64, 0.72, 0.12, 1.0, 1.44, white)
+    e.box(m, 1.1, 0.64, 1.38, 1.0, 1.0, 0.12, white)
+    for y in (0.62, 1.16):
+        e.box(m, -0.5, y, 1.38, 2.2, 0.05, 0.05, iron)
+    e.box(m, -1.6, 1.16, 0.7, 0.05, 0.05, 1.4, iron)
+    for i in range(12):
+        x = -1.6 + i * 0.2
+        face(m, e, x - 0.018, x + 0.018, 0.14, 1.16, 1.4, iron)
+        face(m, e, x + 0.018, x - 0.018, 0.14, 1.16, 1.38, iron)
+    for i in range(6):
+        z = 0.2 + i * 0.2
+        for a, b in ((z - 0.018, z + 0.018), (z + 0.018, z - 0.018)):
+            m.quad((-1.6, 0.14, a), (-1.6, 0.14, b), (-1.6, 1.16, b), (-1.6, 1.16, a), iron)
+    return m
+
+
+def balconies905(m, ground, height):
+    """The end wall whose right return is two bays, a jog and the long court front."""
+    e = min((e for e in edges(m.p) if 10 < e.w < 12), key=lambda e: e.z)
+    for i in range(m.count - 1):
+        y = ground + i * 3.14
+        if m.lod:
+            e.box(m, e.w - 1.68, y + 0.4, 0.72, 3.3, 0.9, 1.44, "bdb8b0")
+        else:
+            m.instance("balcony905", balcony, e, e.w - 1.68, y, 0, 1, 1)
+
+
 def student(m):
     import punched
     from punched import evenly, row
@@ -464,12 +514,14 @@ def student(m):
     height = ground + (m.count - 1) * 3.14
     plain = n in ("900", "902", "903", "905")
     base = m.p.buffer(-1.68 if arcade else 0 if plain else -0.33, join_style=2).difference(m.cut)
-    porch = frontage(m, m.x + m.door[0], m.z + m.door[1], 5)
+    # 903/web-naver-01: the doors stand between the second and third window columns.
+    doorway = (483.06 - m.x, -107.1 - m.z) if n == "903" else m.door
+    porch = frontage(m, m.x + doorway[0], m.z + doorway[1], 5)
     if plain:
         # One brick from the paving up; the doors stand a metre inside the wall.
         base = base.difference(recess(m, porch, 3.7, 1.0))
         m.block(base, -10, 0, "9a7d63")
-        dormitory(m, base, 0, ground, 1, "bb9d7d")
+        dormitory(m, base, 0, ground, 1, "bb9d7d", door=doorway)
     elif arcade:
         # Rendered wall behind the piers, with ordinary windows and steel doors.
         m.block(base, -10, 0, "a99f8d")
@@ -590,7 +642,11 @@ def student(m):
         dormitory(m, p, ground, height, m.count - 1, wall)
         if arcade or plain:
             f = frontage(m, m.x + m.door[0], m.z + m.door[1], 6)
-        stacks = [f] if arcade or plain else []
+        stacks = [f] if arcade or plain and n != "903" else []
+        if n == "903":
+            strip903(m, next(e for e in edges(p) if e.s > 0.8 and e.w > 12), height)
+        if n == "905":
+            balconies905(m, ground, height)
         if n == "906":
             # web-naver-01: a second glazed stack in the re-entrant corner over the
             # court door, and solid white balconies up the end of the north wing.
@@ -618,15 +674,15 @@ def student(m):
                 for t in range(0 if m.lod else 13):
                     f.box(m, -2.95 + t * 0.49, y + 0.62, 1.58, 0.05, 0.92, 0.05, "6d7472")
                 f.box(m, 0, y + 1.1, 1.58, 6.1, 0.08, 0.1, "6d7472")
-    f = frontage(m, m.x + m.door[0], m.z + m.door[1], 5)
-    grade = 0.26 if n == "916" else 0
+    f = frontage(m, m.x + doorway[0], m.z + doorway[1], 5)
+    grade = {"916": 0.26, "903": 0.25}.get(n, 0)
     if plain:
         # web-naver-01 of 900, 902 and 903: white lintel with the number and two
         # small washroom lights beside the opening.
-        entry(m, f, 3.0, depth=0.86, sign=False)
-        f.box(m, 0, 3.22, 0.03, 4.3, 0.56, 0.3, "efeee8")
+        entry(m, f, 3.0, depth=0.86, sign=False, grade=grade, verified=n == "903")
+        f.box(m, 0, 3.22 + grade, 0.03, 4.3, 0.56, 0.3, "efeee8")
         if not m.lod:
-            lettering(m, f, n, 0, 3.22, 0.2, 0.32, "4d7f97")
+            lettering(m, f, n, 0, 3.22 + grade, 0.2, 0.32, "4d7f97")
             e = min(
                 edges(m.p), key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(geo.Point(f.x, f.z))
             )
@@ -867,8 +923,6 @@ def refit(m):
             m.entry()
     elif n in ("139-1", "132"):
         labs(m)
-    elif n == "105":
-        institute(m)
     elif n == "83":
         museum83(m)
     elif n in ("49", "101", "201", "69", "57-1", "113", "943", "946", "950"):
