@@ -277,7 +277,7 @@ for wi, w in enumerate(ways):
             if q.geom_type != 'LineString' or q.length < 1.2: continue
             t = np.arange(0, q.length, 1.0).tolist() + [q.length]; pp = [q.interpolate(a) for a in t]; railing([(a.x, a.y) for a in pp], [hs(L.project(a)) + .08 for a in pp], .92, gap=1.0 if rise / L.length > .2 else 1.8); nst += 1
 up = [code[k] for k in ('side', 'foot', 'ped', 'paved', 'lot', 'road', 'park', 'court', 'sandcourt')]; nr = 0; VN = []
-DZ = unary_union([LineString(m['c']).buffer(m['w'] / 2 + next(w['w'] for w in ways if w['id'] == g[1]) + 1.2, cap_style='square') for g in MERGED for m in ways if m['id'] == g[0]] + [Polygon(p).buffer(.6) for p in NORAIL])  # 찻길 다리 자리: 상판 난간은 따로 만든다
+DZ = unary_union([LineString(m['c']).buffer(m['w'] / 2 + next(w['w'] for w in ways if w['id'] == g[1]) + 1.2, cap_style='square') for g in MERGED for m in ways if m['id'] == g[0]] + [Polygon(p).buffer(.6) for p in NORAIL] + [LineString([a_, b_]).buffer(w_ / 2) for a_, b_, _, _, w_, _ in STEPBR])  # 찻길 다리 자리: 상판 난간은 따로 만든다
 for a1, b1, a2, b2, d, f1, f2 in VQ:
     a1, b1, a2, b2, f1, f2 = map(int, (a1, b1, a2, b2, f1, f2)); hi, lo, fh = (f1, f2, f1) if V[a1, 2] + V[b1, 2] > V[a2, 2] + V[b2, 2] else (f2, f1, f2); A, B = ((a1, b1) if hi == f1 else (a2, b2)); 
     if d > .9 and FC[hi] in up and math.dist(V[A, :2], V[B, :2]) > .3 and FC[lo] != code['stair'] and not DZ.contains(Point(*(V[A, :2] + V[B, :2]) / 2)) and not DOORC.contains(Point(*(V[A, :2] + V[B, :2]) / 2)): railing(V[[A, B], :2], V[[A, B], 2], 1.05, 'metal', 2.0, 2); nr += 1

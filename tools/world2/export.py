@@ -194,7 +194,7 @@ for t, q in sorted(zip(head['models'], MT3), key=lambda v: v[0]['id']):
     for a_, b_, d_, n_, ya, yb_, hc, _ in CUTL:  # 도려낸 자리는 모형이 막지 않는다
         u_ = (cx_ - a_[0]) * d_[0] + (cz_ - a_[1]) * d_[1]; v_ = abs((cx_ - a_[0]) * -d_[1] + (cz_ - a_[1]) * d_[0]); occ[(u_ > -.3) & (u_ < math.dist(a_, b_) + .3) & (v_ < math.hypot(*n_) - .3)] = 0
     ok, hit = nav.walkable(occ, lev, nl, seed, yb, W_, D_); base_ = np.where(ng > 0, np.where(np.arange(8)[None, None] < ng[:, :, None], lev, -1e9).max(2), np.nan); n0 = len(NAV)
-    ix0, iz0 = int(round((x0 - X0) / CS)), int(round((z0 - Z0) / CS)); has = hit.any(2); same = ~ins & (ng > 0) & (hit.sum(2) == 1) & (np.abs(np.where(hit, lev, 0).sum(2) - base_) < .03); water_ = ~ins & (ng == 0)
+    ix0, iz0 = int(round((x0 - X0) / CS)), int(round((z0 - Z0) / CS)); has = hit.any(2); rim_ = __import__("scipy.ndimage", fromlist=["x"]).binary_dilation(ins & has, np.ones((3, 3))); same = ~ins & ~rim_ & (ng > 0) & (hit.sum(2) == 1) & (np.abs(np.where(hit, lev, 0).sum(2) - base_) < .03); water_ = ~ins & (ng == 0)
     for i, k_ in np.argwhere(same): key_ = (iz0 + int(k_), ix0 + int(i)); FREE.add(key_); NAV.pop(key_, None)
     for i, k_ in np.argwhere((ins & has) | (~ins & ~same & ~water_)):
         key_ = (iz0 + int(k_), ix0 + int(i))

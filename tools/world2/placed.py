@@ -132,7 +132,10 @@ for s in (sx - r_['w'] / 2 - 1.0, sx + r_['w'] / 2 + 1.0, sx - r_['w'] / 2 - 11,
     if not 1.5 < s < L_ - 1.5 or solidp.distance(Point(at(s, 0, 0)[::2])) < .8: continue
     for o in (-hw + .28, hw - .28): q = at(s, o, 0); beam((q[0], float(gf(q[0], q[2])) - .5, q[2]), (q[0], yb, q[2]), .55, .7, code['deck'], (n[0], 0, n[1]))
     beam(at(s, -hw, yb - .22), at(s, hw, yb - .22), .55, .45, code['deck']); DECK.append(LineString([at(s, -hw, 0)[::2], at(s, hw, 0)[::2]]).buffer(.4))
-quad(at(0, -hw + .2, yb + .512), at(L_, -hw + .2, yb + .512), at(L_, hw - .2, yb + .512), at(0, hw - .2, yb + .512), code['side']); quad(at(0, hw - .2, yb + .512), at(L_, hw - .2, yb + .512), at(L_, -hw + .2, yb + .512), at(0, -hw + .2, yb + .512), code['side'])  # 다리 바닥 타일(사진)
+quad(at(0, -hw + .2, yb + .512), at(L_, -hw + .2, yb + .512), at(L_, hw - .2, yb + .512), at(0, hw - .2, yb + .512), code['deck'])
+_f = lambda s0, s1, o0, o1, k, c: quad(at(s0, o0, yb + k), at(s1, o0, yb + k), at(s1, o1, yb + k), at(s0, o1, yb + k), code[c])  # 흰 타일과 줄눈, 양옆 붉은 줄(사진 035/web-google-02)
+[_f(0, L_, s_ * (hw - .72) - .14, s_ * (hw - .72) + .14, .522, 'redpave') for s_ in (-1, 1)]; [_f(s_, s_ + .03, -hw + .2, hw - .2, .526, 'dark') for s_ in np.arange(.3, L_, .36)]; [_f(0, L_, o_, o_ + .025, .526, 'dark') for o_ in np.arange(-hw + .5, hw - .3, .33)]
+quad(at(0, hw - .2, yb + .512), at(L_, hw - .2, yb + .512), at(L_, -hw + .2, yb + .512), at(0, -hw + .2, yb + .512), code['side'])  # 다리 바닥 타일(사진)
 log('concrete bridge', yb)
 # 줄무늬 길
 for w in ways:
@@ -166,7 +169,7 @@ _cp = Polygon(COURT).difference(unary_union([LineString(w['c']).buffer(w['w'] / 
 flatdec(unary_union([box(-90, z, -60, z + .4) for z in np.arange(445.4, 484, 6)] + [box(x, 439, x + .4, 486) for x in np.arange(-86.2, -61, 5.2)]).intersection(_cp).difference(_sq), YC + .012, 'greystone'); flatdec(_sq, YC + .014, 'darkstone')
 for x, z in [(x_ + 2.6, z_) for x_, z_ in TREE34[:9]] + [(-75.6, 466.5), (-80.8, 466.5)]:  # 긴 의자
     beam((x, YC + .44, z - 1), (x, YC + .44, z + 1), .46, .07, code['wood_deck']); [beam((x, YC, z + s_), (x, YC + .41, z + s_), .4, .1, code['dark'], (0, 0, 1)) for s_ in (-.75, .75)]; CARS_ = globals().setdefault('BENCH15', []); CARS_.append(box(x - .3, z - 1.05, x + .3, z + 1.05))
-_top = unary_union([Polygon(p) for p, y in TIMBER if y == 178.6]); _band = [(1.7, 'lot'), (.4, 'sand'), (1.2, 'redpave'), (.4, 'sand'), (.9, 'lot'), (.55, 'redpave'), (.3, 'sand'), (.8, 'lot')]; _pl = LineString(PATH300); _z = 990.; _b = collections.defaultdict(list); i_ = 0
+_top = unary_union([Polygon(p) for p, y in TIMBER if y == 178.6] + [Polygon(_g300)]); _band = [(1.7, 'lot'), (.4, 'sand'), (1.2, 'redpave'), (.4, 'sand'), (.9, 'lot'), (.55, 'redpave'), (.3, 'sand'), (.8, 'lot')]; _pl = LineString(PATH300); _z = 990.; _b = collections.defaultdict(list); i_ = 0
 while _z < 1022: w_, c_ = _band[i_ % 8]; _b[c_].append(box(30, _z, 60, _z + w_)); _z += w_; i_ += 1
 for c_, g in _b.items(): flatdec(unary_union(g).intersection(_top), 178.615, c_)
 _s = _pl.project(Point(39.4, 1017.6)) - 3; _b = collections.defaultdict(list); _hold = _pl.buffer(2.75, cap_style='flat').difference(unary_union([_top, solidp, LY['road']])); _rest = _hold
@@ -624,7 +627,7 @@ HEDGE_T = np.vstack([HEDGE_T, PLANT])
 import nav as nav_
 _m = next(b for b in json.load(open(OUT + 'buildings/manifest.json')) if b['id'] == 'way-167663930'); _t = np.asarray(nav_.triangles(OUT + 'buildings/' + _m['file'])).reshape(-1, 3, 3) + [_m['origin']['x'], 0, _m['origin']['z']]; W0, UE = np.array([-18.63, -560.42]), np.array([.9895, .1449]); UN = np.array([.1449, -.9895])
 _q = W0 + UE * 2 - UN * 1.0; _c = _t.mean(1); _n = np.abs(np.cross(_t[:, 1] - _t[:, 0], _t[:, 2] - _t[:, 0])); _f = [k for k in np.where((_n[:, 1] > .9 * np.linalg.norm(_n, axis=1)) & (_c[:, 1] > 2.5) & (_c[:, 1] < 7.5))[0] if Polygon(_t[k][:, [0, 2]]).buffer(.05).contains(Point(_q))]
-NAVX = []
+NAVX = [(x_, S_['y'], z_) for S_ in SLABS if S_.get('nav') for t_ in shapely.constrained_delaunay_triangles(Polygon(S_['p'])).geoms for x_, z_ in np.array(t_.exterior.coords)[:3]]
 def tread(p, y, th): plate(p, y, th, code['stair']); q = [(a[0], y, a[1]) for a in p]; NAVX.extend([q[0], q[1], q[2], q[0], q[2], q[3]])  # 걷기 격자에도 넣는다
 if _f:
     at = lambda s, d: tuple(W0 + UE * s + UN * d); y0 = 85.89; tread([at(-.1, 0), at(4.1, 0), at(4.1, 1.85), at(-.1, 1.85)], y0, .28); g_ = gf(*at(15.4, .9)); n_ = int(round((y0 - g_) / .165)); rs = (y0 - g_) / n_; s_ = 4.1; ys = [y0]; ss = [4.1]

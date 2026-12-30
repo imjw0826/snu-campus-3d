@@ -165,7 +165,7 @@ trail = clean(unary_union([trail] + [Polygon(p).buffer(0) for p in SOIL]).differ
 park = clean(area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way' and 'building' not in t).difference(unary_union([cor, bu_out])))
 pitch = {k: area(lambda t, e, k=k: t.get('leisure') == 'pitch' and e['id'] not in NOPITCH and KIND(t, e) == k) for k in ('turf', 'sand', 'court')}
 pitch['turf'] = pitch['turf'].difference(ST_APRON.buffer(4)).union(ST_FIELD); pitch['tartan'] = ST_TRACK; pitch['sand'] = pitch['sand'].difference(ST_APRON).union(ST_SAND); pitch['court'] = pitch['court'].difference(ST_APRON.buffer(1)).union(oval(ST_R).difference(unary_union([ST_FIELD, ST_TRACK, ST_SAND]))); park = clean(unary_union([park, ST_APRON.difference(unary_union([cor, bu_out]))]))
-park = clean(unary_union([park.difference(ST_APRON)] + [Polygon(p).buffer(0).difference(unary_union([cor, bu_out])) for p in PARKS])); trail = clean(unary_union([trail, ST_APRON.difference(unary_union([cor, bu_out, pitch['turf'], pitch['tartan'], pitch['sand'], pitch['court']]))]))
+park = clean(unary_union([park.difference(ST_APRON)] + [Polygon(p).buffer(0).difference(unary_union([cor, bu_out])) for p in PARKS]).difference(Polygon(NOLOT15).buffer(.8))); trail = clean(unary_union([trail, ST_APRON.difference(unary_union([cor, bu_out, pitch['turf'], pitch['tartan'], pitch['sand'], pitch['court']]))]))
 sand = unary_union([area(lambda t, e: t.get('natural') == 'sand')] + [Polygon(p) for p in SAND])
 occupied = unary_union([cor, bu_out, water, stream, trail])
 layers = collections.OrderedDict(road=road, stair=stair, side=side, ped=ped, foot=foot, water=water, stream=stream, trail=trail)
