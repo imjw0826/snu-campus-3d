@@ -236,7 +236,7 @@ for g in getattr(free3, 'geoms', [free3]):
     for i in range(-R, R + 1):
         for j in range(-R, R + 1):
             c = c0 + u * i * 11.5 + v * j * 11.5
-            if not g.contains(Point(c)): continue
+            if not g.contains(Point(c)) or any(Polygon(q_).buffer(1).contains(Point(c)) for q_ in CLEAR): continue
             wide = g.contains(Point(c).buffer(2.4)); hu, hv = (2.6, 1.15) if wide else (.8, .8); P2 = lambda s, t: tuple(c + u * s + v * t); q = [P2(s * hu, t * hv) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; ys = [gf(*p) for p in q]
             if max(ys) - min(ys) > .7: continue
             top = max(ys) + .42; at = lambda s, t, y: (P2(s, t)[0], y, P2(s, t)[1])
