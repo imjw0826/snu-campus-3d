@@ -49,7 +49,6 @@ for x, z, main, i in c['features']['entrance']: ent.setdefault(str(i), []).appen
 man = OUT + 'buildings/manifest.json'; nid = lambda i: i.replace('way-', '').replace('relation-', 'r'); man = {nid(m['id']): m for m in json.load(open(man))} if os.path.exists(man) else {}
 cor = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved', 'lot')]); PT, CT_, NT, AT, KT = [], [], [], [], []; nskirt = 0
 from shapely.ops import nearest_points
-PADY = {n_: y_ + .02 for _, y_, n_ in net['pads']}
 for n, b in enumerate(net['buildings']):
     p = b['poly']; 
     if not isinstance(p, Polygon): p = max(p.geoms, key=lambda q: q.area)
@@ -59,7 +58,7 @@ for n, b in enumerate(net['buildings']):
     else: q = nearest_points(p.exterior, cor)[0]; e = (q.x, q.y)
     ring = np.array(p.exterior.coords)[:-1]; q = p.exterior.interpolate(p.exterior.project(Point(e))); d = np.array([q.x - cen.x, q.y - cen.y]); out = p.buffer(1.6).exterior; o = out.interpolate(out.project(q)); y = float(gf(o.x, o.y)[0])
     if b['id'] in LEVEL: y = LEVEL[b['id']][0]
-    y = DATUM.get(b['id'], PADY.get(b['number'], y) if man.get(b['id'], {}).get('doors') else y)  # 사진으로 확인한 문이 있으면 문 앞마당에 문턱을 맞춘다
+    y = net['floory'].get(b['id'], y)  # 문 앞 참과 같은 바닥 높이
     per = p.buffer(1.4).exterior; gy = gf(*np.array([per.interpolate(s).coords[0] for s in np.arange(0, per.length, 2)]).T)
     head['buildings'].append(dict(id=b['id'], name=b['name'], number=b['number'], parent=b['parent'], h=round(b['h'], 1), y=round(y, 2), c=[round(cen.x, 2), round(cen.y, 2)], e=[round(e[0], 2), round(e[1], 2)], g=[round(float(gy.min()), 1), round(float(gy.max()), 1)], ring=[[round(float(a), 2), round(float(q), 2)] for a, q in ring], file=man[b['id']]['file'] if b['id'] in man else None))
     if b['id'] not in man: continue
@@ -206,9 +205,39 @@ print('nav cells', len(NAV), 'levels', np.bincount([len(v) for v in NAV.values()
 START = starts(json.load(open(OUT + 'buildings/manifest.json')), net['buildings'])
 # 걷기 시작점: 문이 보이고, 찻길이 아니고, 사이에 건물이나 나무가 없는 자리를 고른다
 LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park', 'lot')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; T = np.load(R + 'trees.npz')['T']; tall = T[~np.isin(T[:, 4], (4, 5))]; tree_ = cKDTree(tall[:, [0, 2]]); rail_ = shapely.STRtree([shapely.LineString(r_) for r_ in pickle.load(open(W + 'rails.pkl', 'rb'))]); car_ = shapely.STRtree([q for q in map(shapely.Polygon, pickle.load(open(W + 'cars.pkl', 'rb'))) if q.area > 5]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)
+# 도착 시선: 사람 눈높이의 모형 단면. 기둥·옆벽·난간에 가리지 않고 문이 마주 보이는 자리를 고른다
+from shapely.geometry import LineString
+MID = {t['id'].replace('way-', '').replace('relation-', 'r'): i for i, t in enumerate(head['models'])}
+def cut_(i, y):  # 높이 y에서 모형을 자른 선
+    q = MT3[i]; q = q[(q[:, :, 1].min(1) < y) & (q[:, :, 1].max(1) > y)]; r = []
+    for a, b in ((0, 1), (1, 2), (2, 0)): d = q[:, b, 1] - q[:, a, 1]; f = np.where(abs(d) > 1e-9, (y - q[:, a, 1]) / np.where(abs(d) > 1e-9, d, 1), -1); ok = (f >= 0) & (f <= 1); r.append((ok, q[:, a][:, [0, 2]] + (q[:, b] - q[:, a])[:, [0, 2]] * f[:, None]))
+    out = []
+    for k in range(len(q)):
+        v = [p[k] for ok, p in r if ok[k]]
+        if len(v) > 1 and math.dist(v[0], v[1]) > .02: out.append(LineString([v[0], v[1]]))
+    return shapely.STRtree(out)
+def arrive(b_, e, want):
+    i = MID.get(b_['id']); D = [(p, n, net['floory'][b_['id']] + s) for p, n, s in net['doors'].get(b_['id'], [])] if b_['id'] in net['floory'] else []
+    D = [(p, n, y) for p, n, y in D if abs(float(gf(*(p + n * 1.5))[0]) - y) < 1.3]
+    if i is None or not D: return None
+    p, n, y = min(D, key=lambda d: math.dist(d[0], e)); t = np.array([-n[1], n[0]])
+    if want and math.dist(p, e) > 6: return None
+    near_ = [j for j in mb_.query(Point(*(p + n * 9)).buffer(12)) if j == i or MT3[j][:, :, 1].min() < y + 1.6]; cuts = [cut_(j, y + v) for j in near_ for v in (.7, 1.5)]; best = None; gy = float(gf(*(p + n * 1.5))[0])  # 이웃 건물 벽도 시선을 막는다
+    def hid(a, c): L = LineString([a, c]); return any(len(k.query(L, predicate='intersects')) for k in cuts)
+    for R_ in np.arange(6, 19, 1.):
+        for a in np.radians(np.arange(-60, 61, 7.5)):
+            d = n * np.cos(a) + t * np.sin(a); q = p + d * R_
+            if NAV.get((int((q[1] - Z0) / CS), int((q[0] - X0) / CS)), (0,)) == () or shapely.contains_xy(solid_, *q): continue
+            aim = [p + n * .35 + t * u for u in (-.55, 0, .55)]; L = LineString([q, p + n * .5]); c = abs(R_ - 9) * .5 + abs(a) * 5 + 12 * sum(hid(q, k) for k in aim) + 14 * shapely.contains_xy(road_, *q) + 7 * (not shapely.contains_xy(pave_, *q)) + abs(float(gf(*q)[0]) - gy) * 2.5 + 9 * bool(len(car_.query(L.buffer(.7), predicate='intersects'))) + 7 * bool(len(rail_.query(L.buffer(.35), predicate='intersects'))) + 5 * shapely.contains_xy(stair_, *q) + 20 * (float(np.ptp(gf(q[0] + np.array([0, 1.2, -1.2, 0, 0]), q[1] + np.array([0, 0, 0, 1.2, -1.2])))) > .9)
+            for j in tree_.query_ball_point((q + p) / 2, R_ / 2 + 4): g = tall[j, [0, 2]]; s_ = np.clip((g - q) @ (p - q) / R_**2, 0, 1); w_ = np.hypot(*(q + (p - q) * s_ - g)); r_ = tall[j, 3] * .33 + .5; c += 9 * max(0, 1 - w_ / r_) + (8 if np.hypot(*(q - g)) < r_ + .6 else 0)
+            if best is None or c < best[0]: best = (c, q, p)
+    return best
+seen_ = []
 for b_, h_ in zip(net['buildings'], head['buildings']):
     if b_['id'] in OPEN or not b_['number']: continue
     if b_['number'] in START: h_['w'] = [float(v) for q in START[b_['number']] for v in q]; continue
+    e = np.array(ENTRY[b_['number']][0] if b_['number'] in ENTRY else h_['e'], float); got = arrive(b_, e, b_['number'] in ENTRY)
+    if got and got[0] < 24: h_['w'] = [round(float(v), 1) for v in (*got[1], *got[2])]; seen_.append(b_['number']); continue
     e = np.array(ENTRY[b_['number']][0] if b_['number'] in ENTRY else h_['e'], float); q = b_['poly'].exterior if hasattr(b_['poly'], 'exterior') else max(b_['poly'].geoms, key=lambda g: g.area).exterior; f = q.interpolate(q.project(Point(e))); ff = np.array([f.x, f.y]); j = q.project(f); t = np.array(q.interpolate((j + .3) % q.length).coords[0]) - np.array(q.interpolate((j - .3) % q.length).coords[0]); nrm = np.array([t[1], -t[0]]) / (np.hypot(*t) + 1e-9)
     if b_['poly'].buffer(.01).contains(Point(ff + nrm * .5)): nrm = -nrm
     if b_['number'] in ENTRY and ENTRY[b_['number']][1]: d = np.array(ENTRY[b_['number']][1]) - e; nrm = d / np.hypot(*d); ff = np.array(ENTRY[b_['number']][1], float)
@@ -226,7 +255,7 @@ for b_, h_ in zip(net['buildings'], head['buildings']):
                 if best is None or c < best[0]: best = (c, p)
     if best: h_['w'] = [round(float(v), 1) for v in (*best[1], *e)]
     else: print('no start', b_['number'])
-ks = sorted(NAV); runs = []; cnt = []; hs_ = []; pv = 0
+print('문을 보고 도착', len(seen_)); ks = sorted(NAV); runs = []; cnt = []; hs_ = []; pv = 0
 for k_ in ks:
     if runs and runs[-1][0] == k_[0] and runs[-1][1] + runs[-1][2] == k_[1]: runs[-1][2] += 1
     else: runs.append([*k_, 1])

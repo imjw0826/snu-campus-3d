@@ -1,5 +1,5 @@
 // raw.bin + head.json → dist/world2/world.bin (meshopt 정점·색인 압축 + gzip)
-import fs from 'fs'; import os from 'os'; import zlib from 'zlib';
+import fs from 'fs'; import os from 'os'; import { execFileSync } from 'child_process';
 import { MeshoptEncoder as E } from 'meshoptimizer/encoder'; import { MeshoptSimplifier as S } from 'meshoptimizer/simplifier';
 await E.ready; await S.ready;
 const W = process.env.W2_WORK || os.homedir() + '/snu-w2-work', R = W + '/out/', raw = fs.readFileSync(R + 'raw.bin'), H = JSON.parse(fs.readFileSync(R + 'head.json')), out = []; let at = 0;
@@ -20,5 +20,6 @@ H.beams = H.beams.map(t => { const a = enc(new Uint8Array(raw.subarray(t.at, t.a
 H.trees = H.trees.map(t => { const a = enc(new Uint8Array(raw.subarray(t.at, t.at + t.n * 8)), t.n, 8); return { o: t.o, n: t.n, sh: t.sh, max: t.max, vo: push(a), vl: a.length }; });
 for (const [k, b] of [['runs', 2], ['cnt', 1], ['h', 2]]) { const [o, n] = H.nav[k]; H.nav[k] = [push(new Uint8Array(raw.subarray(o, o + n * b))), n]; }
 const head = Buffer.from(JSON.stringify(H)), pad = (4 - (head.length + 4) % 4) % 4, len = Buffer.alloc(4); len.writeUInt32LE(head.length + pad);
-const all = zlib.gzipSync(Buffer.concat([len, head, Buffer.alloc(pad, 32), ...out.map(u => Buffer.from(u.buffer, u.byteOffset, u.length))]), { level: 9 });
+const flat = Buffer.concat([len, head, Buffer.alloc(pad, 32), ...out.map(u => Buffer.from(u.buffer, u.byteOffset, u.length))]);
+const PY = process.env.W2_PY || os.homedir() + '/snu-w2-work/v/bin/python', all = execFileSync(PY, ['-c', 'import sys, deflate; sys.stdout.buffer.write(deflate.gzip_compress(sys.stdin.buffer.read(), 12))'], { input: flat, maxBuffer: 1 << 28 }); // 같은 gzip 형식을 더 작게 누른다(파이썬 deflate)
 fs.writeFileSync(new URL('../../dist/world2/world.bin', import.meta.url), all); console.log('tris', tris, 'verts', verts, 'raw KB', at >> 10, 'gz KB', all.length >> 10);

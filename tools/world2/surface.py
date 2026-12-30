@@ -16,7 +16,7 @@ net = pickle.load(open(W + 'net.pkl', 'rb')); ways, BLD = net['ways'], net['buil
 dem = np.load(W + 'dem.npz'); H0 = dem['H']; ST0 = 2.5; hx0, hz0 = float(dem['x0']), float(dem['z0'])
 base = lambda x, z: map_coordinates(H0, [(np.asarray(z) - hz0) / ST0, (np.asarray(x) - hx0) / ST0], order=1, mode='nearest')
 for f_ in ('observed.py', 'observed_surface.py'): exec(open(os.path.dirname(os.path.abspath(__file__)) + '/' + f_).read().replace('WIDTH.update({', 'WIDTH = dict({'))
-TIERS += [(p, w_[4], 'retain') for p, w_ in zip(WELLP, WELL)] + [(p, y, 'timber') for p, y in TIMBER] + [(p, y, 'grass') for p, y in PLANT] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND]; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads']]
+TIERS += [(p, w_[4], 'retain') for p, w_ in zip(WELLP, WELL)] + [(p, y, 'timber') for p, y in TIMBER] + [(p, y, 'grass') for p, y in PLANT] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND]; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads'] + net['aprons']]
 FLATP = [(Polygon(p).buffer(0), y) for _, p, y in FLAT]; TIERP = [(Polygon(p).buffer(0), y) for p, y, _ in TIERS]; LAWNP = [(Polygon(p).buffer(0), *q) for p, *q in LAWNS]
 region = box(X0, Z0, X1, Z1)
 polys = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > .02] if not g.is_empty else []
@@ -85,7 +85,7 @@ for w in cars:  # 막다른 찻길의 끝은 반원이 아니라 반듯하게 �
         if ends_[n] > 1 or not region.contains(Point(w['c'][e])): continue
         p = np.array(w['c'][e]); d = p - np.array(w['c'][1 if e == 0 else -2]); d /= np.hypot(*d) + 1e-9; m_ = np.array([-d[1], d[0]]); r = w['w'] / 2 + .3; round_.append(Polygon([p + m_ * r, p + m_ * r + d * r * 1.2, p - m_ * r + d * r * 1.2, p - m_ * r]))
         if n in walkn: bollard += [(p + d * .45 + m_ * o).tolist() for o in np.arange(-w['w'] / 2 + .5, w['w'] / 2, 1.6)]
-road = unary_union([line(w) for w in cars]).difference(unary_union(round_)); road = unary_union([road] + [Polygon(p).buffer(0) for p in JUNCTION]); road = level(road, road.buffer(3.2, quad_segs=6).buffer(-3.2, quad_segs=6)).difference(solid).difference(unary_union([Polygon(p).buffer(0) for p in ISLES]))
+road = unary_union([line(w) for w in cars]).difference(unary_union(round_)); road = unary_union([road] + [Polygon(p).buffer(0) for p in JUNCTION]); road = level(road, road.buffer(3.2, quad_segs=6).buffer(-3.2, quad_segs=6)).difference(solid).difference(unary_union([Polygon(p).buffer(0) for p in ISLES] + [Polygon(p).buffer(0) for p, _, _ in net['aprons']]))  # 문 앞 참은 차도에서 뗀다
 road = clean(unary_union([q for q in polys(road) if q.area > 12]))
 steps = [w for w in ground_ways if w['type'] == 'steps']
 # 계단 규칙: 계단은 제 폭을 온전히 가진다. 옆길과 만나는 자리는 폭 전체가 평평한 참이 되고, 찻길이나 길 끝과 겹치는 자리는 디딤판을 물려 참으로 받는다
