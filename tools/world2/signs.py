@@ -7,6 +7,7 @@ import nav
 net = pickle.load(open(W + 'net.pkl', 'rb')); LD = pickle.load(open(W + 'layers.pkl', 'rb')); man = {m['id'].replace('way-', '').replace('relation-', 'r'): m for m in json.load(open(OUT + 'buildings/manifest.json'))}
 way = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved')]); shapely.prepare(way); solid = LD['solid']; shapely.prepare(solid)
 SKIP = {'252', '253', '254', 'gate', '301', '30-2', '125-2'}  # 연결동과, 모형에 숫자가 이미 있는 동
+ONESIGN = {'331': (-1, 0)}  # 한 면에만 붙이는 동
 out = []; none = []
 import multiprocessing as mp
 def one(b):
@@ -49,6 +50,7 @@ def place(b, mx, my, gmax):
                         if np.ptp(cc[i].mean(1)) > .2: continue
                         P = u + t * s0 + nn * (q.max() + .3); far = [P + nn * r for r in (3, 8, 16, 26)]; blocked = solid.intersects(LineString([P + nn * .5, P + nn * 12])); reach = min((r for r, z in zip((3, 8, 16, 26), far) if shapely.dwithin(way, Point(z), 2.5)), default=60)
                         sc = dn * .55 + gl * 30 + e * .35 + (8 if blocked else 0) + reach * .12 + 9 * bool(((FS.max(1) > s0 - w / 2) & (FS.min(1) < s0 + w / 2) & (FY.max(1) > yc - H / 2 - .45 * FD) & (FY.min(1) < yc + H / 2)).any()) - 2.2 * float(nn @ (ent - c0)) / (np.linalg.norm(ent - c0) + 1) + (1.25 - H) * 5 - min(L, 14) * .05 * (L < 26); cand.append((sc, float(P[0] - nn[0] * .3), yc, float(P[1] - nn[1] * .3), nn.tolist(), H, float(col.mean()), gl > .5)); break
+    if num in ONESIGN: cand = [q for q in cand if np.dot(q[4], ONESIGN[num]) > .7]
     cand.sort(key=lambda q: q[0]); res = []
     for q in cand:
         if len(res) < 2 and all(np.dot(q[4], r[4]) < .5 for r in res) and (not res or q[0] < res[0][0] + 7) and not (q[7] and res): res.append(q)

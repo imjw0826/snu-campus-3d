@@ -23,8 +23,12 @@ def model(m, y):
     def acc(i): a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; k = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]; d = np.dtype({5121: 'u1', 5122: '<i2', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[a['componentType']]); st = v.get('byteStride', d.itemsize * k); o = v.get('byteOffset', 0) + a.get('byteOffset', 0); return np.lib.stride_tricks.as_strided(np.frombuffer(B, d, offset=o, count=st * (a['count'] - 1) // d.itemsize + k), (a['count'], k), (st, d.itemsize))
     for nd in j['nodes']:
         if 'mesh' not in nd: continue
-        assert 'extensions' not in nd and 'matrix' not in nd; sc = np.array(nd.get('scale', [1, 1, 1])); tr = np.array(nd.get('translation', [0, 0, 0]))
-        for p in j['meshes'][nd['mesh']]['primitives']: I = acc(p['indices']).ravel(); Ps.append((acc(p['attributes']['POSITION']) * sc + tr)[I]); Cs.append(acc(p['attributes']['COLOR_0'])[I])
+        assert 'matrix' not in nd and set(nd.get('extensions', ())) <= {'EXT_mesh_gpu_instancing'}; sc = np.array(nd.get('scale', [1, 1, 1])); tr = np.array(nd.get('translation', [0, 0, 0]))
+        for p in j['meshes'][nd['mesh']]['primitives']:
+            I = acc(p['indices']).ravel(); q = acc(p['attributes']['POSITION'])[I]; c_ = acc(p['attributes']['COLOR_0'])[I]
+            if 'extensions' not in nd: Ps.append(q * sc + tr); Cs.append(c_); continue
+            at_ = nd['extensions']['EXT_mesh_gpu_instancing']['attributes']  # 되풀이되는 부재는 자리마다 펼친다
+            for t_, r_, s_ in zip(*(acc(at_[k]).astype(float) for k in ('TRANSLATION', 'ROTATION', 'SCALE'))): v = q * s_; u_ = r_[:3]; w_ = 2 * np.cross(u_, v); Ps.append((v + r_[3] * w_ + np.cross(u_, w_) + t_) * sc + tr); Cs.append(c_)
     P, C = np.concatenate(Ps), np.concatenate(Cs); LOD[m['id']] = (P, C); C = piers(m, P, C); o = np.floor(P.min(0)); s = .005 if (P - o).max() < 320 else .01; a = np.zeros((len(P), 6), '<u2'); a[:, :3] = np.round((P - o) / s); q = a.view('u1').reshape(-1, 12); q[:, 8:12] = C; at = blob.tell(); blob.write(q.tobytes())
     return dict(id=m['id'], file=m['file'], name=m['name'], x=m['origin']['x'], y=round(y, 2), z=m['origin']['z'], o=o.tolist(), s=s, n=len(P), at=at, min=P.min(0).round(1).tolist(), max=P.max(0).round(1).tolist())
 WIDTH = {}; exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read()); head = dict(models=[], code=code, region=[X0, X1, Z0, Z1], tiles=[], paint=[], temp=[], buildings=[]); blob = open(R + 'raw.bin', 'wb'); 
@@ -133,7 +137,7 @@ for n, p in enumerate(sorted(getattr(LD['solid'], 'geoms', [LD['solid']]), key=c
             l = math.dist(A, B) + 1e-9; n3 = ((B[1] - A[1]) / l, 0, -(B[0] - A[0]) / l); PT += [(A[0], hv[A] - .05, A[1]), (B[0], hv[B] - .05, B[1]), (B[0], hm[B], B[1]), (A[0], hv[A] - .05, A[1]), (B[0], hm[B], B[1]), (A[0], hm[A], A[1])]; NT += [n3] * 6; CT_ += [code['retain']] * 6; AT += [.7] * 6; KT += [cell(p)] * 6
     q = Polygon(rings[0], [r for r in rings[1:] if len(r) > 2]); q = q if q.is_valid else shapely.make_valid(q); hk = np.array(list(hv)); hz = np.array(list(hv.values()))
     for t in shapely.constrained_delaunay_triangles(q).geoms:
-        v = [(x, float(hz[np.hypot(*(hk - (x, z)).T).argmin()]) - .01, z) for x, z in t.exterior.coords[:3]]; m_ = np.cross(np.subtract(v[1], v[0]), np.subtract(v[2], v[0])); m_ = m_ * (1 if m_[1] > 0 else -1) / (np.linalg.norm(m_) + 1e-12); hill = m_[1] < .955 and t.area > .15; PT += v; NT += [tuple(m_) if hill else (0, 1, 0)] * 3; CT_ += [code['grass' if hill else 'deck']] * 3; AT += [.6] * 3; KT += [cell(p)] * 3; nf += 1
+        v = [(x, float(hz[np.hypot(*(hk - (x, z)).T).argmin()]) - .01, z) for x, z in t.exterior.coords[:3]]; m_ = np.cross(np.subtract(v[1], v[0]), np.subtract(v[2], v[0])); m_ = m_ * (1 if m_[1] > 0 else -1) / (np.linalg.norm(m_) + 1e-12); hill = m_[1] < .955 and t.area > .15 and np.ptp([q_[1] for q_ in v]) > .5; PT += v; NT += [tuple(m_) if hill else (0, 1, 0)] * 3; CT_ += [code['grass' if hill else 'deck']] * 3; AT += [.6] * 3; KT += [cell(p)] * 3; nf += 1
     fl[n] = q.area / p.area
     if abs(fl[n] - 1) > .02: print('floor area', round(fl[n], 3), round(p.area), p.centroid.coords[0], len(rings[0]), len(p.exterior.coords))
 # 도려낸 통로: 모형 벽을 뚫은 자리에 옆벽과 천장, 문틀을 세운다. 앱은 cuts 상자 안의 모형 면을 그리지 않는다
