@@ -77,7 +77,7 @@ vec3 leaves_( vec3 col, vec2 p, float amt ) { if ( amt < .003 ) return col; for 
 vec3 wN, bw; vec4 nrX = vec4( .5 ), nrZ = vec4( .5 ); float gRough; vec3 gNtex; bool isWater; vec3 gFar = vec3( 0. );`)
       .replace('#include <map_fragment>', `
 int ci = int( vC + .5 ); vec4 ta = uA[ ci ], tb = uB[ ci ]; wN = normalize( vNw ) * ( gl_FrontFacing ? 1. : -1. ); bool up = abs( wN.y ) > .55; float dist = length( vW - cameraPosition ); isWater = ci == ${code.water ?? 99};
-vec3 px = dFdx( vW ), py = dFdy( vW ); bool soft = uTwice[ ci ] > .5; vec2 uv = up ? vW.xz : vec2( dot( vW.xz, normalize( vec2( -wN.z, wN.x ) + 1e-5 ) ), vW.y ), sx = vec2( vW.z, -vW.y ), sz = vec2( vW.x, -vW.y );
+vec3 px = dFdx( vW ), py = dFdy( vW ); bool soft = uTwice[ ci ] > .5; float wa = up ? 0. : floor( atan( wN.z, wN.x + 1e-5 ) / .3927 + .5 ) * .3927; vec2 uv = up ? vW.xz : vec2( dot( vW.xz, vec2( -sin( wa ), cos( wa ) ) ), vW.y ), sx = vec2( vW.z, -vW.y ), sz = vec2( vW.x, -vW.y );
 vec3 al; vec4 nr; bw = vec3( 0., 1., 0. );
 if ( soft && abs( wN.y ) < .93 && dist < 420. ) { bw = abs( wN ); bw *= bw; bw *= bw; bw /= bw.x + bw.y + bw.z; al = vec3( 0. ); nr = vec4( 0. );
   if ( bw.y > .02 ) { al += textureGrad( tA, vec3( vW.xz * ta.w, tb.x ), px.xz * ta.w, py.xz * ta.w ).rgb * bw.y; nr += textureGrad( tB, vec3( vW.xz * ta.w, tb.x ), px.xz * ta.w, py.xz * ta.w ) * bw.y; } else nr.gb += .5 * bw.y;

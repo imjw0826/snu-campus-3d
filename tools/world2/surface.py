@@ -227,6 +227,7 @@ for wi, w in enumerate(ways):
         for v in np.split(np.array(in_), np.flatnonzero(np.diff(in_) > .45) + 1) if in_ else []:
             if len(v) >= 4: u0, u1 = a_ if v[0] - a_ < .2 else v[0] - .05, b_ if b_ - v[-1] < .2 else v[-1] + .05; pc.append((u0, u1, *np.interp([u0, u1], [a_, b_], [p_, q_]).tolist()))
     for s0, s1, h0, h1 in pc:
+        if len(pc) > 1 and abs(h1 - h0) < .125 * (s1 - s0) and abs(h1 - h0) < .5: continue  # 거의 평평한 토막은 단 없이 참으로
         k = max(1, int(round(abs(h1 - h0) / .155))); tread_lines += [across(L, s_, w['w'] / 2 + .05) for s_ in (s0, s1) if .05 < s_ < L.length - .05]
         if (s1 - s0) / k > .9: k = max(1, int(abs(h1 - h0) / .11))
         k = w['t'].get('k', k); 

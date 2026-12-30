@@ -210,7 +210,7 @@ for e in osm():
         soccer(at_, a, b, q); print('pitch', e['id'], round(a), round(b), m_.round())
 log('decals', len(DEC), 'crossings', len(crossings))
 # ---- 계단 난간, 옹벽 위 난간 ----
-RAILS = []
+RAILS = []; RAIL3 = []
 # 문 앞은 비운다: 문 둘레 2.6m 와 문에서 바깥으로 4.5m 복도
 _so = shapely.STRtree(list(getattr(LD['solid'], 'geoms', [LD['solid']]))); _aa = np.arange(0, 2 * math.pi, math.pi / 24)
 def _axis(p):  # 문에서 건물 바깥으로 가장 트인 쪽
@@ -223,15 +223,26 @@ _dp = [p for p in _dp if X0 < p.x < X1 and Z0 < p.y < Z1]; DOORC = unary_union([
 def _dv(p):
     a, b = [np.array(q) for q in _axis(p).coords]; return LineString([a, a + (b - a) / np.hypot(*(b - a)) * 10]).buffer(2.0)
 STARTS = starts(json.load(open(OUT + 'buildings/manifest.json')), net['buildings']); DOORV = unary_union([DOORC.buffer(.6)] + [_dv(p) for p in _dp] + [LineString(v).buffer(2.0) for v in STARTS.values()]); shapely.prepare(DOORV)
+_ww = [w for w in ways if w['walk'] and w['type'] != 'steps' and not w['bridge'] and w['t'].get('tunnel') != 'yes']; _wl = [LineString(w['c']) for w in _ww]; _wt = STRtree(_wl)
 def railing(p, y, h=1.0, c='metal', gap=1.8, bars=1, cut=1):
     p = np.asarray(p, float); y = np.asarray(y, float); L_ = LineString(p)
-    if cut and DOORC.intersects(L_):
+    if cut < 2 and L_.length > .1:  # 같은 높이로 지나는 보행로의 폭만큼 비운다
+        s0_ = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; gone = []
+        for i in _wt.query(L_, predicate='intersects'):
+            w, l = _ww[i], _wl[i]; x_ = l.intersection(L_).representative_point(); s_ = l.project(x_); hw_ = float(np.interp(s_, np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(w['c'], w['c'][1:])])], w['h']))
+            if .6 < s_ < l.length - .6 and abs(hw_ - float(np.interp(L_.project(x_), s0_, y))) < 1.3: gone.append(shapely.ops.substring(l, s_ - 2, s_ + 2).buffer(min(w['w'] / 2, 1.5), cap_style='flat'))
+        if gone:
+            d_ = L_.difference(unary_union(gone))
+            for g_ in getattr(d_, 'geoms', [d_]):
+                if g_.length > .8: a = np.array(g_.coords); railing(a, np.interp([L_.project(Point(v)) for v in a], s0_, y), h, c, gap, bars, 2 if not cut else 3)
+            return
+    if cut in (1, 3) and DOORC.intersects(L_):
         s0_ = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
         d_ = L_.difference(_dcp[_dct.query(L_)[0]] if len(_dct.query(L_)) == 1 else unary_union(_dcp[_dct.query(L_)]))
         for g_ in getattr(d_, 'geoms', [d_]):
-            if g_.length > .8: a = np.array(g_.coords); railing(a, np.interp([L_.project(Point(v)) for v in a], s0_, y), h, c, gap, bars, 0)
+            if g_.length > .8: a = np.array(g_.coords); railing(a, np.interp([L_.project(Point(v)) for v in a], s0_, y), h, c, gap, bars, 2)
         return
-    RAILS.append(L_); s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    RAILS.append(L_); RAIL3.append(np.c_[p, np.broadcast_to(y, len(p))]); s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
     if s[-1] < .6: return
     k = max(1, int(round(s[-1] / gap))); t = np.linspace(0, s[-1], k + 1); q = np.c_[np.interp(t, s, p[:, 0]), np.interp(t, s, y), np.interp(t, s, p[:, 1])]; cc = code[c]
     for a in q: beam(a - [0, .12, 0], a + [0, h, 0], .045, .045, cc, (1, 0, 0))

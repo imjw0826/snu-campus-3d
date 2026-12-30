@@ -11,7 +11,7 @@ const SOFT = new Set([H.code.wood, H.code.grass]);
 const HARD = ['road', 'side', 'ped', 'foot', 'paved', 'lot', 'park', 'granite', 'trail', 'sand', 'turf', 'tartan', 'court', 'sandcourt'].map(k => H.code[k]);
 function calm(v, idx, count, s) { // 숲·잔디 바닥은 7cm, 포장은 2cm 안에서 삼각형을 줄인다. 다른 재질과 닿는 변은 그대로 둔다
   const u = new Uint16Array(v.buffer, v.byteOffset, count * 6), rest = [], bag = new Map(); for (let k = 0; k < idx.length; k += 3) { const c = u[idx[k] * 6 + 3], g = SOFT.has(c) ? -1 : HARD.includes(c) ? c : null; if (g === null) rest.push(idx[k], idx[k + 1], idx[k + 2]); else { if (!bag.has(g)) bag.set(g, []); bag.get(g).push(idx[k], idx[k + 1], idx[k + 2]); } }
-  const P = new Float32Array(count * 3); for (let j = 0; j < count; j++) for (let k = 0; k < 3; k++) P[j * 3 + k] = u[j * 6 + k] * s; for (const [g, b] of bag) rest.push(...S.simplify(Uint32Array.from(b), P, 3, 0, g < 0 ? .09 : .02, ['LockBorder', 'ErrorAbsolute'])[0]); return Uint32Array.from(rest); }
+  const P = new Float32Array(count * 3); for (let j = 0; j < count; j++) for (let k = 0; k < 3; k++) P[j * 3 + k] = u[j * 6 + k] * s; for (const [g, b] of bag) rest.push(...S.simplify(Uint32Array.from(b), P, 3, 0, g < 0 ? .11 : .024, ['LockBorder', 'ErrorAbsolute'])[0]); return Uint32Array.from(rest); }
 let tris = 0, verts = 0;
 for (const l of ['tiles', 'paint', 'temp']) H[l] = H[l].map(t => { const [v, i0, c] = weld(t.n, t.at, 12), idx = l === 'tiles' ? calm(v, i0, c, t.s) : i0, m = mesh(v, idx, c, 12); tris += m.i / 3; verts += m.v; return { o: t.o, s: t.s, min: t.min, max: t.max, ...m }; });
 H.models = H.models.map(t => { const [v, idx, c] = weld(t.n, t.at, 12), m = mesh(v, idx, c, 12); return { ...t, n: undefined, at: undefined, ...m }; });

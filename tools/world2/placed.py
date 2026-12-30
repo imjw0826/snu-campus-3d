@@ -1,4 +1,4 @@
-STAIRB = unary_union([LY['stair'], *[LineString(w_['c']).buffer(w_['w'] / 2) for w_ in ways if w_['type'] == 'steps']]).buffer(.25)
+STAIRB = unary_union([LY['stair'], *[LineString(w_['c']).buffer(w_['w'] / 2) for w_ in ways if w_['type'] == 'steps' or w_['walk'] and not w_['bridge']]]).buffer(.15)
 # features.py 안에서 읽는다: 자리를 정해 놓은 것들(보행 상판, 승강기, 주차장 문, 화단, 산울타리, 정류장, 차단기, 주차칸)
 def slab(p, y, th, c, under='dark'):
     P_ = shapely.geometry.polygon.orient(Polygon(p), 1); t = np.array([np.array(q.exterior.coords)[:3] for q in shapely.constrained_delaunay_triangles(P_).geoms]); up = np.dstack([t[..., 0], np.full(t.shape[:2], y), t[..., 1]]); n = np.cross(up[:, 1] - up[:, 0], up[:, 2] - up[:, 0]); up[n[:, 1] < 0] = up[n[:, 1] < 0][:, [0, 2, 1]]; tri3(up, c); dn = up[:, [0, 2, 1]].copy(); dn[..., 1] = y - th; tri3(dn, code[under]); a = np.array(P_.exterior.coords)
@@ -230,7 +230,7 @@ for e in osm():
     for s0 in k_:
         s1 = min(L_, s0 + 2.9); p_, q_ = F_.interpolate(s0), F_.interpolate(s1)
         if abs(s0 - A / 2) < 2.2 or STAIRB.intersects(LineString([p_, q_])) or solidp.distance(p_) < .3 or LY['road'].contains(p_): continue  # 드나드는 문
-        ya, yb = g_((p_.x, p_.y)), g_((q_.x, q_.y)); tube((p_.x, ya - .2, p_.y), (p_.x, ya + 3.05, p_.y), .035, .035, code['green'], 5)
+        ya, yb = g_((p_.x, p_.y)), g_((q_.x, q_.y)); RAIL3.append(np.array([[p_.x, p_.y, ya], [q_.x, q_.y, yb]])); tube((p_.x, ya - .2, p_.y), (p_.x, ya + 3.05, p_.y), .035, .035, code['green'], 5)
         for k in (.08, 1.05, 2.05, 3.02): beam((p_.x, ya + k, p_.y), (q_.x, yb + k, q_.y), .035, .035, code['green'])
         for t in np.arange(.12, 1, .125): x_, z_ = p_.x + (q_.x - p_.x) * t, p_.y + (q_.y - p_.y) * t; y_ = ya + (yb - ya) * t; beam((x_, y_ + .08, z_), (x_, y_ + 3.02, z_), .008, .008, code['green'], (1, 0, 0))
 line_(TLINE); log('tennis courts', nt)
@@ -544,7 +544,7 @@ for a, b in EDGES:  # 찻길 가의 낮은 턱과 난간
     a, b = np.array(a), np.array(b); pp = np.array([a + (b - a) * v for v in np.linspace(0, 1, int(math.dist(a, b) / 1.5) + 2)]); n_ = np.array([-(b - a)[1], (b - a)[0]]) / math.dist(a, b); hh = [max(gf(*(v + n_ * o)) for o in (-1.2, -.6, .6, 1.2)) for v in pp]
     for u, v, h0, h1 in zip(pp, pp[1:], hh, hh[1:]): beam((u[0], h0 - .1, u[1]), (v[0], h1 - .1, v[1]), .24, .7, code['retain'])
     railing(pp, [h + .24 for h in hh], .9, 'metal', 1.5, 3, 0)
-for p_, y_ in RAILAT: railing(p_, [y_] * len(p_), 1.05, 'metal', 1.6, 4, 0)
+for p_, y_ in RAILAT: railing(p_, [y_ or gf(q_[0] - 1.0, q_[1] - .2) for q_ in p_], 1.05, 'metal', 1.6, 4, 0)
 for (x_, z_), n_, t_ in BLUESIGN:  # 파란 표지판
     n_ = np.array(n_, float); d_ = np.array([-n_[1], n_[0]]); y_ = gf(x_, z_); at = lambda u, k, o=0.: (x_ + d_[0] * u + n_[0] * o, y_ + k, z_ + d_[1] * u + n_[1] * o)
     beam(at(-1.1, 1.75), at(1.1, 1.75), .1, 1.0, code['signblue']); [beam(at(u, -.3), at(u, 2.25), .08, .08, code['metal'], (1, 0, 0)) for u in (-1.14, 1.14)]; c_ = at(0, 1.72, .07); STONES.append((t_, round(float(c_[0]), 2), round(float(c_[1]), 2), round(float(c_[2]), 2), round(math.atan2(n_[0], n_[1]), 4), .55, 1))
@@ -561,7 +561,7 @@ def rdp_(r, a, b, e):
     if b - a < 2: return []
     d = r[b] - r[a]; l = np.linalg.norm(d); v = r[a + 1:b] - r[a]; k = np.linalg.norm(v - np.outer(np.clip(v @ d / (l * l + 1e-9), 0, 1), d), axis=1) if l > 1e-6 else np.linalg.norm(v, axis=1); i = int(k.argmax())
     return [] if k[i] < e else rdp_(r, a, a + 1 + i, e) + [a + 1 + i] + rdp_(r, a + 1 + i, b, e)
-os.makedirs(W + 'out', exist_ok=True); json.dump(dict(walks=WALKS, routes=[np.round(simp(r_), 2).ravel().tolist() for r_ in ROUTES]), open(W + 'out/life.json', 'w')); print('walks', len(WALKS), 'routes', [len(simp(r_)) for r_ in ROUTES], os.path.getsize(W + 'out/life.json') >> 10, 'KB')
+os.makedirs(W + 'out', exist_ok=True); json.dump(dict(rails=[v for r_ in RAIL3 for q_ in [(lambda g: g if len(g) > 1 else [])(list(LineString(r_).simplify(.12).coords))] for v in ([np.diff(np.round(np.array(q_) * 10).astype(int), axis=0, prepend=0).ravel().tolist()] if q_ else [])], walks=WALKS, routes=[np.round(simp(r_), 2).ravel().tolist() for r_ in ROUTES]), open(W + 'out/life.json', 'w')); print('walks', len(WALKS), 'routes', [len(simp(r_)) for r_ in ROUTES], os.path.getsize(W + 'out/life.json') >> 10, 'KB')
 pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); pickle.dump(CARD, open(W + 'card.pkl', 'wb')); log('parked cars', nc)
 
 pickle.dump([np.array(r_.coords).tolist() for r_ in RAILS], open(W + 'rails.pkl', 'wb'))

@@ -106,6 +106,9 @@ VT = shapely.STRtree(shapely.points(MV[:, :2])); on = np.unique(E); isb = np.zer
 HB = [(b_['poly'], h_['y']) for b_, h_ in zip([b for b in net['buildings']], head['buildings'])]; HT = shapely.STRtree([q for q, _ in HB]); print('window skirts', nskirt)
 NOFLOOR = next(b_['poly'] for b_ in net['buildings'] if b_['number'] == '149').representative_point()  # 관람석 밑은 모형이 막는다
 cell = lambda p: 1000 + int((p.centroid.x + 1000) // 200) * 100 + int((p.centroid.y + 1600) // 200)
+_bo = shapely.unary_union([b['poly'] for b in net['buildings']]).boundary; shapely.prepare(_bo); napr = 0
+def _in(a):  # 건물 둘레선에서 살짝 안쪽 점
+    q = _bo.interpolate(_bo.project(Point(a))); d = math.dist(a, (q.x, q.y)); return None if d > .75 or d < .05 else (q.x + (q.x - a[0]) / d * .3, q.y + (q.y - a[1]) / d * .3)
 for n, p in enumerate(sorted(getattr(LD['solid'], 'geoms', [LD['solid']]), key=cell)):
     hv = {}; hm = {}; rings = []
     for r in [p.exterior] + list(p.interiors):
@@ -124,10 +127,13 @@ for n, p in enumerate(sorted(getattr(LD['solid'], 'geoms', [LD['solid']]), key=c
     for pts in rings:
         for A, B in zip(pts, pts[1:] + pts[:1]):
             if max(hm[A] - hv[A], hm[B] - hv[B]) < .004: continue  # 몇 cm 틈도 하늘이 비친다
+            ia, ib = (_in(k_) for k_ in (A, B))
+            if ia and ib and max(hm[A] - hv[A], hm[B] - hv[B]) < 1.0:  # 벽 밑의 얕은 도랑은 바깥 땅 높이의 콘크리트 띠로 덮는다
+                q4 = [(A[0], hm[A], A[1]), (B[0], hm[B], B[1]), (ib[0], hm[B], ib[1]), (ia[0], hm[A], ia[1])]; cr = (B[0] - A[0]) * (ib[1] - A[1]) - (B[1] - A[1]) * (ib[0] - A[0]); PT += [q4[i] for i in ((0, 2, 1, 0, 3, 2) if cr > 0 else (0, 1, 2, 0, 2, 3))]; NT += [(0, 1, 0)] * 6; CT_ += [code['deck']] * 6; AT += [.8] * 6; KT += [cell(p)] * 6; napr += 1; continue
             l = math.dist(A, B) + 1e-9; n3 = ((B[1] - A[1]) / l, 0, -(B[0] - A[0]) / l); PT += [(A[0], hv[A] - .05, A[1]), (B[0], hv[B] - .05, B[1]), (B[0], hm[B], B[1]), (A[0], hv[A] - .05, A[1]), (B[0], hm[B], B[1]), (A[0], hm[A], A[1])]; NT += [n3] * 6; CT_ += [code['retain']] * 6; AT += [.7] * 6; KT += [cell(p)] * 6
     q = Polygon(rings[0], [r for r in rings[1:] if len(r) > 2]); q = q if q.is_valid else shapely.make_valid(q); hk = np.array(list(hv)); hz = np.array(list(hv.values()))
     for t in shapely.constrained_delaunay_triangles(q).geoms:
-        v = [(x, float(hz[np.hypot(*(hk - (x, z)).T).argmin()]) - .01, z) for x, z in t.exterior.coords[:3]]; PT += v; NT += [(0, 1, 0)] * 3; CT_ += [code['deck']] * 3; AT += [.6] * 3; KT += [cell(p)] * 3; nf += 1
+        v = [(x, float(hz[np.hypot(*(hk - (x, z)).T).argmin()]) - .01, z) for x, z in t.exterior.coords[:3]]; m_ = np.cross(np.subtract(v[1], v[0]), np.subtract(v[2], v[0])); m_ = m_ * (1 if m_[1] > 0 else -1) / (np.linalg.norm(m_) + 1e-12); hill = m_[1] < .955 and t.area > .15; PT += v; NT += [tuple(m_) if hill else (0, 1, 0)] * 3; CT_ += [code['grass' if hill else 'deck']] * 3; AT += [.6] * 3; KT += [cell(p)] * 3; nf += 1
     fl[n] = q.area / p.area
     if abs(fl[n] - 1) > .02: print('floor area', round(fl[n], 3), round(p.area), p.centroid.coords[0], len(rings[0]), len(p.exterior.coords))
 # 도려낸 통로: 모형 벽을 뚫은 자리에 옆벽과 천장, 문틀을 세운다. 앱은 cuts 상자 안의 모형 면을 그리지 않는다
@@ -142,7 +148,7 @@ for wid, bid, l_, w_, t_ in LD['passages']:
     for p_, o_ in ((a_, -d_), (b_, d_)):  # 문틀
         for lo, hi, y0_, y1_ in ((-1, -.86, 0, 1), (.86, 1, 0, 1), (-1, 1, .93, 1)):
             f_ = p_ + o_ * .06; u0, u1 = f_ + n_ * lo * 1.06, f_ + n_ * hi * 1.06; yb0 = min(ya, yb_) - .3; h0, h1 = yb0 + (hc - yb0) * y0_, hc + .12; q4_([(u0[0], h0, u0[1]), (u1[0], h0, u1[1]), (u1[0], h1, u1[1]), (u0[0], h1, u0[1])], (o_[0], 0, o_[1]), 'metal')
-_y = next(t['y'] for t in head['models'] if t['id'] == CBRIDGE['id']); head['cuts'].append(dict(id=CBRIDGE['id'], a=list(CBRIDGE['a']), b=list(CBRIDGE['b']), w=CBRIDGE['cut'], y=[round(_y - .4, 2), round(_y + 1.6, 2)])); print('cuts', head['cuts']); print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
+_y = next(t['y'] for t in head['models'] if t['id'] == CBRIDGE['id']); head['cuts'].append(dict(id=CBRIDGE['id'], a=list(CBRIDGE['a']), b=list(CBRIDGE['b']), w=CBRIDGE['cut'], y=[round(_y - .4, 2), round(_y + 1.6, 2)])); print('cuts', head['cuts']); print('aprons', napr); print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
 [man.pop(i, None) for i in OPEN | UNDER | GONE]; print('not placed yet', list(man)); PT = PT or None
 for i, m in list(man.items()): y = float(np.median(gf(m['origin']['x'] + np.arange(-8, 9, 4.), np.full(5, m['origin']['z'])))); t = model(m, y); t['ry'] = 180 if i == 'gate' else 0; head['models'].append(t)  # 정문 기둥은 찻길(서쪽) 쪽이다
 if PT: P, N = orient(np.array(PT, 'f4'), np.array(NT, 'f4')); q = P[::3]; K_ = 1000 + np.floor((q[:, 0] + 1000) / 200).astype(int) * 100 + np.floor((q[:, 2] + 1600) / 200).astype(int); o_ = np.argsort(K_, kind='stable'); i_ = (o_[:, None] * 3 + [0, 1, 2]).ravel(); P, N, CT_, AT, KT = P[i_], N[i_], np.array(CT_)[i_], np.array(AT)[i_], np.repeat(K_[o_], 3)
@@ -225,8 +231,8 @@ for k_ in ks:
 ra, ca, ha = np.array(runs, '<u2'), np.array(cnt, 'u1'), np.array(hs_, '<i2'); np.savez(W + 'nav.npz', keys=np.array(ks), cnt=ca, h=np.cumsum(ha)); at_ = []
 for a in (ra.T, ca, ha): at_ += [blob.tell(), int(a.size)]; blob.write(np.ascontiguousarray(a).tobytes()); blob.write(b'\0' * (-blob.tell() % 4))
 head['nav'] = dict(cs=CS, x=X0, z=Z0, runs=at_[:2], cnt=at_[2:4], h=at_[4:])
-head['solid'] = [[np.round(np.array(g.coords), 2).tolist() for g in [q.exterior] + list(q.interiors)] for q in getattr(LD['solid'], 'geoms', [LD['solid']])]
-head['solid'] += [[[[round(v, 2) for v in q] for q in k[:4]]] for k in pickle.load(open(W + 'cars.pkl', 'rb'))]; head['cars'] = pickle.load(open(W + 'card.pkl', 'rb')); head.update(json.load(open(R + 'life.json'))); head['ponds'] = [[round(v, 1) for v in (*a.representative_point().coords[0], l, math.sqrt((a.bounds[2] - a.bounds[0]) ** 2 + (a.bounds[3] - a.bounds[1]) ** 2) / 2)] for a, l in LD['water']] + [[-317.7, -673.5, round(float(gf(-317.7, -673.5)[0]), 1), 14.]]
+head['solid'] = [[np.round(np.array(g.coords), 1).tolist() for g in [q.exterior] + list(q.interiors)] for q in getattr(LD['solid'], 'geoms', [LD['solid']])]
+head['solid'] += [[[[round(v, 1) for v in q] for q in k[:4]]] for k in pickle.load(open(W + 'cars.pkl', 'rb'))]; head['cars'] = pickle.load(open(W + 'card.pkl', 'rb')); head.update(json.load(open(R + 'life.json'))); head['ponds'] = [[round(v, 1) for v in (*a.representative_point().coords[0], l, math.sqrt((a.bounds[2] - a.bounds[0]) ** 2 + (a.bounds[3] - a.bounds[1]) ** 2) / 2)] for a, l in LD['water']] + [[-317.7, -673.5, round(float(gf(-317.7, -673.5)[0]), 1), 14.]]
 _my = {t['id']: t['y'] for t in head['models']}; head['signs'] = [[q['t'], q['x'], round(q['y'] + _my[q['id']], 2), q['z'], q['a'], q['h'], q['c']] for q in json.load(open(W + 'signs.json')) if q['id'] in _my and q['t'] not in ('301', '30-2')] if os.path.exists(W + 'signs.json') else []
 head['signs'] += [[t_, x_, y_, z_, a_, h_, c_] for t_, x_, y_, z_, a_, h_, c_ in pickle.load(open(W + 'stones.pkl', 'rb'))]
 _nm = {str(b['number']): b['name'] for b in net['buildings'] if b['number']}; head['boards'] = [[t_, _nm.get(t_, ''), x_, y_, z_, a_, w_] for t_, x_, y_, z_, a_, w_ in pickle.load(open(W + 'boards.pkl', 'rb'))]
