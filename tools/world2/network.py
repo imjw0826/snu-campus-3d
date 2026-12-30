@@ -20,6 +20,8 @@ WIDTH = {}  # 사진·항공사진을 눈으로 보고 고친 폭: way id → m
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read())
 BLD = [b for b in BLD if b['id'] not in OPEN | SAME | UNDER | GONE] + [dict(id=b['id'], number=b['number'], name=b['name'], parent=None, h=b['h'], poly=unary_union([Polygon(q) for q in b['parts']]).buffer(.01)) for b in NEW]
 for b in BLD:
+    if b['id'] in GROW: b['poly'] = unary_union([b['poly'], Polygon(GROW[b['id']])]).buffer(.05).buffer(-.05)
+for b in BLD:
     if b['id'] in NAMED: b['number'], b['name'] = NAMED[b['id']]
 TOP = [b for b in BLD if not b['parent']]
 def width(e):
