@@ -27,7 +27,7 @@ void main() { vec3 c = texture2D( t, v ).rgb;
   #include <tonemapping_fragment>
   c = gl_FragColor.rgb; float y = dot( c, vec3( .2126, .7152, .0722 ) ); float gr = clamp( ( c.g - max( c.r, c.b ) ) / max( c.g, .02 ), 0., 1. ); c = max( mix( vec3( y ), c, 1.26 - .26 * smoothstep( .05, .55, gr ) ), 0. ); c.r += .085 * gr * c.g; c.b += .02 * gr * c.g; gl_FragColor.rgb = c;
   #include <colorspace_fragment>
-  c = gl_FragColor.rgb; c = mix( c, c * c * ( 3. - 2. * c ), .62 ); c += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5 ) / 255.; gl_FragColor = vec4( c, 1. ); }`);
+  c = gl_FragColor.rgb; c = mix( c, c * c * ( 3. - 2. * c ), .80 ); c += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5 ) / 255.; gl_FragColor = vec4( c, 1. ); }`);
   }
   size() { const s = this.r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(2, s.x), h = Math.max(2, s.y), hw = w >> 1, hh = h >> 1; this.main.setSize(w, h); this.a.setSize(hw, hh); this.b.setSize(hw, hh); this.c.setSize(w >> 2, h >> 2); this.d.setSize(w >> 2, h >> 2); this.px.value.set(1 / hw, 1 / hh); this.qx.value.set(4 / w, 4 / h); }
   draw(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }

@@ -6,7 +6,9 @@ from common import *
 import nav
 net = pickle.load(open(W + 'net.pkl', 'rb')); LD = pickle.load(open(W + 'layers.pkl', 'rb')); man = {m['id'].replace('way-', '').replace('relation-', 'r'): m for m in json.load(open(OUT + 'buildings/manifest.json'))}
 way = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved')]); shapely.prepare(way); solid = LD['solid']; shapely.prepare(solid)
-SKIP = {'252', '253', '254', 'gate', '301', '30-2'}  # 연결동과, 모형에 숫자가 이미 있는 동; out = []; none = []; from concurrent.futures import ThreadPoolExecutor
+SKIP = {'252', '253', '254', 'gate', '301', '30-2'}  # 연결동과, 모형에 숫자가 이미 있는 동
+out = []; none = []
+from concurrent.futures import ThreadPoolExecutor
 def one(b):
     num = str(b['number'] or ''); m = man.get(b['id'])
     if not m or not num or num in SKIP or len(num) > 5 or not num.replace('-', '').isdigit(): return num, None

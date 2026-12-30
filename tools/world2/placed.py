@@ -530,14 +530,17 @@ HEDGE_T = np.vstack([HEDGE_T, PLANT])
 import nav as nav_
 _m = next(b for b in json.load(open(OUT + 'buildings/manifest.json')) if b['id'] == 'way-167663930'); _t = np.asarray(nav_.triangles(OUT + 'buildings/' + _m['file'])).reshape(-1, 3, 3) + [_m['origin']['x'], 0, _m['origin']['z']]; W0, UE = np.array([-18.63, -560.42]), np.array([.9895, .1449]); UN = np.array([.1449, -.9895])
 _q = W0 + UE * 2 - UN * 1.0; _c = _t.mean(1); _n = np.abs(np.cross(_t[:, 1] - _t[:, 0], _t[:, 2] - _t[:, 0])); _f = [k for k in np.where((_n[:, 1] > .9 * np.linalg.norm(_n, axis=1)) & (_c[:, 1] > 2.5) & (_c[:, 1] < 7.5))[0] if Polygon(_t[k][:, [0, 2]]).buffer(.05).contains(Point(_q))]
-if _f or os.environ.get('W2_113'):
-    at = lambda s, d: tuple(W0 + UE * s + UN * d); y0 = 85.89; plate([at(-.1, 0), at(4.1, 0), at(4.1, 1.85), at(-.1, 1.85)], y0, .28, code['stair']); g_ = gf(*at(15.4, .9)); n_ = int(round((y0 - g_) / .165)); rs = (y0 - g_) / n_; s_ = 4.1; ys = [y0]; ss = [4.1]
+NAVX = []
+def tread(p, y, th): plate(p, y, th, code['stair']); q = [(a[0], y, a[1]) for a in p]; NAVX.extend([q[0], q[1], q[2], q[0], q[2], q[3]])  # 걷기 격자에도 넣는다
+if _f:
+    at = lambda s, d: tuple(W0 + UE * s + UN * d); y0 = 85.89; tread([at(-.1, 0), at(4.1, 0), at(4.1, 1.85), at(-.1, 1.85)], y0, .28); g_ = gf(*at(15.4, .9)); n_ = int(round((y0 - g_) / .165)); rs = (y0 - g_) / n_; s_ = 4.1; ys = [y0]; ss = [4.1]
     for k in range(1, n_):
-        w_ = 1.35 if k == n_ // 2 else .3; plate([at(s_, .05), at(s_ + w_ + .02, .05), at(s_ + w_ + .02, 1.8), at(s_, 1.8)], y0 - rs * k, .42, code['stair']); s_ += w_; ys.append(y0 - rs * k); ss.append(s_)
+        w_ = 1.35 if k == n_ // 2 else .3; tread([at(s_, .05), at(s_ + w_ + .02, .05), at(s_ + w_ + .02, 1.8), at(s_, 1.8)], y0 - rs * k, .42); s_ += w_; ys.append(y0 - rs * k); ss.append(s_)
     for d in (.05, 1.8): railing([at(s, d) for s in ss], ys, 1.0, 'metal', 1.5, 2, 0)
     railing([at(-.1, .1), at(-.1, 1.8), at(4.1, 1.8)], [y0] * 3, 1.0, 'metal', 1.4, 2, 0)
     for s in (0, 4.0): beam((*np.insert(np.array(at(s, 1.65)), 1, g_ - .3),), (*np.insert(np.array(at(s, 1.65)), 1, y0 - .28),), .3, .3, code['deck'], (1, 0, 0))
     print('113 stair', n_, 'steps', round(rs, 3), 'foot', np.round(at(s_, .9), 1), round(g_, 2))
+np.save(W + 'navx.npy', np.array(NAVX, float).reshape(-1, 3))
 # 86동 앞 찻길 글씨 '치과병원'(거리 사진 266°)
 from PIL import Image as Im_, ImageDraw as Id_, ImageFont as If_
 import cv2 as cv_
