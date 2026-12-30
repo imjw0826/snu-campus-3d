@@ -119,7 +119,7 @@ def skin(m, p, lo, hi, count, wall, style, pitch=3.3, short=2.6):
 def labs(m):
     if m.n == "139-1":
         # 139/rv-kakao. The pink tiled facade in 139-1/rv-naver is signed G132.
-        skin(m, m.p, -0.1, 11.4, 3, "c3c8c8", "lab", 4.1)
+        skin(m, m.p, -0.1, 9.28, 2, "c3c8c8", "lab", 4.1)
         m.block(m.p.difference(m.cut), -9, -0.1, "868782")
         f = frontage(m, 216, 530, 15)
         f.box(m, 0, 5.96, 1.26, 16, 0.37, 2.9, "343939")
@@ -363,7 +363,34 @@ def hospital(m):
 
 def refit(m):
     n = m.n
-    if n == "48-1":
+    if m.b["id"] == "439687815":
+        daelim(m)
+    elif n in ("125", "126", "127"):
+        hoam(m)
+    elif n in (
+        "76",
+        "97",
+        "98",
+        "121",
+        "129",
+        "130",
+        "138",
+        "153",
+        "122-2",
+        "122-4",
+        "122-5",
+        "122-7",
+        "936",
+        "941",
+        "941-1",
+        "43",
+        "18",
+        "19",
+        "80-1",
+        "44",
+    ):
+        hillside_wings(m)
+    elif n == "48-1":
         m.ordinary()
         e = max(edges(m.p), key=lambda e: e.w)
         lettering(m, e, "48-1", e.w * 0.74, 2.85, 0.6, 0.49, "53514a")
@@ -467,19 +494,7 @@ def research(m):
         skin(m, m.rect(-16, 9.7, 9, 6), 4.2, 25.2, 5, "68929a", "glass", 2)
         m.entry()
     elif n == "57-1":
-        # No separate reference photo. Follow the earlier campus survey for
-        # the north gallery only, retaining both mapped routes and grade.
-        m.base(m.p, 4, 0.4)
-        skin(m, m.p, 4, 18.4, 4, "9b624b", "ribbon")
-        for e in edges(m.p):
-            if e.c > -0.65 or e.w < 14:
-                continue
-            for i in range(4):
-                e.box(m, e.w / 2, 4.18 + i * 3.6, 0.49, e.w, 0.37, 1.4, IVORY)
-                if not m.lod:
-                    for j in range(4):
-                        e.box(m, e.w / 2, 4.56 + i * 3.6 + j * 0.21, 1.14, e.w, 0.112, 0.17, "dcd8cd")
-        entry(m, frontage(m, m.x + m.door[0], m.z + m.door[1], 5), 4, depth=0.06)
+        administration(m)
     elif n == "113":
         m.base(m.p, 4.2, 1.5, True)
         skin(m, m.p, 4.2, 17.6, 3, "bcb8ac", "ribbon")
@@ -530,3 +545,166 @@ def research(m):
         for x in (16, 19, 22):
             m.slab(x, 5, 20, 0.11, 10, 0.11, "b5b7b7")
         portal(m, 9, 17.36, (0, 1), 0, 5.5)
+
+
+def daelim(m):
+    # Same outer ring and grade as the source 117/137-2 parent. The road
+    # rises five metres between west court and east service end. The exposed
+    # lower ground, west vestibule and window spacing are inferred.
+    wall = "835443"
+    p = m.p
+    m.block(p, -12, 0, "968a7e")
+    south = max((e for e in edges(p) if e.c > 0), key=lambda e: e.w)
+    west = min(edges(p), key=lambda e: e.xy(e.w / 2)[0])
+    for e in (south, west):
+        span = e.w * 0.61 if e == south else e.w
+        if not m.lod:
+            for i in range(1, int(span) - 1, 3):
+                face(m, e, i - 0.76, i + 0.76, -4.06, -1.53, 0.045, "597375")
+                e.box(m, i, -4.12, 0.14, 1.68, 0.14, 0.37, "c2b7a9")
+                e.box(m, i, -2.76, 0.09, 0.09, 2.63, 0.14, IVORY)
+        e.box(m, span / 2, -0.24, 0.13, span, 0.52, 0.38, "bcb6ac")
+    ground = p.difference(m.cut)
+    m.block(ground, 0, 4.15, wall)
+    skin(m, p, 4.15, 19.15, 4, wall, "ribbon", 3.15)
+    for e in edges(p):
+        if e.w < 25:
+            continue
+        bays = round(e.w / 6.6)
+        for i in range(bays):
+            u = (i + 0.5) * e.w / bays
+            e.box(m, u, 2.04, 0.08, 4.82, 3.41, 0.22, "496570")
+            if not m.lod:
+                for j in (-1.53, 0, 1.53):
+                    e.box(m, u + j, 2.08, 0.22, 0.081, 3.31, 0.16, "afa9a2")
+                e.box(m, u, 3.11, 0.24, 4.86, 0.095, 0.17, "b8b2a6")
+            e.box(m, u - e.w / bays / 2, 9.61, 0.31, 0.61, 19.24, 0.73, "754434")
+        for i in range(5):
+            e.box(m, e.w / 2, 4.15 + 3.75 * i, 0.18, e.w, 0.22, 0.53, "b3a599")
+    m.block(p.buffer(0.41, join_style=2), 19.15, 19.59, "bfb8a8", "838980")
+    m.slab(19, 10.42, -7.48, 5.8, 21, 3.2, "754b3d")
+    m.slab(19, 11, -9.18, 2.41, 18, 0.29, "56717b")
+    f = Wall(*south.xy(17), south.c, south.s)
+    f.box(m, 0, -3.02, 0.29, 7.9, 4.25, 0.64, "536f74")
+    f.box(m, 0, -1.52, 1.34, 8.71, 0.4, 3.1, "d1cabc")
+    entry(m, f, 4.45, depth=-0.74, grade=-5.14, sign=False)
+    lettering(m, f, "137-2", 0, -1.5, 2.94, 0.31, "4e423b")
+
+
+def administration(m):
+    # 57-1, official floor guide B2–5F. Follow the archived survey for the
+    # gallery; position entrances on the three OSM nodes. Slope is from W2.
+    north = max(edges(m.p), key=lambda e: e.w)
+    m.block(m.p, -11, 0, "93897d")
+    gallery = geo.Polygon(
+        [north.xy(u, d) for u, d in [(1, 0.5), (north.w - 8, 0.5), (north.w - 8, -1.34), (1, -1.34)]]
+    )
+    p = m.p.difference(gallery)
+    skin(m, p, 0, 18.4, 5, "9b664c", "sand", 3.86)
+    n = north.w - 9
+    for k in range(5):
+        y = k * 3.68
+        north.box(m, 1 + n / 2, y + 1.64, -1.08, n, 2.86, 0.36, "597172")
+        north.box(m, 1 + n / 2, y + 0.16, -0.32, n, 0.34, 2.08, IVORY)
+        if not m.lod:
+            for j in range(26):
+                north.box(m, 1 + j * n / 26, y + 1.71, -0.86, 0.098, 2.93, 0.11, "acb8b6")
+            for j in range(3):
+                north.box(m, 1 + n / 2, y + 0.51 + j * 0.29, 0.59, n, 0.14, 0.22, "e4e4dd")
+    north.box(m, north.w - 4.3, 10.17, 0.18, 5.32, 20.37, 1.04, "976451")
+    north.box(m, north.w - 4.3, 10.04, 0.79, 1.43, 17.32, 0.24, "526c72")
+    m.block(m.p.buffer(0.3, join_style=2), 18.4, 18.79, "d9d4ca", ROOF)
+    for e in edges(m.p):
+        if e.w < 8 or e.w > 52:
+            continue
+        for y in (7.36, 14.72):
+            e.box(m, e.w / 2, y, 0.16, e.w, 0.21, 0.46, "c1b7a8")
+    for x, z, grade in [(112, -588.8, 0), (139.3, -559.5, 1.08), (151.8, -544, 5.09)]:
+        f = frontage(m, x, z, 4.8)
+        f.box(m, 0, grade + 1.63, 0.12, 5.25, 3.29, 0.47, "455f66")
+        entry(m, f, 3.38, depth=-0.42, grade=grade, sign=False)
+        f.box(m, 0, grade + 3.29, 0.64, 5.4, 0.26, 1.94, "c7c3ba")
+        if not grade:
+            lettering(m, f, "57-1", 0, 3.73, 0.56, 0.49, "eee9d5")
+
+
+def hoam(m):
+    # Counts from the tender. Ridge lines on 126/127 follow the survey
+    # centreline; ridge rise and unseen room elevations are estimates.
+    m.block(m.p, -8, 0, "887d72")
+    if m.n == "125":
+        skin(m, m.p, 0, 4.63, 1, "b9af9b", "glass")
+        upper = m.p.buffer(-1.17, join_style=2)
+        skin(m, upper, 4.63, 8.66, 1, "c7bcab", "ribbon")
+        m.block(m.p.buffer(0.57, join_style=2), 4.57, 4.88, IVORY, "728674")
+        m.block(upper.buffer(0.67, join_style=2), 8.66, 9.06, IVORY, "66806e")
+        m.slab(0, 9.62, -6, 24, 1.15, 9, "718073")
+        m.entry()
+        return
+    h = m.count * 3.14 + 0.6
+    skin(m, m.p, 0, h, m.count, "ba9177", "sand", 3.1)
+    spans = (
+        [(-25.8, 25.8, 0, 0, 9.25)]
+        if m.n == "126"
+        else [(-37, -18, 3, -2, 7.55), (-18, 21, -2, 1.8, 10.65), (21, 36, 1.8, -3, 9.71)]
+    )
+    for l, r, z, t, w in spans:
+        for side in [-1, 1]:
+            pt = m.axis.pt
+            m.quad(
+                pt(l, h, z + side * w),
+                pt(l, h + 2.15, z),
+                pt(r, h + 2.15, t),
+                pt(r, h, t + side * w),
+                "9d543b" if side < 0 else "b56643",
+            )
+        for u, v in ((l, z), (r, t)):
+            a = pt(u, h + 2.15, v)
+            m.quad(pt(u, h - 0.06, v - w), a, a, pt(u, h - 0.06, v + w), "c0a490")
+        m.span((l, h + 2.15, z), (r, h + 2.15, t), 0.22, 0.3, "733d31")
+    m.entry()
+
+
+def hillside_wings(m):
+    # Grouped units are estimates where photos do not show the back.
+    n = m.n
+    apartment = n.startswith("122-") or n == "936"
+    laboratory = n in ("129", "130", "138", "153", "43", "80-1", "97", "98")
+    count = m.count
+    height = (3.19 if apartment else 3.77) * count + 0.44
+    p = m.p
+    wall = {
+        "76": "c6b39e",
+        "18": "a57761",
+        "19": "a2745d",
+        "44": "a5a9a8",
+        "941": "caa784",
+        "941-1": "bb846b",
+        "121": "bba88d",
+    }.get(n, "cbc5b9" if apartment else "c1bdb4")
+    m.block(p.difference(m.cut), -9, 0, "948b7e")
+    if n == "44":
+        m.block(p, 0, 8.5, wall, ROOF)
+        for e in edges(p):
+            if e.w > 12:
+                face(m, e, 0.6, e.w - 0.6, 5.48, 7.43, 0.05, "58686e")
+        m.entry()
+        return
+    skin(m, p, 0, height, count, wall, "ribbon" if laboratory else "sand", 3.7 if apartment else 3.31)
+    m.block(p.buffer(0.31, join_style=2, mitre_limit=1.6), height, height + 0.42, "d4d0c7", ROOF)
+    if not m.lod:
+        for e in edges(p):
+            if e.w < 13:
+                continue
+            for j in range(count):
+                y = j * height / count
+                if apartment:
+                    if e.w < 19:
+                        continue
+                    e.box(m, e.w / 2, y + 0.18, 0.31, e.w, 0.3, 1.1, "deded5")
+                    face(m, e, 0.45, e.w - 0.45, y + 0.33, y + 1.19, 0.8, "a4b3ad")
+                elif laboratory:
+                    e.box(m, e.w / 2, y + 0.27, 0.16, e.w, 0.16, 0.48, "dad9d3")
+                else:
+                    face(m, e, 0, e.w, y + 0.23, y + 0.28, 0.04, "9f9080")
+    m.entry()

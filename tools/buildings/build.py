@@ -10,7 +10,7 @@ import crossings
 import elevations
 import haedong
 import shapely as geo
-from detail import engineering_entrance, tower_skin
+from detail import engineering_entrance, fascia, glazing, tower_skin
 from facilities import accents, finishes, models, roadside_science
 from landmarks import special
 from mesh import Mesh, Wall, edges, parts
@@ -96,14 +96,13 @@ floors = {
     "66": 2,
     "30-2": 1,
     "69": 6,
-    "22": 3,
-    "60": 4,
+    "22": 4,
+    "60": 5,
     "62": 8,
     "62-1": 8,
-    "63": 4,
+    "63": 6,
     "58": 4,
     "65": 2,
-    "70": 3,
     "71-2": 3,
     "109": 3,
     "111": 2,
@@ -113,7 +112,6 @@ floors = {
     "38": 5,
     "39": 6,
     "50": 3,
-    "51": 3,
     "52": 3,
     "53": 4,
     "54": 3,
@@ -144,12 +142,41 @@ floors = {
     "940": 8,
     "943": 6,
     "945": 7,
-    # Photographic estimates, not surveyed heights. 941/941-1 are
-    # low-rise childcare facilities; the backs are unverified.
-    "941": 2,
-    "941-1": 2,
-    "125-2": 2,
-    "139-1": 3,
+    # SNU 2023 energy audit tender 20231013237, schedule of buildings.
+    # These are above-grade levels. Floor-to-floor dimensions are estimates.
+    **dict.fromkeys(("44", "70", "125", "125-2", "139-1", "98"), 2),
+    **dict.fromkeys(("52-1", "51", "84", "97", "121", "941"), 3),
+    **dict.fromkeys(
+        (
+            "43-1",
+            "32-1",
+            "44-1",
+            "68-1",
+            "113",
+            "141",
+            "5",
+            "6",
+            "7",
+            "10",
+            "11",
+            "13",
+            "19",
+            "23",
+            "24",
+            "80-1",
+            "941-1",
+        ),
+        4,
+    ),
+    **dict.fromkeys(("135", "142", "9", "18", "26", "126", "129", "130", "153", "137-2", "20"), 5),
+    **dict.fromkeys(("10-1", "17", "127", "138"), 6),
+    # Register, Bongcheon san 4-2 and Sillim san 56-1. GSDS occupies 4F/5F of 43.
+    "122-4": 5,
+    "76": 2,
+    "43": 5,
+    # Estimates from gross areas in tender 20240824927 and mapped footprints.
+    "122-7": 5,
+    "936": 5,
     "500": 6,
     "502": 6,
     "300": 5,
@@ -441,8 +468,10 @@ class Model(Mesh):
             )
         if n in ("41", "42-1", "45", "47", "44-1"):
             self.kind, self.wall, self.trim = "ribbon", "babbb9", "d3d4d2"
+        # The single shared survey outline fits the 5,124 m² Daelim Hall.
+        # 117 is a separate 184 m² pump house with no verified position here.
         self.count = floors.get(
-            n,
+            "137-2" if b["id"] == "439687815" else n,
             b.get("floors") or profiles.get(n, {}).get("floors") or max(1, round(b["height"] / 3.6)),
         )
         if b["id"] == "1437075588":  # OSM building:levels, (-614,-936)
@@ -641,6 +670,10 @@ class Model(Mesh):
                 n = max(1, round(e.w / 6.7))
                 for j in range(n):
                     u = (j + 0.5) * e.w / n
+                    if self.n == "60":
+                        pier = geo.Point(e.xy(u, -0.48))
+                        if any(self.rect(x, 11.45, 3.22, 5.92).covers(pier) for x in (-5.48, 14.1)):
+                            continue
                     if not self.cut.intersects(geo.Point(e.xy(u, -0.48)).buffer(0.48)):
                         e.box(self, u, (h - 7) / 2, -0.48, 0.66, h + 7, 0.66, self.trim)
 
@@ -1265,9 +1298,9 @@ def halls(m):
     p = m.p
     if n == "60":
         m.base(p, 5.1, 2.2, True)
-        m.facade(p, 5.1, 16.65, 3)
-        m.block(p.buffer(0.75, join_style=2), 16.65, 17.78, "dcd7cb", roof)
-        m.top(p, 17.78)
+        m.facade(p, 5.1, 20.4, 4)
+        m.block(p.buffer(0.75, join_style=2), 20.4, 21.53, "dcd7cb", roof)
+        m.top(p, 21.53)
         m.slab(4.2, 4.48, 12, 21.7, 0.46, 5.4, "d7d3cb")
         for u in (-5.48, 14.1):
             m.slab(u, -1.5, 13.64, 0.62, 12, 0.62, white)
@@ -1276,36 +1309,57 @@ def halls(m):
                 m.slab(u + x, 1.94, 9.16, 0.1, 4.04, 0.13, silver)
             for y in (0.21, 3.22):
                 m.slab(u, y, 9.16, 5.35, 0.1, 0.13, white)
+            glazing(m, Wall(*m.axis.xy(u, 9.13), m.axis.c, m.axis.s), 5.1, 0, 0)
+        fascia(m, 4.2, 14.7, 4.48, 1, "60", 21.7, 5.4, 0.34)
         for u in (-24, -21, -18):
             m.slab(u, 5.8, 14, 0.105, 13.8, 0.105, silver)
     elif n == "63":
+        import precincts
+
         a = p.intersection(m.rect(-10.5, 20, 41, 60))
         b = p.difference(a)
         m.base(p, 4.7, 1.8, True)
         m.facade(a, 4.7, 12.5, 2)
         m.facade(a.buffer(-0.58, join_style=2), 12.5, 16, 1, "glass")
         m.facade(b, 4.7, 15.2, 3, "ribbon", "c4b7a1", white)
-        m.top(b, 15.2)
+        # The plaza bar stays low. Step back the upper floors on the rear wing.
+        upper = b.buffer(-1.8, join_style=2)
+        m.block(b, 15.2, 15.52, "c9c5b8", roof)
+        precincts.skin(m, upper, 15.52, 22.3, 2, "b2ab99", "ribbon")
+        m.top(upper, 22.3, False)
         m.block(a.buffer(0.83, join_style=2), 16, 16.34, dark, roof)
         m.top(a, 16.34)
         m.slab(-18, 2.3, -6.55, 15, 4.6, 1.75, "8e5237")
+        # Meet the landing at its outer edge rather than burying the last
+        # three treads in the slab. Keep the plaza toe fixed.
+        run = (16.38 - 9.33) / 26
+        rise = 4.71 / 26
         for j in range(26):
             m.slab(
                 -17,
-                (j + 1) * 0.09,
-                -16.2 + j * 0.33,
+                (j + 1) * rise / 2,
+                -16.38 + (j + 0.5) * run,
                 8.6,
-                (j + 1) * 0.18,
-                0.35,
+                (j + 1) * rise,
+                run,
                 "c0bdb5",
             )
         for u in (-21.4, -12.6):
-            m.span((u, 1, -16.3), (u, 5.55, -7.65), 0.24, 0.22, white)
+            m.span((u, 1, -16.3), (u, 5.62, -9.33), 0.24, 0.22, white)
         m.slab(-17, 4.55, -8.23, 9.1, 0.32, 2.2, "d7d4ca")
         m.slab(-17, 6.3, -8.22, 7.9, 3.25, 0.9, "34515b")
         for u in (-20.8, -18.9, -17, -15.1, -13.2):
             m.slab(u, 6.3, -8.71, 0.14, 3.25, 0.14, white)
         m.slab(-17, 8.04, -9.3, 10, 0.36, 4, white)
+        glazing(m, Wall(*m.axis.xy(-17, -8.69), -m.axis.c, -m.axis.s), 7.6, 4.71, 0)
+        fascia(m, -17, -11.3, 8.04, -1, "63", 10, 4, 0.27)
+        if not m.lod:
+            for u in (-21.19, -12.81):
+                m.span((u, 0.76, -16.2), (u, 5.31, -9.46), 0.053, 0.053, silver)
+                for j in range(0, 26, 5):
+                    m.slab(u, (j + 1) * rise + 0.39, -16.38 + (j + 0.5) * run, 0.067, 0.83, 0.067, silver)
+            for j in range(26):
+                m.slab(-17, (j + 1) * rise + 0.003, -16.34 + j * run, 8.54, 0.012, 0.048, "756e63")
         m.entry()
     elif n == "58":
         m.door = m.axis.xy(17, -41.65)
@@ -1334,19 +1388,23 @@ def halls(m):
             for x in (10, 24):
                 m.block(geo.Point(m.axis.xy(x, -41.8)).buffer(0.53, quad_segs=5), -6, 5.98, "d4d2c7")
             lettering(m, Wall(*m.axis.xy(17, -44.14), -m.axis.c, -m.axis.s), "58", 0, 6.09, 0, 0.47, "423f39")
-        m.slab(17, 5.66, -37, 18.4, 0.72, 9, "ede9df")
-        m.block(geo.Point(m.axis.xy(17, -37)).buffer(2.73), 5.21, 5.32, dark)
+        # The round recess above the entry is visible from the plaza.
+        centre = geo.Point(m.axis.xy(17, -37))
+        well = centre.buffer(2.73, quad_segs=4 if m.lod else 12)
+        m.block(m.rect(17, -37, 18.4, 9).difference(well), 5.3, 6.02, "ede9df")
+        m.block(well, 5.95, 6.04, "8c8579")
+        if not m.lod:
+            m.block(well.difference(centre.buffer(2.62, quad_segs=12)), 5.24, 5.32, "b9afa4")
         if not m.lod:
             for x in (11, 23):
                 for z in (-39, -35):
                     m.slab(x, 5.23, z, 0.36, 0.1, 1.51, "f1eddb")
-        for x in (10, 24):
-            m.slab(x, -0.45, -42, 0.76, 13.1, 0.76, white)
+        if m.lod:
+            for x in (10, 24):
+                m.slab(x, -0.45, -42, 0.76, 13.1, 0.76, white)
         m.slab(17, 11.45, -42.25, 27, 9.9, 0.8, "905044")
         for u in (5.9, 28.1):
             m.slab(u, 10.8, -42.71, 1.6, 2.76, 0.2, "57807c")
-        for u in (10, 24):
-            m.slab(u, 2.9, -43, 0.74, 6.5, 0.74, white)
         for y in (11, 15.5):
             m.slab(17, y, -42.85, 7, 2.52, 0.57, "659999")
             for s in (-1, 1):

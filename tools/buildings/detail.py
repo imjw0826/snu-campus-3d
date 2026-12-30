@@ -171,3 +171,50 @@ def engineering_entrance(m):
     lettering(m, e, "ENGINEERING", 0.88, 4.01, 7.43, 0.58, "d89b4a")
     for i in range(3):
         e.box(m, 0, -0.09 - 0.152 * i, 1.55 + i * 0.51, 12 + i * 0.43, 0.19, 3.17 + i * 0.56, "bab7ad")
+
+
+def glazing(m, e, width, floor, d):
+    """Pair doors at the centre, fixed sidelights in the wider vestibules."""
+    if m.lod:
+        return
+    from elevations import face
+
+    leaf = min(1.22, width / 2)
+    for side in (-1, 1):
+        for l, r in ((0, leaf), (leaf, width / 2)):
+            if r - l < 0.12:
+                continue
+            left, right = sorted((side * l, side * r))
+            face(
+                m,
+                e,
+                left + 0.04,
+                right - 0.04,
+                floor + 0.12,
+                floor + 2.49,
+                d,
+                "7197a4",
+                (0.41, 0.54, 0.89, 0.62),
+            )
+            for y, h in ((1.07, 0.075), (1.2, 0.025)):
+                face(m, e, left + 0.05, right - 0.05, floor + y, floor + y + h, d + 0.013, "bed2ce")
+            e.box(m, (left + right) / 2, floor + 0.13, d + 0.031, r - l, 0.17, 0.055, "969f9e")
+        if width / 2 > leaf + 0.12:
+            e.box(m, leaf * side, floor + 1.26, d + 0.048, 0.085, 2.5, 0.096, "b5bcb9")
+        for y in (0.86, 1.44):
+            e.box(m, side * 0.22, floor + y, d + 0.071, 0.067, 0.067, 0.14, "5b6464")
+        e.box(m, side * 0.22, floor + 1.15, d + 0.137, 0.051, 0.73, 0.064, "e2dfd4")
+    e.box(m, 0, floor + 2.5, d + 0.035, width, 0.084, 0.08, "bdc2ba")
+
+
+def fascia(m, x, z, y, direction, label, width, depth, h):
+    if m.lod:
+        return
+    a = m.axis
+    e = Wall(*a.xy(x, z), direction * a.c, direction * a.s)
+    lettering(m, e, label, 0, y, 0.045, h, "343d40")
+    # Recessed joints along the soffit and a drip edge under the front cap.
+    e.box(m, 0, y - h * 0.68, -0.057, width, 0.045, 0.12, "797a75")
+    for i in range(1, round(width / 1.55)):
+        u = width * (i / round(width / 1.55) - 0.5)
+        e.box(m, u, y - h * 0.68, -depth / 2, 0.029, 0.041, depth, "928d84")

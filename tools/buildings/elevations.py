@@ -220,7 +220,13 @@ def lobby(m, f, depth):
         face(m, f, l + 0.047, r - 0.047, rise + 0.11, lintel - 0.5, door, "567985", (0.35, 0.69, 1.01, 0.52))
         f.box(m, l, rise + 1.46, door + 0.075, 0.09, 2.94, 0.145, "a5aaa6")
         f.box(m, (l + r) / 2, rise + 0.13, door + 0.044, r - l, 0.19, 0.082, STEEL)
+        face(m, f, l + 0.05, r - 0.05, rise + 1.33, rise + 1.37, door + 0.013, "c3d4d2")
+        pull = l + 0.18 if i % 2 else r - 0.18
+        if n not in ("50", "135", "142"):
+            for y in (0.84, 1.52):
+                f.box(m, pull, rise + y, door + 0.08, 0.065, 0.067, 0.16, "677577")
         if n in ("4", "21", "54", "35", "10-1", "30-2"):
+            f.box(m, pull, rise + 1.18, door + 0.17, 0.052, 0.82, 0.069, "c0c4be")
             f.box(m, (l + r) / 2, rise + 1.11, door + 0.018, r - l, 0.074, 0.018, "99a293")
         elif n in ("50", "135", "142"):
             f.box(m, (l + r) / 2, rise + 0.53, door + 0.035, r - l - 0.1, 1, 0.052, "515755")
@@ -561,8 +567,8 @@ def stepped(m):
         low = m.p.intersection(m.rect(18, 0, 22, 51)).buffer(-2.7).buffer(2.7, quad_segs=4)
         high = m.p.difference(m.rect(18, 0, 22, 51))
         skin(m, low, dy, 10.85, 2, "c0c7c3", "ribbon")
-        skin(m, high, dy, 18.28, 4, "dbddd5", "ribbon")
-        m.slab(-5, 11, 11.63, 4.48, 15.1, 1.24, "e2e1d9")
+        skin(m, high, dy, 22.01, 5, "dbddd5", "ribbon")
+        m.slab(-5, 12.76, 11.63, 4.48, 18.87, 1.24, "e2e1d9")
         f.box(m, 0, 7.2, 0.18, 5.69, 6.3, 0.52, "688c95")
     elif n == "920":
         m.block(m.p, dy, 8.17, "684438", ROOF)
@@ -604,9 +610,9 @@ def stepped(m):
         f.box(m, 0, h - 0.51, 0.57, 16.9, 1.16, 1.62, "e1dace")
         face(m, f, -5.98, 5.98, dy, h - 1.14, 0.8, "426765")
     elif n == "17":
-        f.box(m, 0, 9.76, 0.56, 6, 11.92, 1.82, "41424a")
-        face(m, f, -2.79, 2.79, 4.3, 15.6, 1.49, "68848d")
-        for i in range(5):
+        f.box(m, 0, (h + 3.8) / 2, 0.56, 6, h - 3.8, 1.82, "41424a")
+        face(m, f, -2.79, 2.79, 4.3, h - 0.21, 1.49, "68848d")
+        for i in range(7):
             f.box(m, 0, 4.31 + i * 2.81, 1.57, 5.87, 0.16, 0.19, STEEL)
     lobby(m, f, depth)
 

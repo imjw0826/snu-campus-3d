@@ -120,6 +120,9 @@ def library(m):
     for x in (-19.5, -4.5):
         m.slab(x, -1.28, -41.4, 1.25, 13.1, 1.25, "a99c8a")
     portal(m, -12, -30.35, (0, -1), 0, 9)
+    from detail import fascia
+
+    fascia(m, -12, -43, 5.65, -1, "62", 18, 12, 0.61)
     for z in (-25, 25):
         for x in range(-32, 33, 8):
             m.slab(x, 27.97, z, 7.8, 0.77, 3.46, "87847b")
@@ -460,7 +463,7 @@ def museum70(m):
     m.slab(-27.1, 5.39, -22, 17, 2.8, 15.6, stone)
     m.slab(-3, 7.3, -21, 32, 4.4, 17.2, "bcad9e")
     m.slab(-2, 6.71, 15, 40, 3.4, 23, "c5b1a3")
-    drum = geo.Point(m.axis.xy(-35.35, 9.02)).buffer(8.16, quad_segs=16)
+    drum = geo.Point(m.axis.xy(-35.35, 9.02)).buffer(8.16, quad_segs=6 if m.lod else 16)
     m.block(drum, 0, 14.35, stone)
     m.block(drum.buffer(0.25), 14.35, 14.77, "544b44")
     for k in range(12):
@@ -716,7 +719,7 @@ def screens(m):
 
 def memorial(m):
     m.block(m.p, -8, 14.6, "cfbcaa", ROOF)
-    for e in edges(m.p):
+    for e in () if m.lod else edges(m.p):
         for k in range(1, 8):
             e.box(m, e.w / 2, 2 * k, 0, e.w, 0.034, 0.09, "94887a")
         for k in range(1, int(e.w), 2):
@@ -727,7 +730,12 @@ def memorial(m):
         m.slab(x, 3, -12, 0.3, 6, 0.3, BRASS)
     m.slab(12, 6, -12, 6.3, 0.4, 0.43, BRASS)
     for i, r in enumerate([1.5, 1.34, 1.26, 1.17, 1.08, 0.86, 0.58, 0.23]):
-        m.block(geo.Point(m.axis.xy(12, -12)).buffer(r, quad_segs=7), 2 + i * 0.49, 2.51 + i * 0.49, "525146")
+        m.block(
+            geo.Point(m.axis.xy(12, -12)).buffer(r, quad_segs=2 if m.lod else 7),
+            2 + i * 0.49,
+            2.51 + i * 0.49,
+            "525146",
+        )
     # The door follows the tangent of the stone arc, opposite the courtyard.
     e = min(
         edges(m.p), key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(geo.Point(m.axis.xy(0, 16)))
@@ -915,7 +923,7 @@ def finish(m):
         m.slab(-8, 13.09, 0, 45, 0.14, 10.4, "7d865c")
         for x in range(-44, 50, 11):
             m.slab(x, 35, 0, 8, 0.38, 5, "667480")
-    if n in ("22", "23", "31", "35", "57-1", "221"):
+    if n in ("22", "23", "31", "35", "221"):
         h = 3.8 + (m.count - 1) * 3.6 + 0.24
         m.cap(m.p, h + 0.04, "728675" if n in ("22", "23", "30", "31") else "a5a195")
         for e in edges(m.p):
@@ -965,16 +973,15 @@ def portal(m, x, z, normal, floor=0, width=4):
     ):
         m.doors.append(e.pt(0, floor, 0))
     e.box(m, 0, floor + 1.52, 0, width, 3.04, 0.34, "31505b")
-    for u in (-width / 2, 0, width / 2):
-        e.box(m, u, floor + 1.52, 0.2, 0.11, 3.04, 0.15, "ced2ca")
-    for u in (-0.22, 0.22):
-        e.box(m, u, floor + 1.15, 0.31, 0.055, 0.73, 0.11, IVORY)
-    e.box(m, 0, floor + 2.55, 0.21, width, 0.1, 0.13, IVORY)
     if m.n != "301":
         e.box(m, 0, floor + 3.14, 0.39, width + 0.48, 0.21, 1.25, "a5a9a5")
     if m.lod:
         return
-    from detail import bevel_box
+    from detail import bevel_box, glazing
+
+    glazing(m, e, width, floor, 0.185)
+    for u in (-width / 2, 0, width / 2):
+        e.box(m, u, floor + 1.52, 0.2, 0.11, 3.04, 0.15, "ced2ca")
 
     for side in (-1, 1):
         bevel_box(m, e, side * (width / 2 + 0.094), floor + 1.52, 0.145, 0.17, 3.04, 0.46, 0.028, "7f8785")
