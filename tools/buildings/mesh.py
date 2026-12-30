@@ -58,6 +58,9 @@ class Wall:
 
     def box(self, m, u, y, d, w, h, t, col):
         m.box(*self.pt(u, y, d), w, h, t, col, self.c, self.s)
+        if w * h < 0.6 and -0.06 < d - t / 2 < 0.021:
+            # Small trim fixed to the wall: its back is never seen.
+            del m.indices[-24:-18]
 
 
 class Mesh:
@@ -227,7 +230,11 @@ class Mesh:
             p, rgba = p[first[order]], rgba[first[order]]
             corners = rank[shared.reshape(-1)][np.array(m.indices).reshape(-1, 3)]
             a, b, c = corners.T
-            corners = corners[(a != b) & (b != c) & (c != a)].reshape(-1)
+            keep = (a != b) & (b != c) & (c != a)
+            if not tr and p[:, 1].min() < -1200:
+                # Undersides of the footings, six metres down, are never seen.
+                keep &= p[corners][:, :, 1].max(axis=1) > p[:, 1].min()
+            corners = corners[keep].reshape(-1)
             node = {"mesh": len(meshes)}
             if tr:
                 attrs = {

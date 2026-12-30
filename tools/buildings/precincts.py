@@ -4,7 +4,7 @@ import itertools
 from math import cos, pi, sin
 
 import shapely as geo
-from detail import lettering
+from detail import glazing, lettering
 from elevations import distant_entry, face, recess
 from landmarks import IVORY, ROOF, portal
 from mesh import Mesh, Wall, edges
@@ -67,6 +67,21 @@ def entry(m, f, width=4, rise=0, depth=0, verified=False, sign=True, *, grade=0)
         f.box(m, u, y, out, w, size + 0.38, 0.23, "354855")
         lettering(m, f, m.n, u, y, out + 0.14, size, "eceadf")
     m.settle(start)
+
+
+def postern(m, f, floor, shell, width=2.44, out=1.05):
+    """Small glazed lobby standing proud of a wall, with its sill on the paving."""
+    if m.lod:
+        return
+    f.box(m, 0, floor + 1.38, out / 2, width + 0.8, 2.86, out, shell)
+    g = Wall(*f.xy(0, out), f.c, f.s)
+    g.box(m, 0, floor + 1.3, 0.02, width + 0.12, 2.6, 0.05, "2f3b3f")
+    glazing(m, g, width, floor, 0.06)
+    for u in (-width / 2 - 0.03, 0, width / 2 + 0.03):
+        g.box(m, u, floor + 1.28, 0.1, 0.08, 2.56, 0.1, "c3c5be")
+    g.box(m, 0, floor + 2.88, 0.35, width + 1.2, 0.16, 1.7, "8f9592")
+    g.box(m, 0, floor - 0.4, 0.55, width + 0.8, 0.8, 1.1, "b9b7ae")
+    m.doors.append(g.pt(0, floor, 0.1))
 
 
 def light(m, e, w, h, sill=0.26, head=0.8, tint="66828c", trim="cecbc1"):
