@@ -32,20 +32,34 @@ STROKES = {
     "N": "06004640",
     "G": "400006464323",
     "I": "0040 2026 0646",
+    "J": "4045360605",
+    "K": "0006 400346",
+    "W": "0016233640",
     "R": "0600404303 2346",
+}
+
+
+# Strokes on a 10 by 10 grid for the Korean name stones.
+HANGUL = {
+    "관": "105053 3335 0565 8086 8393 272989",
+    "정": "0050 3104 3164 8085 6282 466677786949383746",
+    "도": "80101484 5458 0898",
+    "서": "3009 3169 8089 5484",
 }
 
 
 def lettering(m, frame, label, u, y, d, height, tint):
     if m.lod:
         return
-    step = height / 6
     for i, ch in enumerate(label):
-        for line in STROKES.get(ch, "").split():
+        grid = 9 if ch in HANGUL else 6
+        step = height / grid
+        half = grid // 2 if grid == 9 else 2
+        for line in (HANGUL.get(ch) or STROKES.get(ch, "")).split():
             pts = [
                 frame.pt(
-                    u + (i - (len(label) - 1) / 2) * height + (int(x) - 2) * step,
-                    y + (3 - int(t)) * step,
+                    u + (i - (len(label) - 1) / 2) * height * (1.15 if grid == 9 else 1) + (int(x) - half) * step,
+                    y + (grid / 2 - int(t)) * step,
                     d,
                 )
                 for x, t in zip(line[::2], line[1::2])

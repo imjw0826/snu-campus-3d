@@ -632,7 +632,7 @@ def administration(m):
         entry(m, f, 3.38, depth=-0.42, grade=grade, sign=False)
         f.box(m, 0, grade + 3.29, 0.64, 5.4, 0.26, 1.94, "c7c3ba")
         if not grade:
-            lettering(m, f, "57-1", 0, 3.73, 0.56, 0.49, "eee9d5")
+            lettering(m, f, "57-1", 0, 4.06, 1.25, 0.44, "eee9d5")
 
 
 def hoam(m):

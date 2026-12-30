@@ -69,7 +69,7 @@ export function finishFacades(shader) {
         // Fired units range from grey to brown; the mean stays near the photo.
         float id=grain(floor(tile)), shade=1.-smoothstep(.025,.12,px.y);
         vec3 burnt=mix(vec3(mean),c,.35)*vec3(.84,.82,.86);
-        c=mix(mix(vec3(mean),c,.74),mix(burnt,c*1.12,step(.36,id)),shade*.62);
+        c=mix(mix(vec3(mean),c,.74),mix(burnt,c*1.08,step(mix(.12,.36,smoothstep(.22,.1,mean)),id)),shade*.62);
         c*=1.+.34*(grain(floor(tile)+7.3)-.5)*shade*detail;
         c=mix(c,vec3(mean)*vec3(1.04,1.,.94)*1.25+.03,.5*mortar*detail);
       } else {

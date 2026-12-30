@@ -1087,7 +1087,7 @@ def kwanjeong(m):
     m.block(bar, 18, 34.5, taupe, "9d9f9c")
     # Headroom where the outdoor stair climbs out under the rear half.
     lift, notch = soffit + 2 * 35.9 / 13.5, 59.5
-    m.block(block.difference(m.rect((inner + notch) / 2 - 1, -4, notch - inner + 2, 9)), soffit, lift, taupe)
+    m.block(block.difference(m.rect((inner + notch) / 2 - 1, -3.25, notch - inner + 2, 10.5)), soffit, lift, taupe)
     m.block(block, lift, 18.01, taupe)
     m.slab((south - 63.8) / 2, 34.62, 0, south + 64, 0.24, 13.9, "b9b09e")
     for x in (-25, 12):
@@ -1188,8 +1188,15 @@ def kwanjeong(m):
     for u in (-3.2, 0, 3.2):
         glazing(m, Wall(*f.xy(u), f.c, f.s), 3.1, ground, 0.16)
     f.box(m, 0, ground + 3.05, 0.2, 9.2, 0.12, 0.2, "c3c5c2")
-    f.box(m, 0, ground + 3.8, 0.14, 8.8, 1.2, 0.08, "d9d6cd")
-    f.box(m, -8, ground + 3.2, 0.1, 2.2, 0.95, 0.16, "4c4a45")
+    # web-naver-02 has an exhibition banner here; model the fanlight behind it.
+    face(m, f, -4.4, 4.4, ground + 3.15, ground + 4.6, 0.12, "5b7684")
+    for u in (-3.2, 0, 3.2):
+        f.box(m, u, ground + 3.85, 0.17, 0.09, 1.5, 0.1, "c3c5c2")
+    f.box(m, -7.4, ground + 3.2, 0.1, 2.6, 0.95, 0.16, "4c4a45")
+    lettering(m, f, "관정도서관", -7.4, ground + 3.35, 0.2, 0.36, "c7a45c")
+    lettering(m, f, "KWANJEONG", -7.4, ground + 2.95, 0.2, 0.18, "c7a45c")
+    f.box(m, 7.6, ground + 1.3, 1.5, 3, 2.7, 0.45, "5c5a57")
+    lettering(m, f, "관정관", 7.6, ground + 2, 1.74, 0.62, "d5d2ca")
     m.doors.append(f.pt(0, ground, 0.2))
     f = Wall(*m.axis.xy(-40, -6.66), -m.axis.c, -m.axis.s)
     entry(m, f, 5, depth=-0.3, sign=False)
