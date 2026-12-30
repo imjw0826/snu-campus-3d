@@ -3,6 +3,7 @@ def slab(p, y, th, c, under='dark'):
     P_ = shapely.geometry.polygon.orient(Polygon(p), 1); t = np.array([np.array(q.exterior.coords)[:3] for q in shapely.constrained_delaunay_triangles(P_).geoms]); up = np.dstack([t[..., 0], np.full(t.shape[:2], y), t[..., 1]]); n = np.cross(up[:, 1] - up[:, 0], up[:, 2] - up[:, 0]); up[n[:, 1] < 0] = up[n[:, 1] < 0][:, [0, 2, 1]]; tri3(up, c); dn = up[:, [0, 2, 1]].copy(); dn[..., 1] = y - th; tri3(dn, code[under]); a = np.array(P_.exterior.coords)
     for u, v in zip(a, a[1:]): quad((u[0], y - th, u[1]), (u[0], y, u[1]), (v[0], y, v[1]), (v[0], y - th, v[1]), code['deck'])
     return P_
+plate = slab
 def shed(p, d, w, dp, h, glass=True):
     """정류장·쉼터: 기둥 넷, 얇은 지붕, 유리 뒷벽, 긴 의자. d는 길을 보는 방향."""
     n = np.array(d) / np.hypot(*d); t = np.array([-n[1], n[0]]); y = max(gf(*(np.array(p) + t * s)) for s in (-w / 2, 0, w / 2)); q = lambda s, o, k: (p[0] + t[0] * s + n[0] * o, y + k, p[1] + t[1] * s + n[1] * o)
@@ -518,3 +519,36 @@ os.makedirs(W + 'out', exist_ok=True); json.dump(dict(walks=WALKS, routes=[np.ro
 pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); pickle.dump(CARD, open(W + 'card.pkl', 'wb')); log('parked cars', nc)
 
 pickle.dump([np.array(r_.coords).tolist() for r_ in RAILS], open(W + 'rails.pkl', 'wb'))
+# 113동: 남쪽 길가 화단 옹벽과 우거진 떨기나무(거리 사진 248°), 북쪽 마당에서 테라스(해발 85.89m, B 모형)로 오르는 바깥 계단. 계단은 모형에 테라스가 있을 때만 놓는다
+PLANT = []
+def planter(pts, h0, h1, th, c, back, bush_):  # 옹벽 뒤를 흙으로 채우고 떨기나무를 심는다
+    L_ = LineString(pts); wall(L_, h0, h1, th, c); n_ = max(1, int(L_.length / 1.5))
+    for i in range(n_):
+        s0, s1 = i / n_, (i + 1) / n_; a, b = (np.array(L_.interpolate(v, normalized=True).coords[0]) for v in (s0, s1)); ya, yb_ = (gf(*q) + h0 + (h1 - h0) * v - .12 for q, v in ((a, s0), (b, s1))); o = np.array(back); quad((a[0], ya, a[1]), (b[0], yb_, b[1]), (b[0] + o[0], yb_ + .05, b[1] + o[1]), (a[0] + o[0], ya + .05, a[1] + o[1]), code['grass']); m_ = (a + b) / 2 + o * .5; PLANT.append((m_[0], (ya + yb_) / 2 - .1, m_[1], bush_ * (.85 + .3 * (i % 3) / 2), 4))
+planter([(-34.6, -543.5), (-28, -542.85), (-20, -542.05), (-11, -541.2)], .95, .45, .28, 'greystone', (-.2, -2.3), 1.9)
+HEDGE_T = np.vstack([HEDGE_T, PLANT])
+import nav as nav_
+_m = next(b for b in json.load(open(OUT + 'buildings/manifest.json')) if b['id'] == 'way-167663930'); _t = np.asarray(nav_.triangles(OUT + 'buildings/' + _m['file'])).reshape(-1, 3, 3) + [_m['origin']['x'], 0, _m['origin']['z']]; W0, UE = np.array([-18.63, -560.42]), np.array([.9895, .1449]); UN = np.array([.1449, -.9895])
+_q = W0 + UE * 2 - UN * 1.0; _c = _t.mean(1); _n = np.abs(np.cross(_t[:, 1] - _t[:, 0], _t[:, 2] - _t[:, 0])); _f = [k for k in np.where((_n[:, 1] > .9 * np.linalg.norm(_n, axis=1)) & (_c[:, 1] > 2.5) & (_c[:, 1] < 7.5))[0] if Polygon(_t[k][:, [0, 2]]).buffer(.05).contains(Point(_q))]
+if _f or os.environ.get('W2_113'):
+    at = lambda s, d: tuple(W0 + UE * s + UN * d); y0 = 85.89; plate([at(-.1, 0), at(4.1, 0), at(4.1, 1.85), at(-.1, 1.85)], y0, .28, code['stair']); g_ = gf(*at(15.4, .9)); n_ = int(round((y0 - g_) / .165)); rs = (y0 - g_) / n_; s_ = 4.1; ys = [y0]; ss = [4.1]
+    for k in range(1, n_):
+        w_ = 1.35 if k == n_ // 2 else .3; plate([at(s_, .05), at(s_ + w_ + .02, .05), at(s_ + w_ + .02, 1.8), at(s_, 1.8)], y0 - rs * k, .42, code['stair']); s_ += w_; ys.append(y0 - rs * k); ss.append(s_)
+    for d in (.05, 1.8): railing([at(s, d) for s in ss], ys, 1.0, 'metal', 1.5, 2, 0)
+    railing([at(-.1, .1), at(-.1, 1.8), at(4.1, 1.8)], [y0] * 3, 1.0, 'metal', 1.4, 2, 0)
+    for s in (0, 4.0): beam((*np.insert(np.array(at(s, 1.65)), 1, g_ - .3),), (*np.insert(np.array(at(s, 1.65)), 1, y0 - .28),), .3, .3, code['deck'], (1, 0, 0))
+    print('113 stair', n_, 'steps', round(rs, 3), 'foot', np.round(at(s_, .9), 1), round(g_, 2))
+# 86동 앞 찻길 글씨 '치과병원'(거리 사진 266°)
+from PIL import Image as Im_, ImageDraw as Id_, ImageFont as If_
+import cv2 as cv_
+(x_, z_), (dx_, dz_) = TOLL[0]; _f = If_.truetype('/System/Library/Fonts/AppleSDGothicNeo.ttc', 180, index=6); d_ = np.array([dx_, dz_]) / np.hypot(dx_, dz_); r_ = np.array([-d_[1], d_[0]]); c_ = np.array([x_, z_]) - d_ * 8.5 + r_ * 1.25; P86 = []
+for i, ch in enumerate('치과병원'):
+    im = Im_.new('L', (220, 240)); Id_.Draw(im).text((20, 10), ch, 255, font=_f); cs, hi = cv_.findContours((np.array(im) > 127).astype('u1'), cv_.RETR_CCOMP, cv_.CHAIN_APPROX_SIMPLE)
+    for k, c in enumerate(cs):
+        if hi[0][k][3] >= 0 or len(c) < 3: continue
+        hs = []; j = hi[0][k][2]
+        while j >= 0: hs.append(cs[j][:, 0]) if len(cs[j]) > 3 else 0; j = hi[0][j][0]
+        P_ = Polygon(c[:, 0], hs).buffer(0).simplify(2.2); f86 = lambda p: c_ + r_ * ((p[0] / 200 + i) * .76 - 1.56) + d_ * (1.3 - p[1] / 200 * 2.9)
+        for g_ in getattr(P_, 'geoms', [P_]):
+            if g_.area > 20: P86 += [Polygon([f86(p) for p in t.exterior.coords]) for t in shapely.constrained_delaunay_triangles(g_).geoms]
+paint(P86, code['white']); print('86 글씨', len(P86))
