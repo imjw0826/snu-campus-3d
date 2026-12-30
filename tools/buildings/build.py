@@ -6,6 +6,8 @@ import struct
 from math import atan2, cos, pi, radians, sin
 from pathlib import Path
 
+import crossings
+import elevations
 import haedong
 import shapely as geo
 from detail import engineering_entrance, tower_skin
@@ -87,6 +89,14 @@ doors = campus["features"]["entrance"]
 # Storey counts and finishes read from the archive where possible. Unmeasured values are estimates.
 floors = {
     "25-1": 6,
+    "40": 1,
+    "41": 2,
+    "45": 2,
+    "47": 3,
+    "66": 2,
+    "30-2": 1,
+    "69": 6,
+    "22": 3,
     "60": 4,
     "62": 8,
     "62-1": 8,
@@ -119,7 +129,7 @@ floors = {
     "916": 9,
     "917": 9,
     "919": 9,
-    "920": 3,
+    "920": 2,
     "921": 5,
     "922": 5,
     "923": 5,
@@ -415,6 +425,16 @@ class Model(Mesh):
         self.axis = Wall(cx - self.x, cz - self.z, cos(angle), sin(angle))
         self.w, self.d = box["width"], box["depth"]
         self.kind, self.wall, self.trim = palette(n, b)
+        if n in elevations.BAYS:
+            self.wall, self.trim = elevations.BAYS[n][4:6]
+        if n in ("42", "135", "69", "142", "920"):
+            self.kind, self.wall, self.trim = (
+                "brick",
+                {"69": "b76440", "142": "aa7056", "920": "924f40"}.get(n, "926353"),
+                "c2b5a6",
+            )
+        if n in ("41", "42-1", "45", "47", "44-1"):
+            self.kind, self.wall, self.trim = "ribbon", "babbb9", "d3d4d2"
         self.count = floors.get(
             n,
             b.get("floors") or profiles.get(n, {}).get("floors") or max(1, round(b["height"] / 3.6)),
@@ -443,6 +463,10 @@ class Model(Mesh):
         if b["id"] == "329398175":  # grand stair between 62 and 62-1 (world2 observed.py)
             stair = geo.LineString([(-15.5, 145.3), (8, 160)])
             self.paths.append(translate(stair, -self.x, -self.z).buffer(6.1, cap_style="square"))
+        if n == "59":
+            self.paths.append(crossings.path(self, streets, "1185328117").buffer(2.55, cap_style=3))
+        elif n == "43-2":
+            self.paths.append(crossings.path(self, streets, "1485386283").buffer(2.9, cap_style=3))
         self.cut = geo.union_all(self.paths)
         candidates = [(main, geo.Point(project(x, z))) for x, z, main, i in doors if i == b["id"]]
         if candidates:
@@ -453,6 +477,32 @@ class Model(Mesh):
         else:
             pt = nearest_points(poly.exterior, walks[tree.nearest(poly.exterior)])[0]
         self.door = nearest_points(self.p.exterior, geo.Point(pt.x - self.x, pt.y - self.z))[0].coords[0]
+
+        # Survey roads are narrower than the visual mesh in these places.
+        # Keep the original centroid and terrain sample when trimming the wall.
+        for key, radius in {
+            "11": [("456540230", 3.83)],
+            "14": [("456540198", 3.21), ("167982827", 3.21)],
+            "54": [("168003065", 3.16)],
+            "135": [("457001563", 3.82)],
+            "44-1": [("456934305", 3.52)],
+            "52": [("457199080", 3.18)],
+            "55": [("456534589", 3.24)],
+            "69": [("460919048", 3.39)],
+            "81": [("424949430", 3.29)],
+            "85": [("424949430", 3.64)],
+            "105": [("424949441", 3.61)],
+            "143": [("435329625", 3.31)],
+            "924": [("482456401", 4.07)],
+            "932": [("440451940", 3.89), ("440451840", 4.28)],
+            "933": [("481901201", 4.27)],
+            "934": [("481901201", 4.65)],
+            "941": [("481787201", 3.42)],
+        }.get(n, []):
+            clear = crossings.path(self, streets, key).buffer(radius, quad_segs=4)
+            self.p = max(parts(self.p.difference(clear)), key=lambda p: p.area)
+        if n == "310":
+            self.cut = self.cut.union(self.rect(-1, -16.91, 19.5, 10))
 
     def grade(self):
         return elevation(self.x + self.door[0], self.z + self.door[1])
@@ -495,12 +545,20 @@ class Model(Mesh):
     def span(self, a, b, w, t, col):
         self.beam(self.axis.pt(*a), self.axis.pt(*b), w, t, col)
 
-    def facade(self, p, lo, hi, count, kind=None, wall=None, trim=None):
+    def facade(self, p, lo, hi, count, kind=None, wall=None, trim=None, *, roofed=False):
+        if not self.lod and self.n in elevations.BAYS and kind not in ("shop", "glass", "utility"):
+            elevations.courses(self, p, lo, hi, count)
+            return
         kind = kind or self.kind
         wall = wall or self.wall
         trim = trim or self.trim
         h = (hi - lo) / count
-        self.block(p, lo, hi, wall, roof)
+        # For the distant ordinary shell the parapet is already the cap.
+        if self.lod and roofed:
+            for e in edges(p):
+                self.quad(e.pt(0, lo), e.pt(e.w, lo), e.pt(e.w, hi), e.pt(0, hi), wall)
+        else:
+            self.block(p, lo, hi, wall, roof)
         for e in edges(p.simplify(0.007, preserve_topology=True)):
             if e.w < 1.65 or kind == "utility":
                 continue
@@ -508,7 +566,7 @@ class Model(Mesh):
             if geo.Point(e.xy(e.w * 0.5)).distance(p.boundary) > 0.08:
                 continue
             if self.lod:
-                if e.w > 4:
+                if e.w > 4 and not (self.n in elevations.BRICK_HALLS and e.w < 25):
                     for k in range(count):
                         y = lo + (k + 0.56) * h
                         self.quad(
@@ -516,7 +574,7 @@ class Model(Mesh):
                             e.pt(e.w - 0.25, y - h * 0.23, 0.12),
                             e.pt(e.w - 0.25, y + h * 0.23, 0.12),
                             e.pt(0.25, y + h * 0.23, 0.12),
-                            glass,
+                            elevations.BAYS[self.n][-1] if self.n in elevations.BAYS else glass,
                         )
                 continue
             pitch = {
@@ -672,21 +730,7 @@ class Model(Mesh):
         f = Wall(*e.xy(u), e.c, e.s)
         wide = min(wide, e.w - 0.16)
         # A mapped opening on the photographed frontage, never a nearest-path guess.
-        if self.n in (
-            "5",
-            "9",
-            "10",
-            "17",
-            "22",
-            "30",
-            "35",
-            "54",
-            "140",
-            "310",
-            "10-1",
-            "16-1",
-            "30-2",
-        ) and any(
+        if self.n == "140" and any(
             bid == self.b["id"]
             and geo.Point(project(px, pz)).distance(geo.Point(self.x + f.x, self.z + f.z)) < 1.1
             for px, pz, _, bid in doors
@@ -766,15 +810,16 @@ class Model(Mesh):
             else:
                 self.base(p, h, 1.65 if raised else 0.4, raised)
             height = h + 3.6 * (f - 1)
-            self.facade(p, h, height, f - 1)
+            self.facade(p, h, height, f - 1, roofed=True)
             self.block(
                 p.buffer(0.62 if self.kind == "brick" else 0.25, join_style=2, mitre_limit=2),
                 height,
                 height + 0.24,
                 self.trim,
                 roof,
+                underside=not self.lod,
             )
-            if n in ("931", "932"):
+            if n in ("921", "922", "923", "924", "925", "931", "932", "933", "934", "935"):
                 from landmarks import gable
 
                 gable(self, height + 0.24)
@@ -800,9 +845,9 @@ class Model(Mesh):
         if n == "932":
             from landmarks import portal
 
-            portal(self, 12, -11.2, (0, -1), 0.85)
-            self.slab(12, 0.38, -10.69, 4.45, 1, 1.97, "a4a198")
-            self.slab(12, 2.37, -10.62, 4.1, 3.12, 1.39, "405960")
+            portal(self, 12, -8.86, (0, -1), 0.85)
+            self.slab(12, 0.38, -8.41, 4.45, 1, 1.97, "a4a198")
+            self.slab(12, 2.37, -8.34, 4.1, 3.12, 1.39, "405960")
         elif self.kind != "utility":
             self.entry()
         return height
@@ -990,6 +1035,9 @@ def kwanjeong(m):
     m.block(bar, 18, 34.5, "345777", "9d9f9c")
     m.slab(0, 17.91, 0, 127.8, 0.25, 13.6, "beb6a6")
     m.slab(0, 34.67, 0, 128, 0.34, 13.75, "ddd5bc")
+    if not m.lod:
+        for i in range(-57, 61, 6):
+            m.slab(i, 34.97, 0, 5.8, 0.22, 6.12, "7a8081")
     for x in (-25, 12):
         dest = translate(sites["62"], -m.x, -m.z)
         ray = geo.LineString([m.axis.xy(x, 6), m.axis.xy(x, 23)])
@@ -1008,8 +1056,11 @@ def kwanjeong(m):
 
     def fold(color):
         mesh = Mesh()
-        mesh.box(0, 0.5, 0.18, 0.77, 0.86, 0.35, color)
-        mesh.box(0.34, 0.5, 0.42, 0.12, 0.84, 0.18, "a18f72")
+        # A folded champagne panel casts a short shadow on the glazing.
+        mesh.quad((-0.42, 0.04, 0.07), (0.32, 0.04, 0.46), (0.32, 0.96, 0.46), (-0.42, 0.96, 0.07), color)
+        mesh.quad((0.32, 0.04, 0.46), (0.39, 0.04, 0.02), (0.39, 0.96, 0.02), (0.32, 0.96, 0.46), "947e60")
+        for y in (0.04, 0.96):
+            mesh.quad((-0.42, y, 0.07), (0.32, y, 0.46), (0.39, y, 0.02), (-0.42, y, 0.02), "baa57f")
         return mesh
 
     panels = (
@@ -1052,6 +1103,10 @@ def engineering(m):
         bridge = p.difference(tower.union(wing))
         h = 40.6
         floors = 10
+    if first:
+        slot = m.rect(61, -10, 24, 24.2)
+        wing = wing.difference(slot)
+        p = p.difference(slot)
     m.base(p, 5.2, 0.83, True)
     if first:
         # Southern tower stands uphill of the lab wing. Expose successive
@@ -1060,6 +1115,8 @@ def engineering(m):
             if e.w < 5:
                 continue
             x, z = e.xy(e.w / 2)
+            if z + m.z < 1061:
+                continue
             levels = min(13, max(0, round((m.grade() - elevation(x + m.x, z + m.z)) / 3.6)))
             for j in range(levels):
                 e.box(m, e.w / 2, -1.7 - j * 3.6, -0.76, e.w, 1.78, 0.25, "53656d")
@@ -1079,7 +1136,7 @@ def engineering(m):
         m.facade(bridge, 5.2, 19.4, 4, "glass")
         vault(m, 0, 37, 32, 9, 24.8, 3.1, "7f9fa8")
     else:
-        vault(m, 40, -18, 20, 11, 20.9, 3.8, "84a5ae")
+        crossings.curved_hall(m)
     m.top(tower, h)
     for e in edges(tower):
         if e.w < 24:
@@ -1126,6 +1183,11 @@ def engineering(m):
                 0.11,
                 "566266",
             )
+    if not first and not m.lod:
+        for z in range(-44, 46, 7):
+            for x in (-21.35, 18.23) if z < 10 else (-18.12, 21.21):
+                if m.p.contains(geo.Point(m.axis.xy(x, z))):
+                    m.slab(x, 5.13, z, 0.34, 0.07, 1.17, "e6e2d8")
     if first:
         engineering_entrance(m)
     else:
@@ -1177,6 +1239,11 @@ def halls(m):
         m.slab(2.55, 4.48, 12, 25, 0.46, 5.4, "d7d3cb")
         for u in (-8.8, 14.1):
             m.slab(u, -1.5, 13.64, 0.62, 12, 0.62, white)
+            m.slab(u, 1.99, 8.89, 5.31, 4.19, 0.46, "485f68")
+            for x in (-2.55, -1.29, 0, 1.29, 2.55):
+                m.slab(u + x, 1.94, 9.16, 0.1, 4.04, 0.13, silver)
+            for y in (0.21, 3.22):
+                m.slab(u, y, 9.16, 5.35, 0.1, 0.13, white)
         for u in (-24, -21, -18):
             m.slab(u, 5.8, 14, 0.105, 13.8, 0.105, silver)
     elif n == "63":
@@ -1231,6 +1298,10 @@ def halls(m):
             m.slab(17 + s * 9.34, 2.94, -36, 1, 6, 12, "7d4942")
         m.slab(17, 5.66, -37, 18.4, 0.72, 9, "ede9df")
         m.block(geo.Point(m.axis.xy(17, -37)).buffer(2.73), 5.21, 5.32, dark)
+        if not m.lod:
+            for x in (11, 23):
+                for z in (-39, -35):
+                    m.slab(x, 5.23, z, 0.36, 0.1, 1.51, "f1eddb")
         for x in (10, 24):
             m.slab(x, -0.45, -42, 0.76, 13.1, 0.76, white)
         m.slab(17, 11.45, -42.25, 27, 9.9, 0.8, "905044")
@@ -1359,7 +1430,17 @@ def halls(m):
             if not m.lod:
                 for i in range(round(e.w * 0.41)):
                     e.box(m, e.w * 0.54 + i, 7.91, 0.39, 0.32, 4.56, 1.2, "d3d7d6")
-        m.top(top, 15)
+        m.block(top.buffer(0.39, join_style=2), 15, 15.38, "e1e2dd", "919492")
+        m.slab(-10, 16.09, -8, 12, 1.48, 8, "d7d6d0")
+        for e in edges(top):
+            if e.w < 9:
+                continue
+            e.box(m, e.w * 0.33, 12.93, 0.55, e.w * 0.63, 4.54, 1.12, "d5d7d5")
+            if not m.lod:
+                for j in range(1, int(e.w * 0.62)):
+                    elevations.face(m, e, j - 0.24, j + 0.24, 11.2, 14.72, 1.13, "344c58")
+                e.box(m, e.w / 2, 10.39, 0.51, e.w, 0.24, 1.31, white)
+        m.top(top, 15.38, False)
         m.entry(7)
     elif n == "111":
         m.base(p, 3.65, 1.14)
@@ -1404,22 +1485,9 @@ def halls(m):
         for i in range(-17, 18, 2):
             m.slab(i, 4.5, -15.2, 0.09, 1.25, 0.09, dark)
         m.entry()
-    elif n == "8":
-        m.cut = m.rect(8, 4, 9, 7)
-        m.block(p.difference(m.cut), -8, 7.3, "ac7958")
-        m.slab(4.05, 3.57, 4, 0.2, 7.2, 6.85, "25333b")
-        for e in edges(p):
-            e.box(m, e.w / 2, 3.61, 0.08, e.w, 0.1, 0.27, "463a32")
-            for u in range(2, int(e.w), 4):
-                e.box(m, u, 5.28, 0.1, 0.56, 2.87, 0.22, "273844")
-        m.facade(p, 7.3, 21.7, 4)
-        m.top(p, 21.7)
-        for s in (-1, 1):
-            m.slab(10.55, 3.6, 4 + s * 4, 2.15, 7.2, 1.2, "976d55")
-        m.slab(10.55, 7.22, 4, 2.42, 0.35, 9, "322f2c")
     else:
         h = m.ordinary()
-        if n in ("5", "6", "7", "22", "23", "25", "27"):
+        if n in ("23", "25", "27"):
             for e in edges(p):
                 if e.w < 15:
                     continue
@@ -1427,22 +1495,6 @@ def halls(m):
                 if not m.lod:
                     for j in range(0, int(e.w), 3):
                         e.box(m, j, h + 0.81, 0, 0.064, 0.85, 0.064, dark)
-            if n in ("5", "6", "7"):
-                for e in edges(p):
-                    if e.w < 6:
-                        continue
-                    e.box(m, e.w / 2, h + 0.08, 0, e.w + 0.85, 0.38, 2.48, white)
-                    for j in range(max(1, round(e.w / 7))):
-                        e.box(
-                            m,
-                            j * e.w / max(1, round(e.w / 7)),
-                            h / 2,
-                            0.29,
-                            0.41,
-                            h,
-                            0.62,
-                            white,
-                        )
         if n in ("921", "922", "923", "924", "925", "926"):
             for e in edges(p):
                 if e.w < 6:
@@ -1451,23 +1503,23 @@ def halls(m):
                 w = e.w / num
                 for j in range(num):
                     u = (j + 0.5) * w
-                    e.box(m, u, h / 2, 0.59, w * 0.56, h, 0.84, "795346")
-                    e.box(m, u - w * 0.28, h / 2, 0.75, 0.14, h, 0.64, "613e38")
+                    e.box(m, u, h / 2, 0.59, w * 0.39, h, 0.84, "78594c")
+                    e.box(m, u - w * 0.19, h / 2, 0.75, 0.14, h, 0.64, "613e38")
                 e.box(m, e.w / 2, h + 0.15, 0.26, e.w + 0.45, 0.48, 1.93, "d4c9b5")
         if n in ("931", "932", "933", "934", "935"):
             for e in edges(p):
                 if e.w < 10:
                     continue
                 if e.w < 20:
-                    e.box(m, e.w / 2, h * 0.5, 0.48, e.w, h, 0.83, "ac6d54")
+                    e.box(m, e.w / 2, h * 0.5, 0.48, e.w, h, 0.83, "895c4c")
                     continue
                 num = round(e.w / 6)
                 for j in range(num):
                     u = e.w * (j + 0.5) / num
-                    e.box(m, u, h / 2, 0.38, 1.2, h, 0.84, "a46045")
+                    e.box(m, u, h / 2, 0.38, 1.2, h, 0.84, "895342")
                     for k in range(5):
                         y = 1.95 + 3.6 * k
-                        e.box(m, u - 1.93, y, 0.27, 2.54, 2.65, 0.39, "62888e")
+                        e.box(m, u - 1.93, y, 0.27, 2.54, 2.65, 0.39, "73a7ac")
                         e.box(m, u - 1.93, y - 1.37, 0.45, 2.61, 0.21, 0.73, white)
                         if not m.lod:
                             for i in range(10):
@@ -1524,13 +1576,7 @@ def halls(m):
                 for i in range(1, m.count):
                     m.slab(s * 14.93, i * 3.6, 0, 1.86, 0.31, 4.61, white)
                     m.slab(s * 15.82, i * 3.6 + 0.55, 0, 0.1, 1.15, 4.6, stone)
-        if n == "22":
-            for u in (-19, 31):
-                m.slab(u, h * 0.47, -10.9, 3.98, h * 0.94, 0.74, "658685")
-                for j in range(8):
-                    m.slab(u, 1.73 * j, -11.32, 4, 0.08, 0.16, dark)
-                m.slab(u - 5, 3.38, -11.4, 7, 0.36, 3.31, white)
-        if n in ("22", "25", "26", "27", "23"):
+        if n in ("25", "26", "27"):
             for e in edges(p):
                 if e.w < 15:
                     continue
@@ -1540,21 +1586,7 @@ def halls(m):
                     e.box(m, u + s * 2.18, h * 0.5, 0.49, 0.27, h, 1.01, white)
                 for j in range(1, m.count):
                     e.box(m, u, j * 3.6, 0.83, 4.32, 0.22, 0.35, stone)
-        if n == "4":
-            for e in edges(p):
-                if e.w > 14:
-                    for j in range(int(e.w / 2)):
-                        e.box(
-                            m,
-                            j * 2 + 1,
-                            5.2 + (j % 3) * 1.3,
-                            0.36,
-                            1.9,
-                            1.2,
-                            0.25,
-                            ["699b96", "91b7b4", "3d7676"][j % 3],
-                        )
-        if n in ("45", "46", "47"):
+        if n == "46":
             from math import sqrt
 
             pt = p.representative_point()
@@ -1571,10 +1603,22 @@ def build(m):
     n = m.n
     if n == "gate":
         gate(m)
+    elif n == "120":
+        crossings.service(m, streets)
+    elif n == "300":
+        crossings.engineering300(m)
+    elif n == "312":
+        crossings.bridge312(m)
+    elif n == "43-2":
+        m.block(m.p.difference(m.cut), -12, 6.4, "aaa99e")
+        m.facade(m.p, 6.4, 16.9, 3, "ribbon", "bdb6a7", "d8d8ce")
+        m.top(m.p, 16.9)
     elif n == "151":
         museum(m)
     elif m.b["id"] == "329398248":
         roadside_science(m)
+    elif elevations.refine(m):
+        pass
     elif n in special:
         special[n](m)
     elif n == "62-1":

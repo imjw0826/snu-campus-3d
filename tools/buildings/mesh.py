@@ -150,9 +150,9 @@ class Mesh:
             self.colors.extend([color(col)] * len(v))
             self.indices.extend(((tri if down else tri[::-1]) + i).tolist())
 
-    def block(self, p, lo, hi, col, roof=None):
+    def block(self, p, lo, hi, col, roof=None, *, underside=True):
         self.cap(p, hi, roof or col)
-        if lo > 0:
+        if lo > 0 and underside:
             self.cap(p, lo, col, True)
         for e in edges(p):
             self.quad(e.pt(0, lo), e.pt(e.w, lo), e.pt(e.w, hi), e.pt(0, hi), col)

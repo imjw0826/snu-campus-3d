@@ -175,7 +175,8 @@ def research_park(m):
         m.slab(36, 4, 14, 18, 8, 10, "bdbaae")
         m.facade(m.rect(36, 15, 16, 9), 8, 15.6, 2, "glass", "668f9b", "aabac4")
         m.slab(36, 15.81, 15, 17, 0.45, 10, IVORY)
-    m.entry(6)
+    if m.n != "942":
+        m.entry(6)
 
 
 def metal_labs(m):
@@ -215,7 +216,21 @@ def curtain(m):
         elif e.w > 15:
             for i in range(int(e.w * 0.68)):
                 e.box(m, 1 + i * 0.54, 11.81, 0.65, 0.19, 15.78, 1.16, "984b3d")
-    m.entry(6)
+    if language:
+        m.entry(6)
+    else:
+        from mesh import Wall
+
+        e = Wall(
+            *m.axis.xy(30.5, -8.2), -m.axis.c * 0.89 - m.axis.s * 0.456, -m.axis.s * 0.89 + m.axis.c * 0.456
+        )
+        e.box(m, 0, 2.05, -0.74, 10, 4.1, 0.41, "4a6269")
+        for x in range(-5, 6):
+            e.box(m, x, 2.05, -0.44, 0.08, 4.1, 0.18, IVORY)
+        for x in (-5.54, 5.54):
+            e.box(m, x, 2.01, 0.18, 0.35, 4.2, 0.36, IVORY)
+        for i in range(4):
+            e.box(m, 0, 0.24 - 0.062 * i, 0.16 + 0.35 * i, 8, 0.49 - 0.12 * i, 0.49, "bcbab4")
 
 
 def spc(m):
@@ -279,10 +294,19 @@ def accents(m):
                 e.box(m, i, 9.5, 0.53, 0.37, 11.51, 1.37, "b48959")
             e.box(m, e.w / 2, 3.87, 0.69, e.w + 1, 0.46, 2.5, IVORY)
         m.slab(0, h + 0.87, 0, 20, 0.56, 24, IVORY)
+        for s in (-1, 1):
+            m.slab(s * 8, 9.58, 0, 0.33, 11.69, 21.99, "674d40")
+            for x in range(13, 46, 4):
+                m.slab(s * x, h + 1.17, 0, 0.19, 2.23, 0.31, "8b7c71")
+                m.slab(s * x, h + 2.28, 0, 0.26, 0.26, 18.52, "c2b9aa")
+            for z in (-8.8, 8.8):
+                m.slab(s * 29.2, h + 2.25, z, 34, 0.27, 0.21, IVORY)
     elif n == "21":
         for e in edges(m.p):
             if e.w > 25:
                 for j in range(2, int(e.w), 6):
+                    if abs(j - e.w / 2) < 4.58:
+                        continue
                     e.box(m, j, 7.4, 0.66, 0.73, 14.8, 1.62, "d3c9b9")
     elif n == "43-1":
         m.slab(0, 11, 0, 50, 7.3, 12, "59585a")
@@ -303,7 +327,7 @@ def accents(m):
         m.slab(21, 3.6, 6.8, 13, 0.59, 6, "b9b8ae")
         for x in (16, 26):
             column(m, x, 8.7, 3.71, 0.28, IVORY)
-    if n in ("16", "24", "25-1", "39", "49"):
+    if n in ("16", "25-1", "39", "49"):
         if n == "16":
             wing = m.p.intersection(m.rect(61, 0, 66, 100))
             for p, y in ((wing, 16.3), (m.p.difference(wing), 20.2)):
