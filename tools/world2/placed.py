@@ -352,7 +352,8 @@ GATES = _gates(); nb_ = 0
 for f0, n, y, num in GATES:
     if num not in ('900', '901', '902', '903', '904', '905', '906', '919', '917', '931', '302', '301', '83', '220', '500', '7', '71-2', '921'): continue
     f_ = Point(f0); t = np.array([-n[1], n[0]])
-    for sd, o in [(s * k, o) for s_ in [((-1, 1) if num == '900' else (1, -1))] for k in (9, 11, 13, 16) for s in s_ for o in (2.4, 4, 6)]:  # 900동은 사진대로 현관 오른쪽
+    for sd, o in [(s * k, o) for s_ in [((-1, 1) if num == '900' else (1, -1))] for o in (1.6, 2.4, 4, 6) for k in (6, 7.5, 9, 11, 13, 16) for s in s_]:  # 문 옆 벽에 붙여 길에서 문을 가리지 않게
+         # 900동은 사진대로 현관 오른쪽
         q = np.array([f_.x, f_.y]) + t * sd + n * o; F_ = LineString([q - t * 3, q + t * 3]).buffer(1.15, cap_style='flat'); ys = [gf(*k) for k in list(F_.exterior.coords)[:4]]
         if solidp.distance(F_) < .3 or DOORV.intersects(F_) or LY['road'].distance(F_) < .5 or LY['stair'].intersects(F_) or any(LineString(w['c']).distance(F_) < w['w'] / 2 for w in ways if w['walk'] and abs(w['c'][0][0] - q[0]) < 200) or any(k.distance(F_) < .6 for k in CARS) or max(ys) - min(ys) > .5: continue
         g_ = max(ys); at = lambda u, v, k: (q[0] + t[0] * u + n[0] * v, g_ + k, q[1] + t[1] * u + n[1] * v)
