@@ -7,6 +7,16 @@ R = W + 'out/'; G = np.load(W + 'ground.npz')['G']; GS = 1.25; net = pickle.load
 gf = lambda x, z: map_coordinates(G, [(np.atleast_1d(z) - Z0) / GS, (np.atleast_1d(x) - X0) / GS], order=1, mode='nearest')
 import struct
 LOD = {}
+def piers(m, P, C):
+    """먼 모형의 유리 띠: 색 자리에 벽 색을, 투명도 자리에 벽기둥이 차지하는 비율을 적는다(앱이 창 간격대로 나눠 그린다)."""
+    import nav
+    ga = lambda t, c: ((c[:, 0] * 1.28 <= c[:, 2]) & (c.mean(1) < .35) & (abs(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 1]) < .3 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1))); area = lambda t: np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) / 2
+    lin = lambda c: c.astype(float) / 255 if c.dtype == np.uint8 else c.astype(float) / 65535 if c.dtype == np.uint16 else c.astype(float); t = P.reshape(-1, 3, 3); c = lin(C).reshape(len(t), 3, -1)[:, 0, :3]; g = ga(t, c); out = np.zeros((len(C), 4), 'u1'); out[:, :3] = np.round(lin(C)[:, :3] * 255); out[:, 3] = 255
+    if not g.any(): return out
+    T2, C2 = nav.triangles(OUT + 'buildings/' + m['file'], True); g2 = ga(T2, C2); a1, a2 = area(t)[g].sum(), area(T2)[g2].sum() / 2; nm = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); side = ~g & (abs(nm[:, 1]) < .3 * np.linalg.norm(nm, axis=1)); r = np.clip(1 - a2 / max(a1, 1), 0, .6)
+    if not side.any() or r < .1: return out
+    A = area(t)[side]; cs = c[side]; k = np.unique(np.round(cs, 2), axis=0, return_inverse=True)[1].ravel(); w = cs[k == np.bincount(k, A).argmax()][0]; i = np.repeat(g, 3); out[i, :3] = np.round(w * 255); out[i, 3] = int(round(r * 200)) + 1; PIER.append((m['name'][:12], round(float(r), 2))); return out
+PIER = []
 def model(m, y):
     """원거리 GLB를 읽어 12바이트 정점(위치 u16×3, 여분, 색)으로 바꾼다."""
     b = open(OUT + 'buildings/lod/' + m['file'], 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = b[28 + n:]; Ps, Cs = [], []
@@ -15,7 +25,7 @@ def model(m, y):
         if 'mesh' not in nd: continue
         assert 'extensions' not in nd and 'matrix' not in nd; sc = np.array(nd.get('scale', [1, 1, 1])); tr = np.array(nd.get('translation', [0, 0, 0]))
         for p in j['meshes'][nd['mesh']]['primitives']: I = acc(p['indices']).ravel(); Ps.append((acc(p['attributes']['POSITION']) * sc + tr)[I]); Cs.append(acc(p['attributes']['COLOR_0'])[I])
-    P, C = np.concatenate(Ps), np.concatenate(Cs); LOD[m['id']] = (P, C); o = np.floor(P.min(0)); s = .005 if (P - o).max() < 320 else .01; a = np.zeros((len(P), 6), '<u2'); a[:, :3] = np.round((P - o) / s); q = a.view('u1').reshape(-1, 12); q[:, 8:12] = C; at = blob.tell(); blob.write(q.tobytes())
+    P, C = np.concatenate(Ps), np.concatenate(Cs); LOD[m['id']] = (P, C); C = piers(m, P, C); o = np.floor(P.min(0)); s = .005 if (P - o).max() < 320 else .01; a = np.zeros((len(P), 6), '<u2'); a[:, :3] = np.round((P - o) / s); q = a.view('u1').reshape(-1, 12); q[:, 8:12] = C; at = blob.tell(); blob.write(q.tobytes())
     return dict(id=m['id'], file=m['file'], name=m['name'], x=m['origin']['x'], y=round(y, 2), z=m['origin']['z'], o=o.tolist(), s=s, n=len(P), at=at, min=P.min(0).round(1).tolist(), max=P.max(0).round(1).tolist())
 WIDTH = {}; exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read()); head = dict(models=[], code=code, region=[X0, X1, Z0, Z1], tiles=[], paint=[], temp=[], buildings=[]); blob = open(R + 'raw.bin', 'wb'); 
 def put(P, C, N, A, k, lst, scale):
@@ -115,7 +125,19 @@ for n, p in enumerate(sorted(getattr(LD['solid'], 'geoms', [LD['solid']]), key=c
         v = [(x, float(hz[np.hypot(*(hk - (x, z)).T).argmin()]) - .01, z) for x, z in t.exterior.coords[:3]]; PT += v; NT += [(0, 1, 0)] * 3; CT_ += [code['deck']] * 3; AT += [.6] * 3; KT += [cell(p)] * 3; nf += 1
     fl[n] = q.area / p.area
     if abs(fl[n] - 1) > .02: print('floor area', round(fl[n], 3), round(p.area), p.centroid.coords[0], len(rings[0]), len(p.exterior.coords))
-print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
+# 도려낸 통로: 모형 벽을 뚫은 자리에 옆벽과 천장, 문틀을 세운다. 앱은 cuts 상자 안의 모형 면을 그리지 않는다
+head['cuts'] = []; CUTL = []
+for wid, bid, l_, w_, t_ in LD['passages']:
+    if wid not in CUT: continue
+    mid_, cw, ch = CUT[wid]; L_ = shapely.LineString(l_); a_, b_ = (np.array(L_.interpolate(v).coords[0]) for v in (0, L_.length)); d_ = (b_ - a_) / np.hypot(*(b_ - a_)); a_, b_ = a_ - d_ * .55, b_ + d_ * .55; n_ = np.array([-d_[1], d_[0]]) * cw / 2; ya, yb_ = float(gf(*(a_ - d_ * .3))[0]), float(gf(*(b_ + d_ * .3))[0]); hc = max(ya, yb_) + ch
+    head['cuts'].append(dict(id=mid_, a=a_.round(3).tolist(), b=b_.round(3).tolist(), w=cw / 2 + .04, y=[round(min(ya, yb_) - .6, 2), round(hc, 2)])); CUTL.append((a_, b_, d_, n_, ya, yb_, hc, wid))
+    def q4_(p, n, c): i_ = [0, 1, 2, 0, 2, 3]; PT.extend(tuple(p[i]) for i in i_); NT.extend([n] * 6); CT_.extend([code[c]] * 6); AT.extend([.72] * 6); KT.extend([cell(L_)] * 6)
+    for s_ in (-1, 1): p_, q_ = a_ + n_ * s_, b_ + n_ * s_; q4_([(p_[0], ya - .4, p_[1]), (q_[0], yb_ - .4, q_[1]), (q_[0], hc, q_[1]), (p_[0], hc, p_[1])], tuple(np.array([-n_[0], 0, -n_[1]]) * s_ / (cw / 2)), 'greystone')
+    q4_([(a_ + n_)[[0]].tolist() + [hc] + (a_ + n_)[[1]].tolist(), (b_ + n_)[[0]].tolist() + [hc] + (b_ + n_)[[1]].tolist(), (b_ - n_)[[0]].tolist() + [hc] + (b_ - n_)[[1]].tolist(), (a_ - n_)[[0]].tolist() + [hc] + (a_ - n_)[[1]].tolist()], (0, -1, 0), 'canopy')
+    for p_, o_ in ((a_, -d_), (b_, d_)):  # 문틀
+        for lo, hi, y0_, y1_ in ((-1, -.86, 0, 1), (.86, 1, 0, 1), (-1, 1, .93, 1)):
+            f_ = p_ + o_ * .06; u0, u1 = f_ + n_ * lo * 1.06, f_ + n_ * hi * 1.06; yb0 = min(ya, yb_) - .3; h0, h1 = yb0 + (hc - yb0) * y0_, hc + .12; q4_([(u0[0], h0, u0[1]), (u1[0], h0, u1[1]), (u1[0], h1, u1[1]), (u0[0], h1, u0[1])], (o_[0], 0, o_[1]), 'metal')
+print('cuts', head['cuts']); print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
 [man.pop(i, None) for i in OPEN | UNDER | GONE]; print('not placed yet', list(man)); PT = PT or None
 for i, m in list(man.items()): y = float(np.median(gf(m['origin']['x'] + np.arange(-8, 9, 4.), np.full(5, m['origin']['z'])))); t = model(m, y); t['ry'] = 180 if i == 'gate' else 0; head['models'].append(t)  # 정문 기둥은 찻길(서쪽) 쪽이다
 if PT: P, N = orient(np.array(PT, 'f4'), np.array(NT, 'f4')); q = P[::3]; K_ = 1000 + np.floor((q[:, 0] + 1000) / 200).astype(int) * 100 + np.floor((q[:, 2] + 1600) / 200).astype(int); o_ = np.argsort(K_, kind='stable'); i_ = (o_[:, None] * 3 + [0, 1, 2]).ravel(); P, N, CT_, AT, KT = P[i_], N[i_], np.array(CT_)[i_], np.array(AT)[i_], np.repeat(K_[o_], 3)
@@ -140,6 +162,8 @@ for t, q in sorted(zip(head['models'], MT3), key=lambda v: v[0]['id']):
     X_ = XT[np.sort(xb.query(win))]
     if len(X_): nav.fill(X_, x0, z0, yb, y0, y1, W_, D_, occ, lev, nl, 1)
     for i_ in mb_.query(win): nav.fill(MT3[i_], x0, z0, yb, y0, y1, W_, D_, occ, lev, nl, 1)
+    for a_, b_, d_, n_, ya, yb_, hc, _ in CUTL:  # 도려낸 자리는 모형이 막지 않는다
+        u_ = (cx_ - a_[0]) * d_[0] + (cz_ - a_[1]) * d_[1]; v_ = abs((cx_ - a_[0]) * -d_[1] + (cz_ - a_[1]) * d_[0]); occ[(u_ > -.3) & (u_ < math.dist(a_, b_) + .3) & (v_ < math.hypot(*n_) - .3)] = 0
     ok, hit = nav.walkable(occ, lev, nl, seed, yb, W_, D_); base_ = np.where(ng > 0, np.where(np.arange(8)[None, None] < ng[:, :, None], lev, -1e9).max(2), np.nan); n0 = len(NAV)
     ix0, iz0 = int(round((x0 - X0) / CS)), int(round((z0 - Z0) / CS)); has = hit.any(2); same = ~ins & (ng > 0) & (hit.sum(2) == 1) & (np.abs(np.where(hit, lev, 0).sum(2) - base_) < .03); water_ = ~ins & (ng == 0)
     for i, k_ in np.argwhere(same): key_ = (iz0 + int(k_), ix0 + int(i)); FREE.add(key_); NAV.pop(key_, None)
@@ -196,7 +220,7 @@ ra, ca, ha = np.array(runs, '<u2'), np.array(cnt, 'u1'), np.array(hs_, '<i2'); n
 for a in (ra.T, ca, ha): at_ += [blob.tell(), int(a.size)]; blob.write(np.ascontiguousarray(a).tobytes()); blob.write(b'\0' * (-blob.tell() % 4))
 head['nav'] = dict(cs=CS, x=X0, z=Z0, runs=at_[:2], cnt=at_[2:4], h=at_[4:])
 head['solid'] = [[np.round(np.array(g.coords), 2).tolist() for g in [q.exterior] + list(q.interiors)] for q in getattr(LD['solid'], 'geoms', [LD['solid']])]
-head['solid'] += [[k] for k in pickle.load(open(W + 'cars.pkl', 'rb'))]
+head['solid'] += [[k] for k in pickle.load(open(W + 'cars.pkl', 'rb'))]; head['cars'] = pickle.load(open(W + 'card.pkl', 'rb')); head['ponds'] = [[round(v, 1) for v in (*a.representative_point().coords[0], l, math.sqrt((a.bounds[2] - a.bounds[0]) ** 2 + (a.bounds[3] - a.bounds[1]) ** 2) / 2)] for a, l in LD['water']]
 head['passages'] = [dict(way=a, id=b, line=np.round(np.array(l), 2).tolist(), w=round(w, 2), type=t) for a, b, l, w, t in LD['passages']]
 _s = lambda t: any(t[1] + .35 < h < t[1] + t[3] + .3 for dx in (-.35 * t[3], 0, .35 * t[3]) for dz in (-.35 * t[3], 0, .35 * t[3]) for h in FL.get((int((t[2] + dz - Z0) / .25), int((t[0] + dx - X0) / .25)), ()))  # 계단이나 마루를 뚫고 나온 관목
 KS = np.array(ks); OF = np.r_[0, np.cumsum(ca.astype(int))]; HH = np.cumsum(ha) / 100; FL = {tuple(q): HH[OF[i]:OF[i + 1]] for i, q in enumerate(KS.tolist())}

@@ -67,6 +67,7 @@ raw = open(W + 'out/raw.bin', 'rb').read(); T = []; bad = []; nid = lambda i: i.
 for m in H['models']: a = np.frombuffer(raw, '<u2', m['n'] * 6, m['at']).reshape(-1, 6)[:, :3] * m['s'] + m['o']; T.append((a * ([-1, 1, -1] if m.get('ry') else [1, 1, 1]) + [m['x'], m['y'], m['z']]).reshape(-1, 3, 3))
 def hits(t, o, d): e1, e2 = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]; h = np.cross(d, e2); a = (e1 * h).sum(1); ok = abs(a) > 1e-9; f = 1 / np.where(ok, a, 1); s = o - t[:, 0]; u = f * (s * h).sum(1); q = np.cross(s, e1); v = f * (q @ d); r = f * (e2 * q).sum(1); return np.sort(r[ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (r > 0)])
 for p in H['passages']:
+    if p['way'] in CUT: continue  # 앱이 도려내 그리는 통로는 walkcheck가 본다
     L = np.array(p['line']); ss = np.r_[0, np.cumsum(np.hypot(*np.diff(L, axis=0).T))]; pt = lambda s: np.array([np.interp(s, ss, L[:, 0]), np.interp(s, ss, L[:, 1])]); lo, hi = L.min(0) - 2, L.max(0) + 2; tr = np.concatenate([t[(t.min(1)[:, 0] < hi[0]) & (t.max(1)[:, 0] > lo[0]) & (t.min(1)[:, 2] < hi[1]) & (t.max(1)[:, 2] > lo[1])] for t in T]); q = np.array([pt(s) for s in np.arange(0, ss[-1] + .01, 1.)]); y = height(q); blk = 0; head_ = 99.
     for k, (a, h) in enumerate(zip(q, y)):
         if np.isnan(h): continue

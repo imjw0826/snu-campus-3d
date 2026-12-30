@@ -58,12 +58,13 @@ for w in ways:
     if w['t'].get('footway') == 'crossing':
         g = LineString(w['c']).intersection(road)
         crossings += [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'LineString' and q.length > 3.2]
+for a, b in CROSS: g = LineString([a, b]).intersection(road); crossings += [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'LineString' and q.length > 3.2]
 have = unary_union([g.buffer(5) for g in crossings]) if crossings else Polygon()
 carL = [LineString(w['c']) for w in cars]; ct = STRtree(carL)
 for e in osm():  # 점으로만 찍힌 횡단보도
     if e['type'] == 'node' and e.get('tags', {}).get('highway') == 'crossing' and X0 < e['p'][0][0] < X1 and Z0 < e['p'][0][1] < Z1:
         p = Point(e['p'][0]); 
-        if have.contains(p): continue
+        if have.contains(p) or any(p.distance(Point(q)) < 6 for q in NOCROSS): continue
         k = ct.nearest(p); L = carL[k]
         if L.distance(p) > 3 or L.length < 6: continue
         s = L.project(p); a, b = L.interpolate(max(0, s - 2)), L.interpolate(min(L.length, s + 2)); d = np.array([b.x - a.x, b.y - a.y]); d /= np.hypot(*d); r = cars[k]['w'] / 2 + 2; g = LineString([(p.x - d[1] * r, p.y + d[0] * r), (p.x + d[1] * r, p.y - d[0] * r)]).intersection(road)
@@ -390,7 +391,7 @@ for (bx, st_, hole) in (((-1600, 1600, -1760, 2200), 20, (X0, X1, Z0, Z1)), ((-7
     H_, W_ = X.shape; idx = np.arange(H_ * W_).reshape(H_, W_); cxm = (X[:-1, :-1] + X[1:, 1:]) / 2; czm = (Zz[:-1, :-1] + Zz[1:, 1:]) / 2; keep = ~((cxm > hole[0] + st_) & (cxm < hole[1] - st_) & (czm > hole[2] + st_) & (czm < hole[3] - st_)); a, b, c__, d = idx[:-1, :-1][keep], idx[:-1, 1:][keep], idx[1:, 1:][keep], idx[1:, :-1][keep]; tr_ = np.r_[np.c_[a, d, c__], np.c_[a, c__, b]]; gy, gx_ = np.gradient(Y, st_); nm = np.dstack([-gx_, np.ones_like(Y), -gy]); nm /= np.linalg.norm(nm, axis=2)[..., None]
     FAR.append(dict(p=np.dstack([X, Y, Zz]).reshape(-1, 3), n=nm.reshape(-1, 3), t=tr_, veg=np.clip((nv - .3) / .3, 0, 1).ravel()))
     if st_ == 20:  # 산의 나무: 성기게 심되 크게
-        x = rng.uniform(bx[0], bx[1], 52000); z = rng.uniform(bx[2], bx[3], 52000); out = ~((x > X0) & (x < X1) & (z > Z0) & (z < Z1)); x, z = x[out], z[out]; vv = map_coordinates(nv, [(z - bx[2]) / st_, (x - bx[0]) / st_], order=1); ok = vv > .55; x, z = x[ok], z[ok]; y = map_coordinates(Y, [(z - bx[2]) / st_, (x - bx[0]) / st_], order=1); wv = winter(x, z); pn = rng.random(len(x)) < np.clip((wv - .30) / .25, .08, .92); FT = np.c_[x, y - .3, z, rng.uniform(8.5, 13, len(x)), np.where(pn, 2, np.where(rng.random(len(x)) < .55, 0, 3))]
+        x = np.r_[rng.uniform(bx[0], bx[1], 52000), rng.uniform(X0 - 190, X1 + 190, 26000)]; z = np.r_[rng.uniform(bx[2], bx[3], 52000), rng.uniform(Z0 - 190, Z1 + 190, 26000)]; near_ = np.maximum.reduce([X0 - x, x - X1, Z0 - z, z - Z1]); kp = (np.arange(len(x)) < 52000) | (rng.random(len(x)) > near_ / 190); x, z = x[kp], z[kp]; out = ~((x > X0) & (x < X1) & (z > Z0) & (z < Z1)); x, z = x[out], z[out]; vv = map_coordinates(nv, [(z - bx[2]) / st_, (x - bx[0]) / st_], order=1); ok = vv > .55; x, z = x[ok], z[ok]; y = map_coordinates(Y, [(z - bx[2]) / st_, (x - bx[0]) / st_], order=1); wv = winter(x, z); pn = rng.random(len(x)) < np.clip((wv - .30) / .25, .08, .92); FT = np.c_[x, y - .3, z, rng.uniform(8.5, 13, len(x)), np.where(pn, 2, np.where(rng.random(len(x)) < .55, 0, 3))]
 T = np.concatenate([T, FT]); log('far trees', len(FT))
 # ---- 그늘(큰 규모 AO): 건물·나무 높이면에서 ----
 nzz, nxx = G.shape; tfm = Affine(GS, 0, X0 - GS / 2, 0, GS, Z0 - GS / 2); ob = G.copy(); hmap = rasterize([(b['poly'], b['h']) for b in TOP], (nzz, nxx), transform=tfm, dtype='float32'); ob = np.where(hmap > 0, G + hmap, G); tm = map_coordinates(np.where(ch > 4, ch, 0) * .8, [np.arange(nzz)[:, None] * GS / 2 * np.ones((1, nxx)), np.arange(nxx)[None] * GS / 2 * np.ones((nzz, 1))], order=1, mode='nearest'); 

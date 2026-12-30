@@ -4,17 +4,20 @@
 from common import *
 import struct, numba as nb
 CS, VH, UP, HEAD, LOW = .25, .2, .45, 1.75, .7   # 칸, 높이 눈금, 한 걸음에 오르는 높이, 머리 높이, 넘어갈 수 있는 턱
-def triangles(path):
+def triangles(path, colour=False):
     """GLB(인스턴스 포함)의 삼각형을 건물 좌표로 편다."""
-    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = b[28 + n:]; out = []
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = b[28 + n:]; out = []; cols = []
     def acc(i): a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; k = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]; d = np.dtype({5121: 'u1', 5122: '<i2', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[a['componentType']]); st = v.get('byteStride', d.itemsize * k); o = v.get('byteOffset', 0) + a.get('byteOffset', 0); return np.lib.stride_tricks.as_strided(np.frombuffer(B, d, offset=o, count=st * (a['count'] - 1) // d.itemsize + k), (a['count'], k), (st, d.itemsize)).astype(float if k > 1 else int)
     for nd in j['nodes']:
         if 'mesh' not in nd: continue
         T = np.concatenate([acc(p['attributes']['POSITION'])[acc(p['indices']).ravel()] for p in j['meshes'][nd['mesh']]['primitives']]) * np.array(nd.get('scale', [1, 1, 1])) + np.array(nd.get('translation', [0, 0, 0])); inst = nd.get('extensions', {}).get('EXT_mesh_gpu_instancing')
         if inst:
             t, q, s = (acc(inst['attributes'][k]) for k in ('TRANSLATION', 'ROTATION', 'SCALE')); v = T[None] * s[:, None]; u = q[:, None, :3]; w = q[:, None, 3:]; c = 2 * np.cross(np.broadcast_to(u, v.shape), v); T = (v + w * c + np.cross(np.broadcast_to(u, v.shape), c) + t[:, None]).reshape(-1, 3)
+        if colour:
+            def cc(p): i = p['attributes']['COLOR_0']; q = acc(i)[acc(p['indices']).ravel()][::3, :3]; return q / {5121: 255., 5123: 65535.}.get(j['accessors'][i]['componentType'], 1.)
+            q = np.concatenate([cc(p) for p in j['meshes'][nd['mesh']]['primitives']]); cols.append(np.tile(q, (len(T.reshape(-1, 3, 3)) // len(q), 1)))
         out.append(T.reshape(-1, 3, 3))
-    return np.concatenate(out)
+    return (np.concatenate(out), np.concatenate(cols)) if colour else np.concatenate(out)
 @nb.njit(cache=True)
 def fill(T, x0, z0, yb, y0, y1, W, D, occ, lev, nlev, floor):
     """삼각형을 칸에 새긴다. floor=1이면 위를 보는 면의 높이를 디딜 면 후보로 더한다."""

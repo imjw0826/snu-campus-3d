@@ -35,5 +35,5 @@ if __name__ == '__main__':
         if d > 2.5: bad.append((round(float(d), 1), b['number'], round(math.dist((x, z), e))))
     print('시작점 없음', none); print('시작점에서 현관 2.5m 안까지 걸어갈 수 없는 건물', len(bad), sorted(bad)[::-1])
     for wid, bid, l, w, t in LD['passages']:
-        a, b = np.array(l[0]), np.array(l[-1]); d = (b - a) / np.hypot(*(b - a)); p, q = a - d * 2, b + d * 2; L = shapely.LineString(l); s = np.array(list(flood(grid(*(p + q) / 2, np.hypot(*(q - p)) / 2 + 12), *p)) or [(1e4, 1e4, 0)]); ok = [bool((np.hypot(s[:, 0] - c.x, s[:, 1] - c.y) < 1.5).any()) for c in (L.interpolate(v) for v in np.linspace(.1, L.length - .1, 9))]
+        a, b = np.array(l[0]), np.array(l[-1]); d = (b - a) / np.hypot(*(b - a)); p, q = a - d * 2, b + d * 2; L = shapely.LineString(l); g_ = grid(*(p + q) / 2, np.hypot(*(q - p)) / 2 + 12); s = np.array(max((list(flood(g_, *v)) for v in (p, q)), key=len) or [(1e4, 1e4, 0)]); ok = [bool((np.hypot(s[:, 0] - c.x, s[:, 1] - c.y) < 1.5).any()) for c in (L.interpolate(v) for v in np.linspace(.1, L.length - .1, 9))]
         print('통로', wid, bid, t, '통과' if all(ok) else '막힘 ' + ''.join('.x'[not o] for o in ok))
