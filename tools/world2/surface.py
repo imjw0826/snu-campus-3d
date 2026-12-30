@@ -16,7 +16,7 @@ net = pickle.load(open(W + 'net.pkl', 'rb')); ways, BLD = net['ways'], net['buil
 dem = np.load(W + 'dem.npz'); H0 = dem['H']; ST0 = 2.5; hx0, hz0 = float(dem['x0']), float(dem['z0'])
 base = lambda x, z: map_coordinates(H0, [(np.asarray(z) - hz0) / ST0, (np.asarray(x) - hx0) / ST0], order=1, mode='nearest')
 for f_ in ('observed.py', 'observed_surface.py'): exec(open(os.path.dirname(os.path.abspath(__file__)) + '/' + f_).read().replace('WIDTH.update({', 'WIDTH = dict({'))
-TIERS += [(p, y, 'timber') for p, y in TIMBER] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND]; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads']]
+TIERS += [(p, w_[4], 'retain') for p, w_ in zip(WELLP, WELL)] + [(p, y, 'timber') for p, y in TIMBER] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND]; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads']]
 FLATP = [(Polygon(p).buffer(0), y) for _, p, y in FLAT]; TIERP = [(Polygon(p).buffer(0), y) for p, y, _ in TIERS]; LAWNP = [(Polygon(p).buffer(0), *q) for p, *q in LAWNS]
 region = box(X0, Z0, X1, Z1)
 polys = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > .02] if not g.is_empty else []
@@ -204,7 +204,8 @@ for p, o_, d_, y0_, g_ in LAWNP: q = ras(p) & np.isnan(fix); fix[q] = y0_ - g_ *
 for (L, s0, s1, h0, h1, k, wi), fl in zip(tread, flats):  # 계단 옆 땅은 참과 단 묶음을 따라간다
     q = ras(L.buffer(ways[wi]['w'] / 2 + .3, cap_style='flat').intersection(stair)) & ~mc
     if q.any(): d_ = shapely.line_locate_point(L, shapely.points(Xg[q], Zg[q])); ok = (d_ > s0) & (d_ < s1); r = np.argwhere(q)[ok]; fix[r[:, 0], r[:, 1]] = h0 + (h1 - h0) * np.interp(d_[ok], fl.s, fl.e)
-for p, y in TIERP: q = ras(p) & ms; fix[q] = y
+for (p, y), t_ in zip(TIERP, TIERS):
+    if t_[2] != 'retain': q = ras(p) & ms; fix[q] = y  # 채광 도랑은 둘레 땅을 끌어내리지 않는다
 for p, y in FLATP: q = ras(p) & ~ms; fix[q] = y + .1
 q = ras(ST_APRON) & np.isnan(fix); fix[q] = ST_Y
 q = ras(trail) & np.isnan(fix); fix[q] = Hc(np.c_[Xg[q], Zg[q]], 'any')

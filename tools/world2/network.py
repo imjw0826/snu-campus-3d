@@ -53,6 +53,7 @@ for e in E:
     if e['id'] in SHIFT:  # 양 끝 마디는 두고 가운데만 옆으로 옮긴다
         q_, (dx_, dz_) = [tuple(q) for q in e['p']], SHIFT[e['id']]; a_, b_ = q_[0], q_[-1]; k_ = min(.25, 5 / LineString(q_).length); mid = [LineString(q_).interpolate(k_, normalized=True), *map(Point, q_[1:-1]), LineString(q_).interpolate(1 - k_, normalized=True)]
         e['p'] = [a_] + [(m.x + dx_, m.y + dz_) for m in mid] + [b_]; e['nodes'] = [e['nodes'][0], None, *e['nodes'][1:-1], None, e['nodes'][-1]]
+    for i_, q_ in sorted(DETOUR.get(e['id'], {}).items(), reverse=True): e['p'] = [*e['p'][:i_], *q_, *e['p'][i_ + 1:]]; e['nodes'] = [*e['nodes'][:i_], *[None] * len(q_), *e['nodes'][i_ + 1:]]
     if not LineString(e['p']).intersects(region): continue
     ways.append(dict(id=e['id'], type=h, t=t, nodes=list(e['nodes']), p=[tuple(q) for q in e['p']], w=width(e), walk=h in WALK, bridge=t.get('bridge') not in (None, 'no') and e['id'] not in GROUNDED, passage=t.get('tunnel') == 'building_passage' or t.get('covered') == 'yes' or e['id'] in PASSAGE))
 for i, (pts, w, typ, extra) in enumerate(ADD): ways.append(dict(id=-1000 - i, type=typ, t=dict(highway=typ, **extra), nodes=[None] * len(pts), p=[tuple(map(float, q)) for q in pts], w=w, walk=typ in WALK, bridge=bool(extra.get('bridge')), passage=bool(extra.get('passage'))))

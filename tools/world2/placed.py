@@ -163,9 +163,14 @@ ROUTES = [r_ for r_ in (drive(RING), drive(RING[::-1][:7] + [(120, 740), (-155, 
 for r_ in ROUTES: print('route', len(r_), round(np.hypot(*np.diff(r_[:, [0, 2]], axis=0).T).sum()), 'max gap', np.hypot(*np.diff(r_[:, [0, 2]], axis=0).T).max().round(1), 'vs ground', np.percentile(r_[:, 1] - gf(r_[:, 0], r_[:, 2]), [0, 5, 95, 100]).round(2))
 LANES = unary_union([LineString(r_[:, [0, 2]]).buffer(1.32) for r_ in ROUTES]); shapely.prepare(LANES)
 CARS = []; CARD = []; rc = np.random.default_rng(29)
+CARS += [Point(p_).buffer(r_ + .8) for p_, r_, _ in KIOSK]  # 앞마당 정자 자리에는 차를 세우지 않는다
+for q_, ((x0, z0), (x1, z1), n_, w_, yb_) in zip(WELLP, WELL):  # 채광 도랑: 낮은 턱과 난간
+    a, b, c, d = (np.array(v) for v in ((x0, z0), (x0 + n_[0] * w_, z0 + n_[1] * w_), (x1 + n_[0] * w_, z1 + n_[1] * w_), (x1, z1))); o_ = np.array(n_) * .18; L_ = LineString([a, b, c, d]); m_ = [L_.interpolate(v) for v in np.linspace(0, L_.length, int(L_.length / 1.5) + 2)]; m_ = sorted({*np.linspace(0, L_.length, int(L_.length / 1.5) + 2).tolist(), math.dist(a, b), math.dist(a, b) + math.dist(b, c)}); pp = np.array([L_.interpolate(v).coords[0] for v in m_]); hh = [max(gf(*(v + o_)), gf(*(v + o_ * 3))) for v in pp]
+    for u, v, h0, h1 in zip(pp, pp[1:], hh, hh[1:]): beam((u[0], h0 + .02, u[1]), (v[0], h1 + .02, v[1]), .2, .3, code['retain'])
+    railing(pp, [h + .15 for h in hh], 1.0, 'dark', 1.5, 3, 0); CARS.append(Polygon(q_).buffer(.12, join_style='mitre'))
 def car(c_, d, kind):
     d = np.array(d, float) / np.hypot(*d); n = np.array([-d[1], d[0]]); l, w_ = (4.5, 1.8) if kind < 3 else (4.7, 1.88); hgt = 1.45 if kind < 3 else 1.68; F_ = Polygon([np.array(c_) + d * u + n * v for u, v in ((-l / 2, -w_ / 2), (l / 2, -w_ / 2), (l / 2, w_ / 2), (-l / 2, w_ / 2))]); ys = [gf(*(np.array(c_) + d * u + n * v)) for u in (-1.35, 1.35) for v in (-.75, .75)]
-    if max(ys) - min(ys) > .5: return False
+    if max(ys) - min(ys) > .5 or any(Point(p_).buffer(r_ + .5).intersects(F_) for p_, r_, _ in KIOSK): return False
     yb = (ys[0] + ys[1]) / 2; yf = (ys[2] + ys[3]) / 2; col = code[['carwhite', 'cardark', 'carblue', 'carwhite', 'cardark'][rc.integers(5)]]; at = lambda u, v, y: (c_[0] + d[0] * u + n[0] * v, yb + (yf - yb) * (u / 2.7 + .5) + y, c_[1] + d[1] * u + n[1] * v)
     CARD.append([round(float(c_[0]), 2), round((yb + yf) / 2, 3), round(float(c_[1]), 2), round(math.atan2(d[1], d[0]), 3), round(math.atan((yf - yb) / 2.7), 3), int([0, 1, 2, 3, 4, 0, 1, 1][rc.integers(8)]), int(rc.integers(8))])
     CARS.append(F_); return True
@@ -519,6 +524,10 @@ CARS.append(Polygon(_o + _i[::-1]).buffer(.13)); DOORK = [((163.9, -797.4), 3.4,
 for (x_, z_), h_, k_ in DOORK: BED.append((x_, gf(x_, z_) + .45, z_, h_, k_))
 for a_ in np.linspace(.04, .96, 13): _q = np.array(LineString(_o).interpolate(a_, normalized=True).coords[0]); _c = np.array(LineString(_i).interpolate(a_, normalized=True).coords[0]); _q = _q + (_c - _q) / max(.3, math.dist(_q, _c)) * .5; BED.append((_q[0], gf(*_q) + .3, _q[1], .62, 4))
 BED += [(x_, gf(x_, z_) - .05, z_, h_, 4) for x_, z_, h_ in ((145.0, -797.0, 1.0), (145.6, -794.6, .9), (146.6, -792.4, 1.0), (147.4, -790.4, .8), (148.2, -788.4, .8), (149.0, -786.9, .7), (153.0, -319.2, 1.0), (154.2, -318.7, .9), (155.6, -319.1, 1.0), (157.2, -319.8, .9), (158.9, -320.5, 1.0), (160.3, -320.9, .9), (161.3, -320.7, .8))]  # 85동 계단 왼쪽 비탈과 53동 위 길의 드러난 돌 옆면
+for a, b, y_ in DECKBED:
+    a, b = np.array(a), np.array(b); l_ = math.dist(a, b); beam((a[0], y_ + .2, a[1]), (b[0], y_ + .2, b[1]), 1.05, .44, code['granite']); CARS.append(LineString([a, b]).buffer(.55, cap_style='flat'))
+    for s_ in np.arange(.4, l_ - .2, .62):
+        for o_ in (-.24, .24): q = a + (b - a) * (s_ + o_ * .5) / l_; BED.append((q[0], y_ + .36, q[1] + o_, .72, 4))
 # 사람이 걷는 길과 차가 다니는 길
 WALKS = []
 for w in ways:
