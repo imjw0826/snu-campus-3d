@@ -1,7 +1,9 @@
 """Fabrication details in metres. Repeated facade parts share one glTF prototype."""
 
 import itertools
+from math import cos, pi, sin
 
+import shapely as geo
 from mesh import Mesh, Wall, color, edges
 
 # Strokes on a 4 by 6 grid. Characters are extruded, not slices from photographs.
@@ -80,6 +82,13 @@ HANGUL = {
     "범": "1014 4044 1242 1444 8085 5282 1686891916",
     "센": "2105 2145 6066 9096 4363 171989",
     "터": "50101858 1454 8089 5484",
+    "화": "2040 0161 3324353433 3638 0868 8089 8495",
+    "공": "108083 5457 0797 3829495968583838",
+    "신": "3005 3165 8086 171989",
+    "술": "4013 4173 0494 4446 16868717 171989",
+    "연": "20100104153544413020 8085 5282 5484 171989",
+    "구": "108084 0696 5659",
+    "소": "4004 4184 5558 0898",
     "원": "3021234353615030 0565 3537 9087 7494 171999",
 }
 
@@ -157,25 +166,58 @@ def unitized(raised, first):
     return m
 
 
+def skylight(m, f, length, width, y, rise, col="5a929c", steps=8):
+    """Glazed barrel along the frame's own axis, on the roof at y."""
+    n = 4 if m.lod else steps
+    arc = [(-width / 2 * cos(pi * i / n), y + rise * sin(pi * i / n)) for i in range(n + 1)]
+    for (d, h), (D, H) in itertools.pairwise(arc):
+        a, b = -length / 2, length / 2
+        m.quad(f.pt(a, h, d), f.pt(b, h, d), f.pt(b, H, D), f.pt(a, H, D), col)
+        for u in (a, b):
+            m.quad(f.pt(u, y, d), f.pt(u, h, d), f.pt(u, H, D), f.pt(u, y, D), col)
+        if not m.lod:
+            k = round(length / 2.6)
+            for i in range(k + 1):
+                u = a + i * length / k
+                m.beam(f.pt(u, h + 0.03, d), f.pt(u, H + 0.03, D), 0.09, 0.09, "3f5358")
+    if not m.lod:
+        for d, h in arc[1:-1:2]:
+            f.box(m, 0, h + 0.03, d, length, 0.07, 0.07, "3f5358")
+    for s in (-1, 1):
+        f.box(m, 0, y + 0.2, s * (width / 2 + 0.12), length, 0.44, 0.3, "b9bdb9")
+
+
+def cooler(m, x, z, y, r=2.1):
+    """Round cooling tower with a dark fan throat."""
+    p = geo.Point(m.axis.xy(x, z))
+    q = 2 if m.lod else 4
+    m.block(p.buffer(r, quad_segs=q), y, y + 1.9, "c4c7c4", "c9ccc8")
+    m.cap(p.buffer(r * 0.74, quad_segs=q), y + 1.93, "2f3436")
+    if not m.lod:
+        m.cap(p.buffer(r * 0.2, quad_segs=2), y + 1.96, "b4b8b5")
+        m.slab(x, y + 1.97, z, r * 1.4, 0.03, 0.16, "8b908e")
+        m.slab(x, y + 1.97, z, 0.16, 0.03, r * 1.4, "8b908e")
+
+
 def tower_skin(m, tower, h, levels):
+    from elevations import face
+
     first = m.n == "301"
-    m.block(tower, 5.2, h, "364652", "a1a7a7")
+    m.block(tower, 5.2, h, "2f3a42", "cfd1cc")
     for e in edges(tower.simplify(0.4)):
         if e.w < 0.6:
             continue
-        n = max(1, round(e.w / (1.71 if first else 1.64)))
+        n = max(1, round(e.w / (2.17 if first else 1.64)))
         w = e.w / n
         dy = (h - 5.2) / levels
         for k in range(levels):
             y = 5.2 + k * dy
             if m.lod:
-                m.quad(
-                    e.pt(0, y + 0.4, 0.13),
-                    e.pt(e.w, y + 0.4, 0.13),
-                    e.pt(e.w, y + dy, 0.13),
-                    e.pt(0, y + dy, 0.13),
-                    "a1abad" if first else "7596b0",
-                )
+                # The same three tiers of lites, with the dark caps left open.
+                for lo, hi, tint in (
+                    ((0.02, 0.98, "8f989c"),) if first else ((0.03, 0.25, "3f5768"), (0.29, 0.98, "6b87a1"))
+                ):
+                    face(m, e, 0, e.w, y + lo * dy, y + hi * dy, 0.13, tint, (1, 1, 1, 1))
                 continue
             for i in range(n):
                 raised = first or (i + 3 * k) % 11 > 1
@@ -191,6 +233,9 @@ def tower_skin(m, tower, h, levels):
                 )
             if not first:
                 e.box(m, e.w / 2, y + 0.09, 0.12, e.w + 0.09, 0.14, 0.26, "8497a4")
+        if m.lod:
+            for i in range(1, n):
+                face(m, e, i * w - 0.09, i * w + 0.09, 5.2, h, 0.17, "39434a", (1, 1, 1, 1))
         for u in (0, e.w):
             e.box(m, u, (h + 5.2) / 2, 0.12, 0.15, h - 5.2, 0.27, "4f5f65")
 
@@ -209,47 +254,46 @@ def engineering_entrance(m):
         for u in (-5, -3, -1, 1, 3, 5):
             e.box(m, u, 1.14, 0.432, 0.056, 0.72, 0.087, "d6d6c8")
         # Black beam from the outer post back to the wall; the ends stay open.
-        for u in (-9.44, 9.44):
+        for u in (-8.9, 8.9):
             e.box(m, u, 3.82, 3.97, 0.5, 0.38, 5.49, "313a39")
     # Recesses run from the soffit to the parapet. Floor edges stop at each jamb.
-    for u in (-11.7, 11.7):
+    # The photograph counts eight lites between them, as wide as the porch roof.
+    for u in (-9.66, 9.66):
         e.box(m, u, 31.76, 0.12, 1.89, 53.1, 0.37, "21303b")
         for side in (-1, 1):
             e.box(m, u + side * 0.92, 31.8, 0.46, 0.15, 53.2, 0.86, "34414b")
         for k in range(14):
             y = 5.2 + k * 3.8
             e.box(m, u, y + 0.76, 0.33, 1.6, 1.25, 0.14, "57717f")
-            e.box(m, u, y + 1.38, 0.68, 1.84, 0.18, 1.15, "88979e")
-            e.box(m, u, y + 1.25, 1.22, 1.84, 0.15, 0.14, "36434a")
-    # Sloping glass canopy and fascia. No copy of the default door awning.
-    m.span((-44, 4.48, -27.48), (-44, 8.41, -19.88), 0.16, 21, "8aa597")
-    for i in range(0, 11, 2 if m.lod else 1):
-        x = -54.5 + i * 2.1
-        m.span((x, 4.59, -27.48), (x, 8.52, -19.88), 0.16, 0.11, "33444b")
+            e.box(m, u, y + 1.38, 0.68, 1.84, 0.18, 1.15, "454b4e")
+            e.box(m, u, y + 1.25, 1.22, 1.84, 0.5, 0.14, "30363a")
+    for k in range(1, 14):
+        e.box(m, 0, 5.2 + k * 3.8 + 0.5, 0.17, 17.2, 0.34, 0.06, "3a4045")
+    # Sloping glass canopy, eight lights wide, spreading towards the fascia.
+    pt = m.axis.pt
+    wall, eave = 8.72, 10.4
+    hips = (
+        [(-44 + s * eave, 4.48, -27.48) for s in (-1, 1)],
+        [(-44 + s * wall, 8.41, -19.88) for s in (-1, 1)],
+    )
+    m.quad(pt(*hips[0][0]), pt(*hips[0][1]), pt(*hips[1][1]), pt(*hips[1][0]), "8d9f9b")
+    for i in range(0, 9, 2 if m.lod else 1):
+        x, X = -44 - eave + i * eave / 4, -44 - wall + i * wall / 4
+        m.span((x, 4.59, -27.48), (X, 8.52, -19.88), 0.16, 0.11, "33444b")
         if i % 2 == 0:
             m.span((x, 4.15, -27.42), (x, 4.15, -20), 0.15, 0.14, "45565b")
-            m.span((x, 4.15, -27.42), (x, 8.26, -20), 0.11, 0.13, "52696b")
     for j in range(1, 5):
-        m.slab(-44, 4.61 + 0.786 * j, -27.48 + 1.52 * j, 21, 0.09, 0.11, "364b51")
+        half = eave + (wall - eave) * j / 5
+        m.slab(-44, 4.61 + 0.786 * j, -27.48 + 1.52 * j, half * 2, 0.09, 0.11, "364b51")
     # n-fdcaf4da: the glass folds down over both ends of the porch.
     for s in (-1, 1):
-        x, X = -44 + s * 10.5, -44 + s * 12.6
-        a, b = m.axis.pt(x, 4.48, -27.48), m.axis.pt(x, 8.41, -19.88)
-        c, d = m.axis.pt(X, 4.3, -19.88), m.axis.pt(X, 4.3, -26.6)
-        m.quad(a, b, c, d, "9ab5a3")
-        for p, q in (
-            (a, b),
-            (b, c),
-            (c, d),
-            (d, a),
-            (
-                tuple((u + v) / 2 for u, v in zip(a, b, strict=True)),
-                tuple((u + v) / 2 for u, v in zip(c, d, strict=True)),
-            ),
-        ):
+        a, b = pt(-44 + s * eave, 4.48, -27.48), pt(-44 + s * wall, 8.41, -19.88)
+        c = pt(-44 + s * (eave + 0.35), 4.2, -19.88)
+        m.quad(a, b, c, c, "93a5a0")
+        for p, q in ((a, b), (b, c), (c, a)):
             m.beam(p, q, 0.13, 0.13, "33444b")
-    bevel_box(m, e, 0, 4.01, 7.17, 21.25, 1.07, 0.39, 0.071, "283639")
-    for u in (-9.44, 9.44):
+    bevel_box(m, e, 0, 4.01, 7.17, 21.1, 1.07, 0.39, 0.071, "283639")
+    for u in (-8.9, 8.9):
         m.beam(e.pt(u * 1.07, -1.2, 7.1), e.pt(u, 4, 6.66), 0.44, 0.44, "2a2b2b")
     lettering(m, e, "301", -3.75, 4.01, 7.43, 0.5, "e2e2da")
     lettering(m, e, "ENGINEERING", 0.85, 4.01, 7.43, 0.46, "d89b4a")

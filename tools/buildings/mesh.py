@@ -62,8 +62,11 @@ class Wall:
     def box(self, m, u, y, d, w, h, t, col):
         start = len(m.indices)
         m.box(*self.pt(u, y, d), w, h, t, col, self.c, self.s)
-        if len(m.indices) > start and (m.lod or w * h < 4) and -0.06 < d - t / 2 < 0.021:
-            # Small trim fixed to the wall: its back is never seen.
+        back = d - t / 2
+        if len(m.indices) > start and (
+            (m.lod and back < 0.021 < d + t / 2) or (w * h < 4 and -0.06 < back < 0.021)
+        ):
+            # Trim fixed to the wall: its back is never seen.
             del m.indices[-24:-18]
 
 
@@ -87,7 +90,7 @@ class Mesh:
 
     def box(self, x, y, z, w, h, t, col, c=1, s=0):
         slim = sorted((w, h, t))[1]
-        if self.lod and slim < 0.17:
+        if self.lod and slim < 0.2:
             return  # Under a pixel at the distance where this level is shown.
         if slim < 0.3:
             col = metal(col)
@@ -153,7 +156,7 @@ class Mesh:
             del self.indices[-36 : -24 if top else -30]
 
     def beam(self, a, b, w, t, col):
-        if self.lod and max(w, t) < 0.17:
+        if self.lod and max(w, t) < 0.2:
             return
         if max(w, t) < 0.3:
             col = metal(col)
@@ -218,7 +221,6 @@ class Mesh:
                 "buffer": 0,
                 "byteOffset": len(binary),
                 "byteLength": arr.nbytes,
-                "target": 34963 if kind == "SCALAR" else 34962,
             }
             if kind == "VEC3" and typ == 5122:
                 v["byteStride"] = 8

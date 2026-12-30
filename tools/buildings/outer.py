@@ -3,7 +3,7 @@
 import shapely as geo
 from detail import lettering
 from elevations import face
-from mesh import Mesh, Wall, edges
+from mesh import SIGN_BLUE, Mesh, Wall, edges
 from precincts import ROOF, entry, frontage, recess
 from punched import evenly, local, row
 
@@ -370,11 +370,12 @@ def chemical(m):
     m.block(m.p, -8, 0, "a5a49d")
     m.block(m.p.difference(hall), 0, 3.95, stone)
     m.block(m.p, 3.95, low, stone, ROOF)
-    m.block(m.p.buffer(0.06, join_style=2), low, low + 0.3, "d6d7d3", ROOF, underside=False)
+    m.block(m.p.buffer(0.06, join_style=2), low, low + 0.3, "d6d7d3", "64686a", underside=False)
     x0, z0 = -22.5 - m.x, 1240 - m.z
     upper = m.p.difference(geo.box(x0, z0, x0 + 40, z0 + 60))
-    m.block(upper, low, high, stone, ROOF)
-    m.block(upper.buffer(0.06, join_style=2), high, high + 0.3, "d6d7d3", ROOF, underside=False)
+    green = "71a07f"
+    m.block(upper, low, high, stone, green)
+    m.block(upper.buffer(0.06, join_style=2), high, high + 0.3, "d6d7d3", green, underside=False)
 
     for e in edges(m.p):
         if e.w < 4.5:
@@ -417,8 +418,12 @@ def chemical(m):
     for i in range(19 if not m.lod else 0):
         bar(m, shade, 0.3 + i * 1.22, high - 1.55, 1.9, 0.09, 0.26, 3.7, "9ba09e")
     # Attic behind it.
-    attic = geo.box(-39 - m.x, 1212 - m.z, -26.5 - m.x, 1252 - m.z)
-    m.block(attic, high, high + 2.6, "b9bbb7", ROOF)
+    for x, z, X, Z, rise in ((-31, 1236, -23.6, 1250, 2.6), (-42.4, 1234.5, -37, 1243, 2.2)):
+        m.block(geo.box(x - m.x, z - m.z, X - m.x, Z - m.z), high, high + rise, "b9bbb7", green)
+    # The aerial shows a row of white plant screens along the west edge.
+    for i in range(7):
+        x, z = -38.4 - m.x, 1207 + i * 3.8 - m.z
+        m.box(x, high + 0.95, z, 8.4, 1.3, 2.9, "dfe0dc")
     # Entrance two metres inside the wall, between round columns.
     inner = Wall(*f.xy(0, -2.3), f.c, f.s)
     inner.box(m, 0, 2, 0.05, 6.5, 3.9, 0.12, "41565c")
@@ -429,7 +434,10 @@ def chemical(m):
         m.block(hall.intersection(m.p), 0, 0.04, "a9a79f", underside=False)
     entry(m, f, 3.6, depth=2.1)
     sign = max((e for e in edges(m.p) if e.c > 0.5), key=lambda e: e.z)
-    lettering(m, sign, "ICP", sign.w * 0.5, 9.35, 0.1, 0.75, "35507f")
+    lettering(m, sign, "ICP", sign.w - 10.35, 9.35, 0.1, 0.78, SIGN_BLUE)
+    lettering(m, sign, "화학공정 신기술연구소", sign.w - 5, 9.35, 0.1, 0.68, SIGN_BLUE)
+    number = max((e for e in edges(upper) if e.c > 0.5), key=lambda e: e.z)
+    lettering(m, number, "311", number.w - 1.9, high - 0.75, 0.1, 0.95, "5b6063")
 
 
 MODELS = {"105": institute, "86": dental, "311": chemical, "331": garage331}
