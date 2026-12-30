@@ -278,12 +278,16 @@ Q3 = lambda p, y: (p[0], y, p[1]); face = [back(p, .9) for p in fr] + [(496.5, -
 for a, b in zip(edge_, edge_[1:]):
     quad(Q3(a, yt - .75), Q3(b, yt - .75), Q3(b, yt + .28), Q3(a, yt + .28), code['darkstone']); quad(Q3(b, yt - .75), Q3(a, yt - .75), Q3(a, yt + .28), Q3(b, yt + .28), code['darkstone'])
     a2, b2 = back(a, .28), back(b, .28); quad(Q3(a, yt + .28), Q3(b, yt + .28), Q3(b2, yt + .28), Q3(a2, yt + .28), code['darkstone']); quad(Q3(a2, yt + .28), Q3(b2, yt + .28), Q3(b, yt + .28), Q3(a, yt + .28), code['darkstone']); quad(Q3(b2, yt), Q3(a2, yt), Q3(a2, yt + .28), Q3(b2, yt + .28), code['darkstone'])
-for a, b in zip(face, face[1:]):
+# 917동 아래 마당 문 앞: 유리벽을 세 칸 열고 양옆 유리벽으로 문까지 통로를 낸다(폭은 추정)
+PASS = [(face[20], (482.7, -622.2)), ((488.3, -622.2), face[23])]
+for a, b in [*zip(face[:20], face[1:21]), *zip(face[23:], face[24:]), *PASS]:
     quad(Q3(a, yb_), Q3(b, yb_), Q3(b, yt - .5), Q3(a, yt - .5), code['glass']); quad(Q3(b, yb_), Q3(a, yb_), Q3(a, yt - .5), Q3(b, yt - .5), code['glass']); d = np.subtract(b, a); l = np.hypot(*d); d = d / l
     for s in np.linspace(0, 1, max(2, int(l / 1.25) + 1)): q = np.add(a, np.subtract(b, a) * s); beam(Q3(q, yb_), Q3(q, yt - .5), .06, .1, code['white'], (d[0], 0, d[1]))
     for h in (.06, 2.2): beam(Q3(a, yb_ + h), Q3(b, yb_ + h), .1, .1, code['white'])
-CARS.append(LineString(face).buffer(.12, cap_style='flat'))
-for p in fr[2::4]: q = back(p, .45); tube(Q3(q, yb_ - .2), Q3(q, yt - .5), .17, .17, code['greystone'], 12); CARS.append(Point(q).buffer(.2, 2))
+for q_ in (face[:21], face[23:], *PASS): CARS.append(LineString(q_).buffer(.12, cap_style='flat'))
+beam(Q3(face[20], yt - .62), Q3(face[23], yt - .62), .14, .24, code['white'])
+for z_ in (-614.6, -617.4, -620.2): beam((484.9, yt - .52, z_), (486.1, yt - .52, z_), .2, .03, code['lamp'])
+for p in [q for i, q in enumerate(fr) if i % 4 == 2 and i != 22]: q = back(p, .45); tube(Q3(q, yb_ - .2), Q3(q, yt - .5), .17, .17, code['greystone'], 12); CARS.append(Point(q).buffer(.2, 2))
 for p in fr[::2]: q = back(p, .6); beam((q[0] - .1, yt - .52, q[1]), (q[0] + .1, yt - .52, q[1]), .2, .03, code['lamp'])
 railing([back(p, .14) for p in edge_], [yt + .28] * len(edge_), .85, 'dark', gap=1.1, bars=4); railing([(497.1, -613.3), (497.1, -621.6)], [yt] * 2, 1.1, 'dark', gap=1.1, bars=4)
 slab([(497.2, -623.9), (499.3, -623.9), (499.3, -621.8), (497.2, -621.8)], yt, .4, code['ped']); nr = int(round((yt - yb_) / .165))
