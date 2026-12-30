@@ -171,7 +171,7 @@ def car(c_, d, kind):
     CARS.append(F_); return True
 # 아스팔트 마당: 가장자리를 따라 직각으로 세운 차(자리는 추정)
 def lotcars():
-    n_ = 0; ped_ = unary_union([Polygon(q).buffer(2.5) for q, _, _ in net['pads']] + [LineString(w['c']).buffer(w['w'] / 2 + .6) for w in ways if w['walk']] + [solidp.buffer(.7), LY['stair'].buffer(1)] + DECK); shapely.prepare(ped_)
+    n_ = 0; ped_ = unary_union([Polygon(q).buffer(2.5) for q, _, _ in net['pads']] + [LineString(w['c']).buffer(w['w'] / 2 + .6) for w in ways if w['walk']] + [solidp.buffer(.7), LY['stair'].buffer(1), DOORV.buffer(.3)] + DECK); shapely.prepare(ped_)
     for g in getattr(LY['lot'], 'geoms', [LY['lot']]):
         if g.area < 160: continue
         ring = g.simplify(.6).exterior; c = np.array(ring.coords)
@@ -185,7 +185,7 @@ def lotcars():
                 n_ += car(q, n if rc.random() < .6 else -n, rc.integers(5))
     return n_
 BUSP = [e['p'][0] for e in osm() if e['type'] == 'node' and e.get('p') and e.get('tags', {}).get('highway') == 'bus_stop']
-free2 = unary_union([solidp.buffer(.5), LY['stair'], LY['side'], LY['ped'], LY['foot'], XA] + [P_.buffer(.3) for P_ in DECK] + [LineString(w['c']).buffer(1.1) for w in ways if w['walk']]); shapely.prepare(free2)
+free2 = unary_union([solidp.buffer(.5), DOORV.buffer(.5), LY['stair'], LY['side'], LY['ped'], LY['foot'], XA] + [P_.buffer(.3) for P_ in DECK] + [LineString(w['c']).buffer(1.1) for w in ways if w['walk']]); shapely.prepare(free2)
 nc = 0
 for q in bl:  # 칸 금과 다음 금 사이
     c0 = np.array(q.centroid.coords[0]); r_ = np.array(q.minimum_rotated_rectangle.exterior.coords)[:4]; u, v = r_[1] - r_[0], r_[2] - r_[1]; d = u if np.hypot(*u) > np.hypot(*v) else v; d = d / np.hypot(*d); c_ = c0 + np.array([-d[1], d[0]]) * 1.25
@@ -343,7 +343,7 @@ for f0, n, y, num in GATES:
     f_ = Point(f0); t = np.array([-n[1], n[0]])
     for sd, o in [(s * k, o) for s_ in [((-1, 1) if num == '900' else (1, -1))] for k in (9, 11, 13, 16) for s in s_ for o in (2.4, 4, 6)]:  # 900동은 사진대로 현관 오른쪽
         q = np.array([f_.x, f_.y]) + t * sd + n * o; F_ = LineString([q - t * 3, q + t * 3]).buffer(1.15, cap_style='flat'); ys = [gf(*k) for k in list(F_.exterior.coords)[:4]]
-        if solidp.distance(F_) < .3 or LY['road'].distance(F_) < .5 or LY['stair'].intersects(F_) or any(LineString(w['c']).distance(F_) < w['w'] / 2 for w in ways if w['walk'] and abs(w['c'][0][0] - q[0]) < 200) or any(k.distance(F_) < .6 for k in CARS) or max(ys) - min(ys) > .5: continue
+        if solidp.distance(F_) < .3 or DOORV.intersects(F_) or LY['road'].distance(F_) < .5 or LY['stair'].intersects(F_) or any(LineString(w['c']).distance(F_) < w['w'] / 2 for w in ways if w['walk'] and abs(w['c'][0][0] - q[0]) < 200) or any(k.distance(F_) < .6 for k in CARS) or max(ys) - min(ys) > .5: continue
         g_ = max(ys); at = lambda u, v, k: (q[0] + t[0] * u + n[0] * v, g_ + k, q[1] + t[1] * u + n[1] * v)
         for u in (-2.9, 0, 2.9): tube(at(u, -.9, -.4), at(u, -.9, 2.25), .045, .045, code['guard'], 6); beam(at(u, -1, 2.2), at(u, 1.15, 2.42), .05, .08, code['guard'])
         for i in range(6): a, b = -1.1 + i * .39, -1.1 + (i + 1) * .39; h = lambda v: 2.24 + .11 * (v + 1.1); quad(at(-3.1, a, h(a)), at(3.1, a, h(a)), at(3.1, b, h(b)), at(-3.1, b, h(b)), code['green']); quad(at(-3.1, b, h(b) - .03), at(3.1, b, h(b) - .03), at(3.1, a, h(a) - .03), at(-3.1, a, h(a) - .03), code['green'])
@@ -358,7 +358,7 @@ for f0, n, y, num in GATES:
 log('bike racks', nb_)
 # 동 번호 안내판: 문 앞마당 옆 귀퉁이(모양과 자리는 추정). 글자는 얇은 막대로 쓴다
 BOARD = []; BOARDS = {'36', '40', '41', '45', '50', '54', '59', '85', '139-1', '143', '30-2', '920', '75', '135', '66', '950', '11', '21', '300', '301', '302'}  # 사진에 파란 안내판이 보이는 동. 다른 동은 벽 숫자만 둔다(300·301·302는 추정)
-busy_ = unary_union([LY['road'].buffer(.4), LY['stair'].buffer(.5), LD['solid'].buffer(.35)] + [P_.buffer(.4) for P_ in DECK] + [k.buffer(.6) for k in CARS]); shapely.prepare(busy_); ns = 0
+busy_ = unary_union([DOORV, LY['road'].buffer(.4), LY['stair'].buffer(.5), LD['solid'].buffer(.35)] + [P_.buffer(.4) for P_ in DECK] + [k.buffer(.6) for k in CARS]); shapely.prepare(busy_); ns = 0
 for p, y, num in net['pads']:
     if num not in BOARDS: continue
     c_ = Polygon(p).centroid; f_ = shapely.ops.nearest_points(LD['solid'], c_)[0]; n = np.array([c_.x - f_.x, c_.y - f_.y]); l_ = np.hypot(*n)
@@ -400,7 +400,7 @@ for num in ('12', '12'):  # 붉은 긴 의자
     r = spot(num, 1.9, .7, [(s * k, o) for o in (9, 11, 13, 16) for k in (6, 9, 12, 15) for s in (-1, 1)])
     if r: at = r[4]; [beam(at(-.85, v, .44), at(.85, v, .44), .12, .045, code['timber']) for v in (-.16, 0, .16)]; [beam(at(-.85, -.27, k), at(.85, -.27, k), .035, .11, code['timber']) for k in (.62, .77)]; [bx(at, u - .03, u + .03, -.26, .2, -.05, .41, 'dark') for u in (-.65, .65)]; put['bench'] += 1
 for num in ('8', '9', '10'):  # 지붕 달린 게시판
-    r = spot(num, 4.9, .7, near) or spot(num, 2.5, .7, near)
+    wb_ = [(s * k, o) for k in (6, 7.5, 9, 11, 13, 15, 18) for o in (.7, 1.1, 1.6) for s in ((1,) if num == '10' else (1, -1))]; r = spot(num, 4.9, .7, wb_) or spot(num, 2.5, .7, wb_)  # 문 앞을 비우고 벽을 따라 세운다
     if r:
         at = r[4]; RB = np.random.default_rng(int(num)); two = LineString(CARS[-1].exterior.coords).length > 9; Z_ = (-1.2, 1.2) if two else (0,); W_ = 2.4 if two else 1.2
         [bx(at, u - .04, u + .04, -.04, .04, -.2, 2.15, 'metal') for u in ((-W_, 0, W_) if two else (-W_, W_))]; bx(at, -W_ - .1, W_ + .1, -.2, .2, 2.13, 2.19, 'metal')
@@ -432,12 +432,18 @@ for num, tx, a_, k_, th_ in (('103', '閣章奎', 1.55, .58, .62), ('85', '수�
         if num == '85': bx(at, -.62, .62, -.42, .4, -.3, .68, 'rock')
         c = at(0, .37, mk); STONES.append((tx, round(float(c[0]), 2), round(float(c[1]), 2), round(float(c[2]), 2), round(math.atan2(n[0], n[1]), 4), th_, 2)); put['stone'] += 1; print('stone', num, q)
 for num in ('10', '23', '28'):  # 등나무 그늘막
-    r = spot(num, 6, 3, far_)
+    r = spot(num, 6, 3, [(-9, 14), (-9, 16), (9, 14), (-7, 17), (9, 11), (-9, 11)] + far_)
     if r:
         at = r[4]; [bx(at, u - .17, u + .17, v - .17, v + .17, -.3, 2.4, 'timber') for u in (-2.7, 0, 2.7) for v in (-1.2, 1.2)]; [beam(at(-3.1, v, 2.48), at(3.1, v, 2.48), .1, .16, code['wood_deck']) for v in (-1.2, 1.2)]; [beam(at(u, -1.6, 2.6), at(u, 1.6, 2.6), .07, .1, code['wood_deck']) for u in np.arange(-2.9, 3, .58)]
         [(beam(at(-2.3, v, .43), at(2.3, v, .43), .36, .06, code['wood_deck']), [bx(at, u - .05, u + .05, v - .15, v + .15, -.05, .4, 'greystone') for u in (-1.8, 1.8)]) for v in (-.85, .85)]; put['pergola'] += 1
         RV = np.random.default_rng(5)
         for _ in range(70): u, v, s_ = RV.uniform(-3, 3), RV.uniform(-1.5, 1.5), RV.uniform(.25, .5); a = RV.uniform(0, 3.1); k = 2.7 + RV.uniform(-.05, .15); d = (math.cos(a) * s_, math.sin(a) * s_); quad(at(u - d[0], v - d[1], k), at(u + d[1], v - d[0], k + .1), at(u + d[0], v + d[1], k), at(u - d[1], v + d[0], k + .06), code['green'])
+for i, (k_, sd, o) in enumerate((('s', 4.6, 6.2), ('s', 6.2, 7.0), ('s', -4.8, 6.6), ('s', -6.4, 5.8), ('c', 5.4, 3.2), ('c', 6.6, 3.5), ('c', -5.6, 3.3), ('c', -6.7, 3.0))):  # 4동 앞마당의 둥근 돌과 의자(사진)
+    r = spot('4', .8, .8, [(sd * k, o + e) for k in (1, 1.2, 1.5) for e in (0, 1.2, 2.6)])
+    if not r: continue
+    at = r[4]; put['yard4'] += 1
+    if k_ == 's': tube(at(0, 0, -.1), at(0, 0, .40), .36, .39, code['greystone'], 14); tube(at(0, 0, .40), at(0, 0, .45), .39, .33, code['greystone'], 14); an = np.linspace(0, math.tau, 15); [tri3([at(0, 0, .45), at(.33 * math.cos(v), .33 * math.sin(v), .45), at(.33 * math.cos(u), .33 * math.sin(u), .45)], code['greystone']) for u, v in zip(an, an[1:])]
+    else: bx(at, -.24, .24, -.22, .24, .42, .46, 'timber'); bx(at, -.24, .24, -.25, -.21, .52, .86, 'timber'); [bx(at, u - .015, u + .015, v - .015, v + .015, -.05, .42 if v > 0 else .84, 'dark') for u in (-.21, .21) for v in (-.21, .21)]
 log('door furniture', dict(put)); pickle.dump(STONES, open(W + 'stones.pkl', 'wb')); pickle.dump((GATES, SPOTS), open(W + 'gates.pkl', 'wb'))
 for (x, z), r, n in KIOSK:  # 흰 벽과 검은 루버창, 유리 뿔 지붕
     an = [math.tau * i / n for i in range(n + 1)]; y = min(gf(x + r * math.cos(u), z + r * math.sin(u)) for u in an); h = 3.1; at = lambda u, R, k: (x + R * math.cos(u), y + k, z + R * math.sin(u)); ap = (x, y + h + 2.6, z); R = r + .55

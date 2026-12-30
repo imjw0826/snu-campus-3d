@@ -194,6 +194,7 @@ for i_, m_ in {nid(m['id']): m for m in json.load(open(OUT + 'buildings/manifest
 for h_ in head['buildings']:
     if h_['number'] in ENTRY: h_['e'] = [round(float(v), 2) for v in ENTRY[h_['number']][0]]
 print('nav cells', len(NAV), 'levels', np.bincount([len(v) for v in NAV.values()]), 'inside m²', sorted(stat)[::-1][:40])
+START = starts(json.load(open(OUT + 'buildings/manifest.json')), net['buildings'])
 # 걷기 시작점: 문이 보이고, 찻길이 아니고, 사이에 건물이나 나무가 없는 자리를 고른다
 LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park', 'lot')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; T = np.load(R + 'trees.npz')['T']; tall = T[~np.isin(T[:, 4], (4, 5))]; tree_ = cKDTree(tall[:, [0, 2]]); rail_ = shapely.STRtree([shapely.LineString(r_) for r_ in pickle.load(open(W + 'rails.pkl', 'rb'))]); car_ = shapely.STRtree([q for q in map(shapely.Polygon, pickle.load(open(W + 'cars.pkl', 'rb'))) if q.area > 5]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)
 for b_, h_ in zip(net['buildings'], head['buildings']):
