@@ -116,7 +116,7 @@ for n, p in enumerate(sorted(getattr(LD['solid'], 'geoms', [LD['solid']]), key=c
     fl[n] = q.area / p.area
     if abs(fl[n] - 1) > .02: print('floor area', round(fl[n], 3), round(p.area), p.centroid.coords[0], len(rings[0]), len(p.exterior.coords))
 print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
-[man.pop(i, None) for i in OPEN | UNDER]; print('not placed yet', list(man)); PT = PT or None
+[man.pop(i, None) for i in OPEN | UNDER | GONE]; print('not placed yet', list(man)); PT = PT or None
 for i, m in list(man.items()): y = float(np.median(gf(m['origin']['x'] + np.arange(-8, 9, 4.), np.full(5, m['origin']['z'])))); t = model(m, y); t['ry'] = 180 if i == 'gate' else 0; head['models'].append(t)  # 정문 기둥은 찻길(서쪽) 쪽이다
 if PT: P, N = orient(np.array(PT, 'f4'), np.array(NT, 'f4')); q = P[::3]; K_ = 1000 + np.floor((q[:, 0] + 1000) / 200).astype(int) * 100 + np.floor((q[:, 2] + 1600) / 200).astype(int); o_ = np.argsort(K_, kind='stable'); i_ = (o_[:, None] * 3 + [0, 1, 2]).ravel(); P, N, CT_, AT, KT = P[i_], N[i_], np.array(CT_)[i_], np.array(AT)[i_], np.repeat(K_[o_], 3)
 if PT: put(P, np.array(CT_), N, np.array(AT), np.array(KT), head['temp'], .005)

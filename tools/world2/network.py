@@ -18,7 +18,7 @@ def lanes(t):
     except ValueError: return 0
 WIDTH = {}  # 사진·항공사진을 눈으로 보고 고친 폭: way id → m
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read())
-BLD = [b for b in BLD if b['id'] not in OPEN | SAME | UNDER] + [dict(id=b['id'], number=b['number'], name=b['name'], parent=None, h=b['h'], poly=unary_union([Polygon(q) for q in b['parts']]).buffer(.01)) for b in NEW]; TOP = [b for b in BLD if not b['parent']]
+BLD = [b for b in BLD if b['id'] not in OPEN | SAME | UNDER | GONE] + [dict(id=b['id'], number=b['number'], name=b['name'], parent=None, h=b['h'], poly=unary_union([Polygon(q) for q in b['parts']]).buffer(.01)) for b in NEW]; TOP = [b for b in BLD if not b['parent']]
 def width(e):
     t = e['tags']; h = t['highway']; n = lanes(t)
     if e['id'] in RETYPE: return RETYPE[e['id']][1]
@@ -45,6 +45,9 @@ for e in E:
     if h in ('construction', 'proposed', 'elevator', 'platform'): continue
     if t.get('tunnel') == 'yes' and h not in WALK and (h.startswith('trunk') or t.get('layer', '0') in ('-1', '-2', '-3')) and e['id'] not in KEEP: continue  # 지하 고속도로
     if e['id'] in TRIM: e['p'] = list(e['p'][:-1]) + [TRIM[e['id']]]
+    if e['id'] in SHIFT:  # 양 끝 마디는 두고 가운데만 옆으로 옮긴다
+        q_, (dx_, dz_) = [tuple(q) for q in e['p']], SHIFT[e['id']]; a_, b_ = q_[0], q_[-1]; k_ = min(.25, 5 / LineString(q_).length); mid = [LineString(q_).interpolate(k_, normalized=True), *map(Point, q_[1:-1]), LineString(q_).interpolate(1 - k_, normalized=True)]
+        e['p'] = [a_] + [(m.x + dx_, m.y + dz_) for m in mid] + [b_]; e['nodes'] = [e['nodes'][0], None, *e['nodes'][1:-1], None, e['nodes'][-1]]
     if not LineString(e['p']).intersects(region): continue
     ways.append(dict(id=e['id'], type=h, t=t, nodes=list(e['nodes']), p=[tuple(q) for q in e['p']], w=width(e), walk=h in WALK, bridge=t.get('bridge') not in (None, 'no') and e['id'] not in GROUNDED, passage=t.get('tunnel') == 'building_passage' or t.get('covered') == 'yes' or e['id'] in PASSAGE))
 for i, (pts, w, typ, extra) in enumerate(ADD): ways.append(dict(id=-1000 - i, type=typ, t=dict(highway=typ, **extra), nodes=[None] * len(pts), p=[tuple(map(float, q)) for q in pts], w=w, walk=typ in WALK, bridge=bool(extra.get('bridge')), passage=bool(extra.get('passage'))))

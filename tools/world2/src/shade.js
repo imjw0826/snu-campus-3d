@@ -63,31 +63,46 @@ export function groundMaterial(code, tex, opt = {}) {
 precision highp sampler2DArray; uniform sampler2DArray tA, tB; uniform vec4 uA[${N}], uB[${N}]; uniform float uTwice[${N}]; uniform float uTime; uniform samplerCube uProbe; uniform vec4 uProbeAt; flat varying float vC; varying float vAO; varying vec3 vW; varying vec3 vNw;
 float h21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
 float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( h21( i ), h21( i + vec2( 1, 0 ) ), f.x ), mix( h21( i + vec2( 0, 1 ) ), h21( i + 1. ), f.x ), f.y ); }
-vec3 wN; float gRough; vec3 gNtex; bool isWater;`)
+vec3 wN, bw; vec4 nrX = vec4( .5 ), nrZ = vec4( .5 ); float gRough; vec3 gNtex; bool isWater; vec3 gFar = vec3( 0. );`)
       .replace('#include <map_fragment>', `
 int ci = int( vC + .5 ); vec4 ta = uA[ ci ], tb = uB[ ci ]; wN = normalize( vNw ) * ( gl_FrontFacing ? 1. : -1. ); bool up = abs( wN.y ) > .55; float dist = length( vW - cameraPosition ); isWater = ci == ${code.water ?? 99};
-vec2 uv = up ? vW.xz : vec2( dot( vW.xz, normalize( vec2( -wN.z, wN.x ) + 1e-5 ) ), vW.y ); vec2 u1 = uv * ta.w; vec3 al = texture( tA, vec3( u1, tb.x ) ).rgb; vec4 nr = texture( tB, vec3( u1, tb.x ) );
+vec3 px = dFdx( vW ), py = dFdy( vW ); bool soft = uTwice[ ci ] > .5; vec2 uv = up ? vW.xz : vec2( dot( vW.xz, normalize( vec2( -wN.z, wN.x ) + 1e-5 ) ), vW.y ), sx = vec2( vW.z, -vW.y ), sz = vec2( vW.x, -vW.y );
+vec3 al; vec4 nr; bw = vec3( 0., 1., 0. );
+if ( soft && abs( wN.y ) < .93 && dist < 420. ) { bw = abs( wN ); bw *= bw; bw *= bw; bw /= bw.x + bw.y + bw.z; al = vec3( 0. ); nr = vec4( 0. );
+  if ( bw.y > .02 ) { al += textureGrad( tA, vec3( vW.xz * ta.w, tb.x ), px.xz * ta.w, py.xz * ta.w ).rgb * bw.y; nr += textureGrad( tB, vec3( vW.xz * ta.w, tb.x ), px.xz * ta.w, py.xz * ta.w ) * bw.y; } else nr.gb += .5 * bw.y;
+  if ( bw.x > .02 ) { vec2 a = vec2( px.z, -px.y ) * ta.w, b = vec2( py.z, -py.y ) * ta.w; al += textureGrad( tA, vec3( sx * ta.w, tb.x ), a, b ).rgb * bw.x; nrX = textureGrad( tB, vec3( sx * ta.w, tb.x ), a, b ); }
+  if ( bw.z > .02 ) { vec2 a = vec2( px.x, -px.y ) * ta.w, b = vec2( py.x, -py.y ) * ta.w; al += textureGrad( tA, vec3( sz * ta.w, tb.x ), a, b ).rgb * bw.z; nrZ = textureGrad( tB, vec3( sz * ta.w, tb.x ), a, b ); }
+  al /= max( bw.y * step( .02, bw.y ) + bw.x * step( .02, bw.x ) + bw.z * step( .02, bw.z ), .1 ); nr.r += nrX.r * bw.x + nrZ.r * bw.z; }
+else { vec2 u1 = uv * ta.w, a = up ? px.xz : dFdx( uv ), b = up ? py.xz : dFdy( uv ); al = textureGrad( tA, vec3( u1, tb.x ), a * ta.w, b * ta.w ).rgb; nr = textureGrad( tB, vec3( u1, tb.x ), a * ta.w, b * ta.w ); }
 float n1 = vn( vW.xz * .045 ), n2 = vn( vW.xz * .31 + 7. ), n3 = vn( vW.xz * .011 + 3. );
-if ( uTwice[ ci ] > .5 ) { mat2 R = mat2( .8, .6, -.6, .8 ); vec2 u2 = R * uv * ta.w * .37 + 3.7; float k = smoothstep( .3, .7, n2 ); al = mix( al, texture( tA, vec3( u2, tb.x ) ).rgb, k * .75 ); nr = mix( nr, texture( tB, vec3( u2, tb.x ) ), k * .75 ); }
-if ( uTwice[ ci ] > .5 && abs( wN.y ) < .9 && dist < 160. ) { vec2 us = vec2( dot( vW.xz, normalize( vec2( -wN.z, wN.x ) + 1e-5 ) ), vW.y ) * ta.w; al = mix( texture( tA, vec3( us, tb.x ) ).rgb, al, smoothstep( .62, .88, abs( wN.y ) ) ); }
+if ( soft && bw.y > .3 ) { mat2 R = mat2( .8, .6, -.6, .8 ); float q_ = ta.w * .37, k = smoothstep( .3, .7, n2 ) * .75 * bw.y; vec2 u2 = R * vW.xz * q_ + 3.7, a = R * px.xz * q_, b = R * py.xz * q_; al = mix( al, textureGrad( tA, vec3( u2, tb.x ), a, b ).rgb, k ); nr = mix( nr, textureGrad( tB, vec3( u2, tb.x ), a, b ), k ); }
 al = al / .32; float far_ = smoothstep( 60., 420., dist ); al = mix( al, vec3( dot( al, vec3( .333 ) ) ), .55 ); al = mix( al, vec3( 1. ), far_ * .6 ); vec3 col = ta.rgb * al;
 #ifdef FARLAND
-  col = mix( vec3( .150, .152, .128 ) * ( .7 + .6 * h21( floor( vW.xz / 22. ) ) ), ta.rgb * ( .72 + .6 * n2 ) * ( .75 + .5 * n1 ), smoothstep( .25, .6, vAO ) );
+  { vec2 g = vW.xz / 7.5; vec2 id = floor( g ), f = fract( g ); float d1 = 9.; vec2 best = vec2( 0. ), bid = vec2( 0. ); for ( int j = -1; j <= 1; j++ ) for ( int i = -1; i <= 1; i++ ) { vec2 o = vec2( i, j ), c = id + o, q = o + .2 + .6 * vec2( h21( c ), h21( c + 17.3 ) ) - f; float d = dot( q, q ); if ( d < d1 ) { d1 = d; best = q; bid = c; } }
+    float near_ = 1. - smoothstep( 500., 2600., dist ), dome = 1. - smoothstep( .02, .62, d1 ), hue = h21( bid + 5. ); vec3 leaf = mix( vec3( .030, .050, .019 ), vec3( .064, .080, .027 ), hue * .6 + n2 * .4 ); leaf = mix( leaf, vec3( .024, .040, .022 ), smoothstep( .5, .7, n1 ) * .6 ); vec3 wood_ = mix( leaf * .92, leaf * ( .36 + .98 * dome ), near_ );
+    vec2 lot = vW.xz / 26., li = floor( lot ), lf = abs( fract( lot ) - .5 ); float hb = h21( li ); vec3 town = mix( vec3( .20, .195, .18 ), vec3( .32, .31, .29 ), hb ) * ( .8 + .3 * n2 ); town = mix( town, vec3( .19, .10, .07 ), step( .86, hb ) * .5 ); town = mix( town, vec3( .115, .118, .115 ), smoothstep( .36, .42, max( lf.x, lf.y ) ) * .7 ); town = mix( town, vec3( .06, .08, .035 ), step( .8, h21( li + 9. ) ) * .8 );
+    float fo = smoothstep( .22, .5, vAO + ( n2 - .5 ) * .25 ); fo = max( fo, smoothstep( .10, .22, 1. - wN.y ) ); col = mix( town, wood_, fo ); gFar = vec3( -best.x, 0., -best.y ) * 1.5 * near_ * fo; }
 #endif
-if ( ci == ${code.grass} ) { col = mix( col, ta.rgb * vec3( 1.75, 1.32, 1.35 ) * al, smoothstep( .45, .85, n1 * .6 + n2 * .4 ) * .55 ); col *= .82 + .36 * n3; }
+if ( ci == ${code.grass} ) { col = mix( col, ta.rgb * vec3( 1.62, 1.22, 1.40 ) * al, smoothstep( .38, .8, n1 * .6 + n2 * .4 ) * .7 ); float n4 = vn( vW.xz * 1.35 + 2. ); col *= ( .74 + .34 * n3 ) * ( .84 + .32 * n4 ); col = mix( col, vec3( .125, .108, .062 ) * al, smoothstep( .62, .9, n4 * .55 + n2 * .45 ) * .5 ); }
 else if ( ci == ${code.wood} ) { col = mix( col, vec3( .078, .108, .036 ) * al, .35 + .5 * smoothstep( .35, .65, n2 * .5 + n1 * .5 ) ); }
 else if ( ci == ${code.road} || ci == ${code.park} ) { // 낡은 포장: 바퀴 자국과 실금, 네모난 덧씌움, 물 얼룩
   vec3 wa = texture( tA, vec3( vW.xz / 7.3 + .3, 11. ) ).rgb / .32; float wl = dot( wa, vec3( .333 ) ), fd = 1. - smoothstep( 60., 260., dist ); col *= mix( 1., clamp( wl * wl, .45, 1.25 ), .75 * fd );
   vec2 q = mat2( .94, .34, -.34, .94 ) * vW.xz, id = floor( q / vec2( 9., 6. ) ), f = fract( q / vec2( 9., 6. ) ); float rr = h21( id ); vec2 e = min( f, 1. - f ) * vec2( 9., 6. ) - vec2( .7 + 2. * h21( id + 3. ), .6 + 1.4 * h21( id + 5. ) ); float inn = min( e.x, e.y ), patch_ = step( .80, rr ) * smoothstep( -.02, .02, inn ); col *= 1. - .22 * patch_ * fd; col *= 1. - .35 * step( .80, rr ) * ( 1. - smoothstep( .015, .05, abs( inn ) ) ) * fd;
   col *= .80 + .26 * n1 + .16 * n2; }
 else if ( ci == ${code.retain} || ci == ${code.wall} ) { col *= .72 + .45 * n2; float streak = vn( vec2( uv.x * 1.7, uv.y * .12 ) ); col *= .8 + .3 * streak; }
+else if ( up && ( ci == ${code.paved} || ci == ${code.ped} || ci == ${code.deck} ) ) { float fd = 1. - smoothstep( 70., 380., dist ); vec2 q = vW.xz / 3.6, qi = floor( q ), qf = abs( fract( q ) - .5 ) * 3.6, w_ = vec2( length( vec2( px.x, py.x ) ), length( vec2( px.z, py.z ) ) ); vec2 ln = 1. - smoothstep( vec2( 0. ), w_ + .018, 1.8 - qf ); float jl = max( ln.x * min( 1., .03 / ( w_.x + .012 ) ), ln.y * min( 1., .03 / ( w_.y + .012 ) ) );
+  float damp = smoothstep( .48, .78, vn( vW.xz * .13 + 11. ) * .6 + n2 * .4 ), spot = vn( vW.xz * 2.1 ); col *= ( .90 + .15 * h21( qi ) ) * ( 1. - .24 * damp ) * ( .82 + .22 * n1 ) * ( 1. - .10 * smoothstep( .6, .9, spot ) * fd ) * ( 1. - .5 * jl ); }
 else col *= .88 + .24 * n2 * ( .5 + n1 );
 diffuseColor.rgb = col; gRough = clamp( nr.r * tb.y, .05, 1. ); if ( ci == ${code.wood} || ci == ${code.far} || ci == ${code.grass} ) gRough = 1.; gNtex = vec3( nr.g, nr.b, 0. );`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tb.z;')
       .replace('#include <normal_fragment_maps>', `
 { vec2 b = ( gNtex.yx * 2. - 1. ) * tb.w * ( 1. - smoothstep( 40., 260., dist ) ); vec3 T1 = up ? vec3( 1., 0., 0. ) : normalize( vec3( -wN.z, 0., wN.x ) + 1e-5 ), B1 = up ? vec3( 0., 0., -1. ) : vec3( 0., 1., 0. );
-if ( isWater ) { vec2 q = vW.xz * 1.3; b = .022 * ( 1. - smoothstep( 25., 160., dist ) * .7 ) * vec2( vn( q + uTime * .35 ) - vn( q + vec2( .4, 0. ) + uTime * .35 ), vn( q * 1.1 - uTime * .3 ) - vn( q * 1.1 + vec2( 0., .4 ) - uTime * .3 ) ) * 3.; wN = vec3( 0., 1., 0. ); }
-vec3 w = normalize( wN + T1 * b.x + B1 * b.y ); normal = normalize( ( viewMatrix * vec4( w, 0. ) ).xyz ); }`)
+if ( isWater ) { vec2 q = vW.xz; float fd = 1. - smoothstep( 20., 170., dist ); b = vec2( 0. ); float am = .034, fq = .9; for ( int i = 0; i < 4; i++ ) { vec2 z = q * fq + uTime * vec2( .16, .11 ) * ( i % 2 == 0 ? 1. : -1. ) * sqrt( fq ); float c0 = vn( z ); b += am * ( i > 1 ? fd : 1. ) * vec2( vn( z + vec2( .35, 0. ) ) - c0, vn( z + vec2( 0., .35 ) ) - c0 ); q = mat2( .8, .6, -.6, .8 ) * q; fq *= 2.3; am *= .62; } b *= .35 + .9 * n1; wN = vec3( 0., 1., 0. ); }
+vec3 w = wN + T1 * b.x + B1 * b.y; if ( bw.y < .999 ) { float kn = tb.w * ( 1. - smoothstep( 40., 260., dist ) ); vec2 ny = ( gNtex.yx - vec2( .5 ) * bw.y ) * 2., nx = ( nrX.bg * 2. - 1. ) * bw.x, nz = ( nrZ.bg * 2. - 1. ) * bw.z; w = wN + kn * vec3( ny.x + nz.x, nx.y + nz.y, -ny.y + nx.x ); }
+#ifdef FARLAND
+w = normalize( w + gFar );
+#endif
+w = normalize( w ); normal = normalize( ( viewMatrix * vec4( w, 0. ) ).xyz ); }`)
       .replace('#include <aomap_fragment>', `
 #ifndef FARLAND
 float ao = mix( vAO, 1., .08 ); if ( ci == ${code.greystone} ) { ao = max( ao, .8 ); reflectedLight.indirectDiffuse *= 1.45; } reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( .055, .06, .07 ) * ( .5 + .5 * ao ); reflectedLight.indirectSpecular *= isWater ? .22 : ao * ao; reflectedLight.directDiffuse *= mix( .82, 1., ao );
@@ -96,7 +111,8 @@ float ao = mix( vAO, 1., .08 ); if ( ci == ${code.greystone} ) { ao = max( ao, .
 #ifndef FARLAND
 if ( isWater && uProbeAt.w > 0. && distance( vW.xz, uProbeAt.xz ) < uProbeAt.w ) { // 못: 못 가운데서 한 번 찍은 둘레 모습을 거리에 맞춰 비춘다
   vec3 V = normalize( vW - cameraPosition ), wn = normalize( ( vec4( normal, 0. ) * viewMatrix ).xyz ), R = reflect( V, wn ); R.y = abs( R.y ); vec3 p = vW - uProbeAt.xyz; float r = uProbeAt.w * 1.15, b = dot( p, R ), t = -b + sqrt( max( b * b - dot( p, p ) + r * r, 0. ) );
-  float F = .05 + .95 * pow( 1. - max( dot( -V, wn ), 0. ), 4. ); vec3 q = p + R * t; outgoingLight = mix( vec3( .040, .082, .050 ) * ( .8 + .4 * n1 ), textureLod( uProbe, q, 1. ).rgb, clamp( F * 1.25, 0., .92 ) );
+  float F = .04 + .96 * pow( 1. - max( dot( -V, wn ), 0. ), 4.2 ), rim = 1. - smoothstep( 0., .75, vAO ); vec3 q = p + R * t; vec3 mir = textureLod( uProbe, q, 1.6 ).rgb * .6 + textureLod( uProbe, q + vec3( 0., r * .05, 0. ), 3. ).rgb * .4; mir = min( mir, vec3( 2.2 ) ) * .82;
+  vec3 deep = mix( vec3( .026, .044, .027 ), vec3( .046, .058, .030 ), n2 * .6 + rim * .4 ); outgoingLight = mix( deep * ( .5 + .5 * vAO ), mir, clamp( F, 0., .9 ) ); outgoingLight += vec3( 1., .93, .8 ) * 5. * pow( max( dot( R, ${v3(SUN)} ), 0. ), 900. ) * step( .4, max( directLight.color.r, 0. ) );
 }
 #endif
 #include <opaque_fragment>`);
