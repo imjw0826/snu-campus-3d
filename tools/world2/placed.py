@@ -155,6 +155,23 @@ for w in cars:
             o_ = [v for v in cars if v is not w and LineString(v['c']).distance(Point(c_)) < v['w'] / 2 + 4]
             if o_ or free2.intersection(F_).area > .3 or any(math.dist(c_, e) < 9 for e in BUSP): continue
             nc += car(c_, d if sg > 0 else -d, rc.integers(5))
+# 동 번호 안내판: 문 앞마당 옆 귀퉁이(모양과 자리는 추정). 글자는 얇은 막대로 쓴다
+SEG = {'0': [(0, 0, 0, 2), (0, 2, 1, 2), (1, 2, 1, 0), (1, 0, 0, 0)], '1': [(.6, 0, .6, 2), (.6, 2, .25, 1.6)], '2': [(0, 2, 1, 2), (1, 2, 1, 1), (1, 1, 0, 1), (0, 1, 0, 0), (0, 0, 1, 0)], '3': [(0, 2, 1, 2), (1, 2, 1, 0), (0, 1, 1, 1), (0, 0, 1, 0)], '4': [(0, 2, 0, 1), (0, 1, 1, 1), (1, 2, 1, 0)], '5': [(1, 2, 0, 2), (0, 2, 0, 1), (0, 1, 1, 1), (1, 1, 1, 0), (1, 0, 0, 0)], '6': [(1, 2, 0, 2), (0, 2, 0, 0), (0, 0, 1, 0), (1, 0, 1, 1), (1, 1, 0, 1)], '7': [(0, 2, 1, 2), (1, 2, .5, 0)], '8': [(0, 0, 0, 2), (0, 2, 1, 2), (1, 2, 1, 0), (1, 0, 0, 0), (0, 1, 1, 1)], '9': [(1, 1, 0, 1), (0, 1, 0, 2), (0, 2, 1, 2), (1, 2, 1, 0), (1, 0, 0, 0)], '-': [(.15, 1, .85, 1)]}
+busy_ = unary_union([LY['road'].buffer(.4), LY['stair'].buffer(.5), LD['solid'].buffer(.35)] + [P_.buffer(.4) for P_ in DECK] + [k.buffer(.6) for k in CARS]); shapely.prepare(busy_); ns = 0
+for p, y, num in net['pads']:
+    if any(q not in SEG for q in num) or len(num) > 5: continue
+    c_ = Polygon(p).centroid; f_ = shapely.ops.nearest_points(LD['solid'], c_)[0]; n = np.array([c_.x - f_.x, c_.y - f_.y]); l_ = np.hypot(*n)
+    if l_ < .5: continue
+    n /= l_; t = np.array([-n[1], n[0]])
+    for sd, o in ((3.4, 1.6), (-3.4, 1.6), (3.4, 3.2), (-3.4, 3.2), (4.4, 2.2), (-4.4, 2.2)):
+        q = np.array([f_.x, f_.y]) + t * sd + n * o; g_ = float(gf(*q)); F_ = LineString([q - t * .6, q + t * .6]).buffer(.15)
+        if busy_.intersects(F_) or abs(g_ - y) > .35: continue
+        at = lambda u, k, d=0.: (q[0] + t[0] * u + n[0] * d, g_ + k, q[1] + t[1] * u + n[1] * d); W_ = max(.9, len(num) * .2 + .3); beam(at(-W_ / 2, .78), at(W_ / 2, .78), .07, .84, code['dark']); beam(at(-W_ / 2, 1.23), at(W_ / 2, 1.23), .075, .06, code['metal']); [beam(at(s * (W_ / 2 - .1), -.3), at(s * (W_ / 2 - .1), .4), .06, .06, code['metal'], (n[0], 0, n[1])) for s in (-1, 1)]
+        x0_ = (len(num) * .2 - .07) / 2
+        for i, ch in enumerate(num):
+            for a, b, c2, d in SEG[ch]: beam(at(x0_ - i * .2 - a * .13, .72 + b * .15, .04), at(x0_ - i * .2 - c2 * .13, .72 + d * .15, .04), .012, .032, code['white'], (0, 1, 0) if b == d else (t[0], 0, t[1]))
+        ns += 1; break
+log('door signs', ns)
 for (x, z), r, n in KIOSK:  # 흰 벽과 검은 루버창, 유리 뿔 지붕
     an = [math.tau * i / n for i in range(n + 1)]; y = min(gf(x + r * math.cos(u), z + r * math.sin(u)) for u in an); h = 3.1; at = lambda u, R, k: (x + R * math.cos(u), y + k, z + R * math.sin(u)); ap = (x, y + h + 2.6, z); R = r + .55
     for u, v in zip(an, an[1:]):
