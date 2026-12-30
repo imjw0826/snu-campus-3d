@@ -3,8 +3,9 @@
 from math import sin
 
 import shapely as geo
-from landmarks import GLASS, IVORY, ROOF, column, portal, stairs
-from mesh import edges
+from detail import lettering
+from landmarks import GLASS, IVORY, ROOF, portal, stairs
+from mesh import Wall, edges
 
 
 def grandstand(m):
@@ -29,8 +30,6 @@ def grandstand(m):
             y = -6 + (i + 1) * 0.17
             m.slab(13.06 * s, (y - 8) / 2, 5.5 - 0.287 * i, 2.02, y + 8, 0.31, "c6c1b7")
         m.span((14 * s, -5, 5.6), (14 * s, 1.8, -5.7), 0.08, 0.09, GLASS)
-    from detail import lettering
-    from mesh import Wall
 
     lettering(m, Wall(*m.axis.xy(0, -5.5), -m.axis.c, -m.axis.s), "149", 0, 0.71, 1.05, 0.19, "3c4241")
     m.slab(0, 0.72, -5.51, 28, 0.28, 2, IVORY)
@@ -87,14 +86,16 @@ def international(m):
     m.block(m.rect(0, 0, 46, 10), -8, 0, "86847c")
     m.facade(m.rect(0, 0, 46, 10), 0, 3.96, 1, "shop", "4c504d", "323c3e")
     m.facade(m.rect(1, 0, 51, 13), 4, 8.47, 1, "glass", "455051", "353934")
-    for y, w, d in [(4, 53, 14.7), (8.6, 59, 20.6)]:
-        m.slab(0, y, 0, w, 0.39, d, "30383b")
+    m.slab(0, 4, 0, 53, 0.39, 14.7, "2f3132")
+    # Slots of sky through the black roof where it runs past the walls.
+    slots = [m.rect(s * 27.9, z, 1.9, 1.5) for s in (-1, 1) for z in (-7.5, -4.5, -1.5, 1.5, 4.5, 7.5)]
+    m.block(m.rect(0, 0, 59, 20.6).difference(geo.union_all(slots)), 8.4, 8.8, "2f3132")
     for x in range(-26, 27, 5):
         for s in (-1, 1):
             m.slab(x, 4.13, 7 * s, 0.21, 8.95, 0.22, "3b4141")
         m.slab(x, 8.25, 0, 0.14, 0.21, 20, "535753")
     for s in (-1, 1):
-        for j in range(6):
+        for j in range(8):
             for i in range(10):
                 m.slab(
                     s * 24.7,
@@ -103,8 +104,12 @@ def international(m):
                     1.22,
                     0.61,
                     1.35,
-                    ("a49077", "8d8776", "b1a38b")[(i + j) % 3],
+                    ("b3aa9b", "a69e91", "bfb6a6", "b0a596")[(3 * i + 5 * j + i * j) % 4],
                 )
+    f = Wall(*m.axis.xy(25.38, 0), m.axis.s, -m.axis.c)
+    lettering(m, f, "CJ INTERNATIONAL CENTER", 0, 2.2, 0.06, 0.42, "f0ede4")
+    for i, tint in enumerate(("e07b39", "d9a53a", "4f86c4")):
+        f.box(m, -5.9 + 0.3 * i, 2.9 - 0.25 * (i % 2), 0.05, 0.36, 0.36, 0.08, tint)
     portal(m, 20, -5.32, (0, -1))
 
 
@@ -161,12 +166,29 @@ def research_park(m):
     elif m.n == "942":
         m.base(m.p, 4, 1.46, False)
         m.facade(m.p, 4, 23.6, 5, "glass", "334c56", "536567")
-        for x in (-26, -12, 21):
-            m.slab(x, 12, -10.7, 6.14, 24.6, 14.6, "c8b69f")
-        for i in range(1, 6):
-            m.slab(12, 4 * i, -18.2, 8.7, 0.37, 3.4, "decdb7")
-            m.slab(12, 4 * i + 0.68, -19.82, 8.72, 1.05, 0.19, "7b8f92")
-        m.slab(18, 12.1, -12.6, 3.2, 24.7, 14.4, "cabbab")
+        # Seen from the north-west court: stone tower and balconies at the outer
+        # corner of the long wall, a second pair on the projecting left wing,
+        # and a covered drive on columns under the glass between them.
+        stone = "cabbab"
+        m.slab(26.9, 9.9, 3.1, 5, 34.6, 6, stone)
+        m.slab(23.7, 9.9, 1.6, 1.3, 32.2, 6, stone)
+        m.slab(-8.6, 9.9, 13.9, 4.6, 33.4, 7, stone)
+        m.slab(-19, 8, 15.7, 9, 28.5, 3.4, "c8b69f")
+        m.slab(-29, 6, 15.7, 7, 24.5, 3.4, "c8b69f")
+        for i in range(6):
+            y = 0.1 + 3.92 * i
+            m.slab(21.6, y, 6.2, 4.2, 0.36, 2.6, "decdb7")
+            m.slab(21.6, y + 0.68, 7.44, 4.2, 1.05, 0.16, "decdb7")
+        m.slab(7.6, 1.35, 5.75, 24, 5.3, 0.6, "3d6d77")
+        m.slab(7.6, -1.5, 6.1, 24.6, 0.45, 1.6, "8f9a9a")
+        m.slab(7.6, -4.6, 5.62, 23.6, 5.8, 0.3, "2f383b")
+        for x in (-3, 3, 9, 15):
+            m.slab(x, -4.8, 6.55, 0.75, 6.3, 0.75, "c9c5bb")
+        if not m.lod:
+            for i in range(13):
+                m.slab(-4.4 + 2 * i, 1.35, 6.08, 0.07, 5.3, 0.08, "9fb0b0")
+            for i in range(9):
+                m.slab(-3 + 2.6 * i, -4.6, 5.8, 0.07, 5.8, 0.08, "9fa9a9")
     if m.n == "942":
         from precincts import entry, frontage
 
@@ -203,17 +225,40 @@ def metal_labs(m):
 
 
 def curtain(m):
+    from elevations import face
+    from punched import evenly, row
+
     language = m.n == "137-1"
     m.base(m.p, 4.1, 1.47, True)
-    m.facade(m.p, 4.1, 19.7, 4, "glass", "568c90" if language else "677580", "ccd2cd")
+    if language:
+        # Dark panels at the sides; the long front carries teal ribbons.
+        m.block(m.p, 4.1, 19.7, "5b5a58", "8f938f")
+    else:
+        m.facade(m.p, 4.1, 19.7, 4, "glass", "677580", "ccd2cd")
+
     for e in edges(m.p):
         if e.w < 3:
             continue
-        for k in range(5):
-            e.box(m, e.w / 2, 4.1 + 3.9 * k, 0.36, e.w + 0.35, 0.32, 0.89, "42494a" if language else IVORY)
         if language:
-            for i in range(1, int(e.w), 5):
-                e.box(m, i, 11.9, 0.45, 0.23, 15.9, 1, "444b4d")
+            front = e.w > 20 and e.c * m.axis.c + e.s * m.axis.s > 0
+            for k in range(4):
+                y = 4.1 + 3.9 * k
+                if not front:
+                    if e.w > 9:
+                        row(m, e, y + 1.2, 1.7, evenly(e.w, 4, 1.8), "strip")
+                    continue
+                face(m, e, 0.5, e.w - 0.5, y + 0.95, y + 3.3, 0.06, "3fa0a3")
+                face(m, e, 0.5, e.w - 0.5, y + 0.1, y + 0.95, 0.05, "c3ccc9")
+                for d in (0.05, 0.95, 2.55, 3.35):
+                    e.box(m, e.w / 2, y + d, 0.12, e.w - 0.6, 0.12, 0.2, "bfc6c4")
+                for i in range(1, int(e.w / 1.55) if not m.lod else 0):
+                    e.box(m, i * 1.55, y + 2.1, 0.11, 0.08, 2.4, 0.14, "bfc6c4")
+            for u in (0.25, e.w - 0.25) if front else ():
+                e.box(m, u, 11.9, 0.2, 0.5, 15.8, 0.5, "4a4a49")
+        for k in range(5 if not language else 0):
+            e.box(m, e.w / 2, 4.1 + 3.9 * k, 0.36, e.w + 0.35, 0.32, 0.89, IVORY)
+        if language:
+            pass
         elif e.w > 15:
             e.box(m, e.w / 2, 2, -1.13, e.w - 0.3, 4, 0.36, "61808a")
             for i in range(int(e.w * 0.68)):
@@ -221,8 +266,6 @@ def curtain(m):
     if language:
         m.entry(6)
     else:
-        from mesh import Wall
-
         e = Wall(
             *m.axis.xy(30.5, -8.2), -m.axis.c * 0.89 - m.axis.s * 0.456, -m.axis.s * 0.89 + m.axis.c * 0.456
         )
@@ -268,10 +311,7 @@ finishes = {
     "21": ("pier", "b4aea1", "d9d6cb"),
     "23": ("brick", "736054", "bfb9a9"),
     "24": ("ribbon", "875748", "d6cfbf"),
-    "43-1": ("ribbon", "745750", "b7b3a8"),
     "49": ("pier", "d7d8d4", "bfbfba"),
-    "140": ("ribbon", "cfc9bd", "aaa9a6"),
-    "142": ("brick", "bf836a", "a97565"),
     "924": ("pier", "795244", "95634d"),
 }
 
@@ -316,13 +356,6 @@ def accents(m):
                     if abs(j - e.w / 2) < 4.58:
                         continue
                     e.box(m, j, 7.4, 0.66, 0.73, 14.8, 1.62, "d3c9b9")
-    elif n == "43-1":
-        m.slab(0, 11, 0, 50, 7.3, 12, "59585a")
-        for e in edges(m.p):
-            if e.w < 8:
-                continue
-            e.box(m, e.w / 2, 12.6, 0.49, e.w, 4.3, 1.12, "535256")
-            e.box(m, e.w / 2, 12.1, 1.1, e.w * 0.82, 1.84, 0.16, "506872")
     elif n == "65":
         m.slab(38, 4.4, 0, 2.4, 4.9, 18, "425154")
         m.slab(40, 6.1, 0, 8, 0.7, 24, "333739")
@@ -331,23 +364,10 @@ def accents(m):
         for z in (-10, 10):
             m.slab(41.2, 2.5, z, 4.8, 1.4, 1.32, "8b8271")
             m.slab(41.2, 3.25, z, 4.65, 0.27, 1.21, "79835b")
-    elif n == "140":
-        m.block(geo.Point(m.axis.xy(21.9, 6.8)).buffer(5.42, quad_segs=7), 3.38, 3.9, "c5c7c2")
-        for e in edges(m.p):
-            if e.w > 14 and e.xy(e.w / 2)[1] < -4:
-                for j in range(2, int(e.w), 6):
-                    e.box(m, j, 10, 0.43, 0.22, 17, 0.73, "52738d")
-                for y in (4, 11.1, 18.35):
-                    e.box(m, e.w / 2, y, 0.46, e.w, 0.17, 0.78, "4d7593")
-        for x in (16, 26):
-            column(m, x, 8.7, 3.71, 0.28, IVORY)
-    if n in ("16", "25-1"):
-        if n == "16":
-            wing = m.p.intersection(m.rect(61, 0, 66, 100))
-            for p, y in ((wing, 16.3), (m.p.difference(wing), 20.2)):
-                m.cap(p, y + 0.055, "798d76")
-        else:
-            m.cap(m.p, h + 0.325, "758d78")
+    if n == "16":
+        wing = m.p.intersection(m.rect(61, 0, 66, 100))
+        for p, y in ((wing, 16.3), (m.p.difference(wing), 20.2)):
+            m.cap(p, y + 0.055, "54744c")
 
 
 def roadside_science(m):

@@ -10,6 +10,9 @@ STROKES = {
     "S": "400003434606",
     "U": "00064640",
     "C": "40000646",
+    "D": "00304145360600",
+    "H": "0006 4046 0343",
+    "L": "000646",
     "A": "06004046 0343",
     "F": "060040 0333",
     "T": "0040 2026",
@@ -29,20 +32,44 @@ STROKES = {
     "N": "06004640",
     "G": "400006464323",
     "I": "0040 2026 0646",
+    "J": "4045360605",
+    "K": "0006 400346",
+    "W": "0016233640",
+    "V": "002640",
     "R": "0600404303 2346",
+}
+
+
+# Strokes on a 10 by 10 grid for the Korean name stones.
+HANGUL = {
+    "관": "105053 3335 0565 8086 8393 272989",
+    "정": "0050 3104 3164 8085 6282 466677786949383746",
+    "도": "80101484 5458 0898",
+    "서": "3009 3169 8089 5484",
+    "동": "80202484 5457 0797 3829495968583838",
+    "울": "2030413213203020 0494 4446 16868717 171989",
+    "대": "41111747 6069 9099 6494",
+    "학": "2040 0161 3324353433 8085 8393 178789",
+    "교": "20808184 3537 6567 0797",
+    "법": "0004444002 0242 5282 8085 16198986 1787",
+    "전": "0050 2105 2145 5382 8086 171989",
+    "문": "1080841410 0696 4648 181989",
+    "원": "3021234353615030 0565 3537 9087 7494 171999",
 }
 
 
 def lettering(m, frame, label, u, y, d, height, tint):
     if m.lod:
         return
-    step = height / 6
     for i, ch in enumerate(label):
-        for line in STROKES.get(ch, "").split():
+        grid = 9 if ch in HANGUL else 6
+        step = height / grid
+        half = grid // 2 if grid == 9 else 2
+        for line in (HANGUL.get(ch) or STROKES.get(ch, "")).split():
             pts = [
                 frame.pt(
-                    u + (i - (len(label) - 1) / 2) * height + (int(x) - 2) * step,
-                    y + (3 - int(t)) * step,
+                    u + (i - (len(label) - 1) / 2) * height * (1.15 if grid == 9 else 1) + (int(x) - half) * step,
+                    y + (grid / 2 - int(t)) * step,
                     d,
                 )
                 for x, t in zip(line[::2], line[1::2])
@@ -139,7 +166,7 @@ def engineering_entrance(m):
     portal(m, -44, -20.35, (0, -1), 0, 8)
     for u in (-7, 7):
         e.box(m, u, 1.84, 0.09, 5.92, 3.72, 0.29, "47616b")
-    for u in range(-10, 11):
+    for u in (*range(-10, -4), *range(5, 11)):
         e.box(m, u, 1.86, 0.29, 0.064, 3.73, 0.16, "b3bcbc")
     if not m.lod:
         for u in (-3, -1, 1, 3):
@@ -158,8 +185,12 @@ def engineering_entrance(m):
             e.box(m, u, y + 0.76, 0.33, 1.6, 1.25, 0.14, "57717f")
             e.box(m, u, y + 1.38, 0.68, 1.84, 0.18, 1.15, "88979e")
             e.box(m, u, y + 1.25, 1.22, 1.84, 0.15, 0.14, "36434a")
+    # 301-reference-1: a dark spandrel course at every floor between the slots.
+    for k in range(1, 14):
+        a, b = ((-10.6, 7.1), (-8.9, 8.9), (-7.2, 10.6), (-8.9, 7.1))[k % 4]
+        e.box(m, (a + b) / 2, 5.45 + k * 3.8, 0.1, b - a, 0.55, 0.12, "39444b")
     # Sloping glass canopy and fascia. No copy of the default door awning.
-    m.span((-44, 4.48, -27.48), (-44, 8.41, -19.88), 0.16, 21, "679798")
+    m.span((-44, 4.48, -27.48), (-44, 8.41, -19.88), 0.16, 21, "9ab5a3")
     for i in range(0, 11, 2 if m.lod else 1):
         x = -54.5 + i * 2.1
         m.span((x, 4.59, -27.48), (x, 8.52, -19.88), 0.16, 0.11, "33444b")
