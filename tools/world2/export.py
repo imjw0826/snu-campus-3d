@@ -28,12 +28,17 @@ def model(m, y):
     P, C = np.concatenate(Ps), np.concatenate(Cs); LOD[m['id']] = (P, C); C = piers(m, P, C); o = np.floor(P.min(0)); s = .005 if (P - o).max() < 320 else .01; a = np.zeros((len(P), 6), '<u2'); a[:, :3] = np.round((P - o) / s); q = a.view('u1').reshape(-1, 12); q[:, 8:12] = C; at = blob.tell(); blob.write(q.tobytes())
     return dict(id=m['id'], file=m['file'], name=m['name'], x=m['origin']['x'], y=round(y, 2), z=m['origin']['z'], o=o.tolist(), s=s, n=len(P), at=at, min=P.min(0).round(1).tolist(), max=P.max(0).round(1).tolist())
 WIDTH = {}; exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read()); head = dict(models=[], code=code, region=[X0, X1, Z0, Z1], tiles=[], paint=[], temp=[], buildings=[]); blob = open(R + 'raw.bin', 'wb'); 
+WET = [code[k] for k in ('water', 'stream', 'fall') if k in code]  # 그늘 값은 물가에서만 쓴다. 나머지는 앱이 켤 때 굽는다
 def put(P, C, N, A, k, lst, scale):
     cut = np.flatnonzero(np.diff(k)) + 1
     for s, e in zip(np.r_[0, cut], np.r_[cut, len(k)]):
-        p = P[s:e]; o = p.min(0) - 1; o = np.floor(o); a = np.zeros((e - s, 6), '<u2'); q = np.round((p - o) / scale); assert q.max() < 65536, q.max(); a[:, :3] = q; a[:, 3] = C[s:e]; b = a.view('u1').reshape(e - s, 12); b[:, 8:11] = np.clip(np.round(N[s:e] * 127), -127, 127).astype('i1').view('u1'); b[:, 11] = np.round(A[s:e] * 255)
+        p = P[s:e]; o = p.min(0) - 1; o = np.floor(o); a = np.zeros((e - s, 6), '<u2'); q = np.round((p - o) / scale); assert q.max() < 65536, q.max(); a[:, :3] = q; a[:, 3] = C[s:e]; b = a.view('u1').reshape(e - s, 12); b[:, 8:11] = np.clip(np.round(N[s:e] * 127 / 6) * 6, -126, 126).astype('i1').view('u1'); b[:, 11] = np.round(np.where(np.isin(C[s:e], WET), A[s:e], 1) * 255)
         off = blob.tell(); blob.write(b.tobytes()); lst.append(dict(o=o.tolist(), s=scale, n=int(e - s), at=off, min=p.min(0).round(1).tolist(), max=p.max(0).round(1).tolist()))
-for f, l, s in (('ground', 'tiles', .0025), ('paint', 'paint', .005)): d = np.load(R + f + '.npz'); put(d['P'], d['C'], d['N'], d['A'], d['k'], head[l], s)
+for f, l, s in (('ground', 'tiles', .005), ('paint', 'paint', .005)): d = np.load(R + f + '.npz'); put(d['P'], d['C'], d['N'], d['A'], d['k'], head[l], s)
+_z = np.load(R + 'beams.npz'); B_, A_ = _z['B'], _z['A']; k_ = np.floor((B_[:, 2] - Z0) / 280).astype(int) * 1000 + np.floor((B_[:, 0] - X0) / 280).astype(int); o_ = np.lexsort((np.arange(len(B_)), B_[:, 8], k_)); B_, A_, k_ = B_[o_], A_[o_], k_[o_]; cut_ = np.flatnonzero(np.diff(k_)) + 1; head['beams'] = []
+for s, e in zip(np.r_[0, cut_], np.r_[cut_, len(k_)]):  # 막대: 시작점 u16×3, 뻗은 길이 i16×3 (5mm), 굵기 제곱근, 재질, 위 방향 2비트+그늘 6비트
+    q = B_[s:e]; o = np.floor(np.minimum(q[:, :3], q[:, 3:6]).min(0)) - 1; b = np.zeros((e - s, 16), 'u1'); b[:, :6] = np.round((q[:, :3] - o) / .005).astype('<u2').view('u1').reshape(-1, 6); b[:, 6:12] = np.round((q[:, 3:6] - q[:, :3]) / .005).astype('<i2').view('u1').reshape(-1, 6); b[:, 12:14] = np.clip(np.round(np.sqrt(q[:, 6:8] / 4) * 255), 1, 255); b[:, 14] = q[:, 8]; b[:, 15] = q[:, 9] * 64 + np.round(A_[s:e] * 63); at = blob.tell(); blob.write(b.tobytes())
+    head['beams'].append(dict(o=o.tolist(), n=int(e - s), at=at, min=np.minimum(q[:, :3], q[:, 3:6]).min(0).round(1).tolist(), max=np.maximum(q[:, :3], q[:, 3:6]).max(0).round(1).tolist()))
 # 건물 자리: manifest가 있으면 그 출입구, 없으면 지도 출입구나 길에 가까운 변
 ent = {}; c, f, _ = campus()
 for x, z, main, i in c['features']['entrance']: ent.setdefault(str(i), []).append((-main, *f((x, z))))
@@ -220,12 +225,12 @@ ra, ca, ha = np.array(runs, '<u2'), np.array(cnt, 'u1'), np.array(hs_, '<i2'); n
 for a in (ra.T, ca, ha): at_ += [blob.tell(), int(a.size)]; blob.write(np.ascontiguousarray(a).tobytes()); blob.write(b'\0' * (-blob.tell() % 4))
 head['nav'] = dict(cs=CS, x=X0, z=Z0, runs=at_[:2], cnt=at_[2:4], h=at_[4:])
 head['solid'] = [[np.round(np.array(g.coords), 2).tolist() for g in [q.exterior] + list(q.interiors)] for q in getattr(LD['solid'], 'geoms', [LD['solid']])]
-head['solid'] += [[k] for k in pickle.load(open(W + 'cars.pkl', 'rb'))]; head['cars'] = pickle.load(open(W + 'card.pkl', 'rb')); head['ponds'] = [[round(v, 1) for v in (*a.representative_point().coords[0], l, math.sqrt((a.bounds[2] - a.bounds[0]) ** 2 + (a.bounds[3] - a.bounds[1]) ** 2) / 2)] for a, l in LD['water']]
+head['solid'] += [[[[round(v, 2) for v in q] for q in k[:4]]] for k in pickle.load(open(W + 'cars.pkl', 'rb'))]; head['cars'] = pickle.load(open(W + 'card.pkl', 'rb')); head['ponds'] = [[round(v, 1) for v in (*a.representative_point().coords[0], l, math.sqrt((a.bounds[2] - a.bounds[0]) ** 2 + (a.bounds[3] - a.bounds[1]) ** 2) / 2)] for a, l in LD['water']]
 head['passages'] = [dict(way=a, id=b, line=np.round(np.array(l), 2).tolist(), w=round(w, 2), type=t) for a, b, l, w, t in LD['passages']]
 _s = lambda t: any(t[1] + .35 < h < t[1] + t[3] + .3 for dx in (-.35 * t[3], 0, .35 * t[3]) for dz in (-.35 * t[3], 0, .35 * t[3]) for h in FL.get((int((t[2] + dz - Z0) / .25), int((t[0] + dx - X0) / .25)), ()))  # 계단이나 마루를 뚫고 나온 관목
 KS = np.array(ks); OF = np.r_[0, np.cumsum(ca.astype(int))]; HH = np.cumsum(ha) / 100; FL = {tuple(q): HH[OF[i]:OF[i + 1]] for i, q in enumerate(KS.tolist())}
 bad_ = np.array([int(t[4]) & 7 in (4, 5) and _s(t) for t in T]); print('shrubs through stairs', bad_.sum()); T = T[~bad_]; k = np.floor((T[:, 2] + 7280) / 280).astype(int) * 1000 + np.floor((T[:, 0] + 7280) / 280).astype(int); rng = np.random.default_rng(3); o = np.lexsort((rng.random(len(T)), T[:, 4] > 3.5, k)); T, k = T[o], k[o]; head['trees'] = []
 cut = np.flatnonzero(np.diff(k)) + 1
 for s, e in zip(np.r_[0, cut], np.r_[cut, len(k)]):
-    t = T[s:e]; o = np.floor(t[:, :3].min(0)); a = np.zeros((e - s, 4), '<u2'); a[:, :3] = np.round((t[:, :3] - o) / .005); b = a.view('u1').reshape(-1, 8); b[:, 6] = np.clip(np.round(t[:, 3] * 12), 1, 255); b[:, 7] = t[:, 4]; at = blob.tell(); blob.write(b.tobytes()); head['trees'].append(dict(o=o.tolist(), n=int(e - s), sh=int((t[:, 4] > 3.5).sum()), at=at, max=float((t[:, 1] + t[:, 3]).max())))
+    t = T[s:e]; o = np.floor(t[:, :3].min(0)); a = np.zeros((e - s, 4), '<u2'); a[:, :3] = np.round((t[:, :3] - o) / .02); b = a.view('u1').reshape(-1, 8); b[:, 6] = np.clip(np.round(t[:, 3] * 12), 1, 255); b[:, 7] = t[:, 4]; at = blob.tell(); blob.write(b.tobytes()); head['trees'].append(dict(o=o.tolist(), n=int(e - s), sh=int((t[:, 4] > 3.5).sum()), at=at, max=float((t[:, 1] + t[:, 3]).max())))
 json.dump(head, open(R + 'head.json', 'w'), ensure_ascii=False); print('tiles', len(head['tiles']), 'temp', len(head['temp']), 'tree tiles', len(head['trees']), 'raw MB', blob.tell() // 1e6)

@@ -130,7 +130,7 @@ def car(c_, d, kind):
     CARD.append([round(float(c_[0]), 2), round((yb + yf) / 2, 3), round(float(c_[1]), 2), round(math.atan2(d[1], d[0]), 3), round(math.atan((yf - yb) / 2.7), 3), int([0, 1, 2, 3, 4, 0, 1, 1][rc.integers(8)]), int(rc.integers(8))])
     CARS.append(F_); return True
 BUSP = [e['p'][0] for e in osm() if e['type'] == 'node' and e.get('p') and e.get('tags', {}).get('highway') == 'bus_stop']
-free2 = unary_union([solidp.buffer(.5), LY['stair'], LY['side'], LY['ped'], LY['foot'], XA] + [P_.buffer(.3) for P_ in DECK]); shapely.prepare(free2)
+free2 = unary_union([solidp.buffer(.5), LY['stair'], LY['side'], LY['ped'], LY['foot'], XA] + [P_.buffer(.3) for P_ in DECK] + [LineString(w['c']).buffer(1.1) for w in ways if w['walk']]); shapely.prepare(free2)
 nc = 0
 for q in bl:  # 칸 금과 다음 금 사이
     c0 = np.array(q.centroid.coords[0]); r_ = np.array(q.minimum_rotated_rectangle.exterior.coords)[:4]; u, v = r_[1] - r_[0], r_[2] - r_[1]; d = u if np.hypot(*u) > np.hypot(*v) else v; d = d / np.hypot(*d); c_ = c0 + np.array([-d[1], d[0]]) * 1.25

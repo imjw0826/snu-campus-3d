@@ -16,13 +16,17 @@ TIERS += [(p, y, 'timber') for p, y in TIMBER] + [([(c[0] + r * math.cos(a), c[1
 def gf(x, z): r = map_coordinates(G, [(np.atleast_1d(z).astype(float) - Z0) / GS, (np.atleast_1d(x).astype(float) - X0) / GS], order=1, mode='nearest'); return r if np.ndim(x) else float(r[0])
 b0 = lambda x, z: map_coordinates(H0, [(np.asarray(z, float) - float(dem['z0'])) / 2.5, (np.asarray(x, float) - float(dem['x0'])) / 2.5], order=1, mode='nearest')
 for n in ['white', 'yellow', 'metal', 'dark', 'deck', 'wood_deck', 'lamp', 'far', 'fartown', 'green', 'redpave', 'guard', 'darkstone', 'rock', 'canopy', 'greystone', 'fin', 'glass', 'shutter', 'timber', 'carwhite', 'cardark', 'carblue', 'tyre']: code.setdefault(n, len(code))
+THINB = {code[k] for k in ('metal', 'dark', 'lamp', 'green', 'fin', 'canopy', 'glass', 'shutter', 'wood_deck', 'tyre', 'guard', 'kerb', 'retain', 'wall')}
 P3, C3, N3 = [], [], []   # 삼각형 묶음: 꼭짓점, 재질, 법선(없으면 면에서)
 def tri3(a, c, n=None):
     a = np.asarray(a, float).reshape(-1, 3, 3); P3.append(a); C3.append(np.full(len(a), c)); nn = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-12)[:, None]; N3.append(np.repeat(nn[:, None], 3, 1) if n is None else np.asarray(n, float).reshape(-1, 3, 3))
 def quad(a, b, c_, d, c): tri3([a, b, c_, a, c_, d], c)
+BEAM = []  # 가는 막대는 양 끝과 굵기만 보내고 앱에서 펼친다
 def beam(a, b, w, h, c, up=(0, 1, 0)):
     a, b = np.array(a, float), np.array(b, float); t = b - a; l = np.linalg.norm(t)
     if l < 1e-4: return
+    ax = next((i for i, e in enumerate(((0, 1, 0), (1, 0, 0), (0, 0, 1))) if tuple(up) == e), None)
+    if ax is not None and c in THINB and max(w, h) < 3.9 and l < 100: BEAM.append((*a, *b, w, h, c, ax)); return
     t /= l; u = np.array(up, float); s = np.cross(t, u); k = np.linalg.norm(s)
     if k < 1e-3: s = np.array([1., 0, 0]); k = 1
     s = s / k * w / 2; v = np.cross(s, t); v = v / np.linalg.norm(v) * h / 2
@@ -431,5 +435,6 @@ def dump(name, P, C, N, tile):
     A = np.clip(ao(P[..., 0].ravel(), P[..., 2].ravel()), 0, 1).reshape(P.shape[:2]); cx = np.floor((P[..., 0].mean(1) - X0) / tile).astype(int); cz = np.floor((P[..., 2].mean(1) - Z0) / tile).astype(int); k = cz * 1000 + cx; o = np.argsort(k, kind='stable'); P, C, N, A, k = P[o], C[o], N[o], A[o], k[o]
     np.savez(R + name, P=P.reshape(-1, 3).astype('f4'), C=np.repeat(C, 3).astype('u1'), N=N.reshape(-1, 3).astype('f4'), A=A.ravel().astype('f4'), k=np.repeat(k, 3).astype('i4'))
 dump('ground.npz', P, C, N, 140.0); D = np.concatenate([d[0] for d in DEC]); dn = np.cross(D[:, 1] - D[:, 0], D[:, 2] - D[:, 0]); dn /= np.maximum(np.linalg.norm(dn, axis=1), 1e-9)[:, None]; dump('paint.npz', D, np.concatenate([np.full(len(d[0]), d[1]) for d in DEC]), np.repeat(dn[:, None], 3, 1), 280.0)
+BM = np.array(BEAM, 'f8'); np.savez(R + 'beams.npz', B=BM, A=np.clip(ao((BM[:, 0] + BM[:, 3]) / 2, (BM[:, 2] + BM[:, 5]) / 2), 0, 1)); log('beams', len(BM), np.bincount(BM[:, 8].astype(int)))
 np.savez(R + 'trees.npz', T=T.astype('f4')); np.savez(R + 'far.npz', **{f'{k}{i}': v for i, f_ in enumerate(FAR) for k, v in f_.items()}); pickle.dump(code, open(W + 'code.pkl', 'wb')); pickle.dump(lamps, open(W + 'lamps.pkl', 'wb'))
 log('ground tris', len(P), 'paint tris', len(D), 'trees', len(T))

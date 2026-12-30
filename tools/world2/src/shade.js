@@ -1,5 +1,6 @@
 import { finishFacades } from "../../buildings/finish.js";
 import * as THREE from 'three';
+import { FIELD, GLSL } from './field.js';
 // 해 방향은 하늘 사진(kloofendal 48d)의 해 높이 48°에 맞춘다. 방위는 남서쪽 오후.
 const el = 48 * Math.PI / 180, az = 218 * Math.PI / 180;
 export const SUN = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
@@ -12,13 +13,14 @@ if (a < 0) throw Error('three 셰이더 조각이 바뀌었습니다');
 THREE.ShaderChunk.lights_fragment_begin = c.slice(0, a) + `
 #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
   getDirectionalLightInfo( directionalLights[ 0 ], directLight );
-  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 2
   if ( receiveShadow ) {
-    vec3 nc = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w; vec2 q = abs( nc.xy - .5 ) * 2.; float k = smoothstep( .86, .98, max( q.x, q.y ) );
-    DirectionalLightShadow s0 = directionalLightShadows[ 0 ], s1 = directionalLightShadows[ 1 ]; float sn = 1., sf = 1.;
+    vec3 nc = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w, nm = vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w; vec2 q = abs( nc.xy - .5 ) * 2., q1 = abs( nm.xy - .5 ) * 2.; float k = smoothstep( .86, .98, max( q.x, q.y ) ), k1 = smoothstep( .88, .98, max( q1.x, q1.y ) ), sm = 1.;
+    DirectionalLightShadow s0 = directionalLightShadows[ 0 ], s1 = directionalLightShadows[ 1 ], s2 = directionalLightShadows[ 2 ]; float sn = 1., sf = 1.;
     if ( k < 1. ) sn = getShadow( directionalShadowMap[ 0 ], s0.shadowMapSize, 1., s0.shadowBias, s0.shadowRadius, vDirectionalShadowCoord[ 0 ] );
-    if ( k > 0. ) sf = getShadow( directionalShadowMap[ 1 ], s1.shadowMapSize, 1., s1.shadowBias, s1.shadowRadius, vDirectionalShadowCoord[ 1 ] );
-    directLight.color *= mix( sn, sf, k );
+    if ( k > 0. && k1 < 1. ) sm = getShadow( directionalShadowMap[ 1 ], s1.shadowMapSize, 1., s1.shadowBias, s1.shadowRadius, vDirectionalShadowCoord[ 1 ] );
+    if ( k > 0. && k1 > 0. ) sf = getShadow( directionalShadowMap[ 2 ], s2.shadowMapSize, 1., s2.shadowBias, s2.shadowRadius, vDirectionalShadowCoord[ 2 ] );
+    directLight.color *= mix( sn, mix( sm, sf, k1 ), k );
   }
   #endif
   RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
@@ -56,10 +58,11 @@ export function groundMaterial(code, tex, opt = {}) {
   for (const [k, i] of Object.entries(code)) { const t = T[k]; if (!t) continue; A[i].set(...t[2], 1 / t[1]); B[i].set(t[0], t[3], t[4], t[5]); twice[i] = t[6]; }
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: opt.far ? THREE.FrontSide : THREE.DoubleSide, ...(opt.paint ? { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 } : {}) });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tA: { value: tex.albedo }, tB: { value: tex.normal }, uA: { value: A }, uB: { value: B }, uTwice: { value: twice }, uTime: tex.time, uProbe: tex.probe, uProbeAt: tex.probeAt });
+    Object.assign(s.uniforms, FIELD, { tA: { value: tex.albedo }, tB: { value: tex.normal }, uA: { value: A }, uB: { value: B }, uTwice: { value: twice }, uTime: tex.time, uProbe: tex.probe, uProbeAt: tex.probeAt });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aux; flat varying float vC; varying float vAO; varying vec3 vW; varying vec3 vNw;`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\nvC = aux.x; vAO = aux.y / 255.; vW = ( modelMatrix * vec4( transformed, 1. ) ).xyz; vNw = objectNormal;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+${GLSL}
 precision highp sampler2DArray; uniform sampler2DArray tA, tB; uniform vec4 uA[${N}], uB[${N}]; uniform float uTwice[${N}]; uniform float uTime; uniform samplerCube uProbe; uniform vec4 uProbeAt; flat varying float vC; varying float vAO; varying vec3 vW; varying vec3 vNw;
 float h21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
 float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( h21( i ), h21( i + vec2( 1, 0 ) ), f.x ), mix( h21( i + vec2( 0, 1 ) ), h21( i + 1. ), f.x ), f.y ); }
@@ -106,7 +109,7 @@ w = normalize( w + gFar );
 w = normalize( w ); normal = normalize( ( viewMatrix * vec4( w, 0. ) ).xyz ); }`)
       .replace('#include <aomap_fragment>', `
 #ifndef FARLAND
-float ao = mix( vAO, 1., .08 ); if ( ci == ${code.greystone} ) { ao = max( ao, .8 ); reflectedLight.indirectDiffuse *= 1.45; } reflectedLight.indirectDiffuse *= ao * vec3( 1.05, 1., .93 ); reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( .075, .070, .062 ) * ( .5 + .5 * ao ); reflectedLight.indirectSpecular *= isWater ? .22 : ao * ao; reflectedLight.directDiffuse *= mix( .82, 1., ao );
+vec4 fl = field( vW, wN ); float ao = mix( .16, 1., fl.a ) * fCan; reflectedLight.indirectDiffuse *= ao * vec3( 1.05, 1., .93 ); reflectedLight.indirectDiffuse += diffuseColor.rgb * ( fl.rgb + vec3( .30, .27, .22 ) * .22 * fCover * smoothstep( 9., 3., fUp ) ); reflectedLight.indirectSpecular *= isWater ? .22 : ao * ao;
 #endif`)
       .replace('#include <opaque_fragment>', `
 #ifndef FARLAND
@@ -141,8 +144,8 @@ vec3 room( vec3 P, vec3 V, vec3 N, out float shut ) { // 창 하나 안쪽의 �
 }`;
 export function buildingMaterial(far) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
-  m.onBeforeCompile = s => { finishFacades(s); Object.assign(s.uniforms, { uCn: CUTS.n, uCa: CUTS.a, uCb: CUTS.b }); const put = (a, b) => { if (!s.fragmentShader.includes(a)) throw Error('외벽 셰이더 조각이 바뀌었습니다: ' + a); s.fragmentShader = s.fragmentShader.replace(a, b); };
-    put('float seams(', 'uniform int uCn; uniform vec4 uCa[ 4 ], uCb[ 4 ]; vec3 inside; float shut, gFres; ' + ROOM + '\nfloat seams(');
+  m.onBeforeCompile = s => { finishFacades(s); Object.assign(s.uniforms, FIELD, { uCn: CUTS.n, uCa: CUTS.a, uCb: CUTS.b }); const put = (a, b) => { if (!s.fragmentShader.includes(a)) throw Error('외벽 셰이더 조각이 바뀌었습니다: ' + a); s.fragmentShader = s.fragmentShader.replace(a, b); };
+    put('float seams(', GLSL + 'uniform int uCn; uniform vec4 uCa[ 4 ], uCb[ 4 ]; vec3 inside; float shut, gFres; ' + ROOM + '\nfloat seams(');
     put('vec3 p=facadePosition,', `for ( int i = 0; i < uCn; i++ ) { vec2 cd = uCb[ i ].xy - uCa[ i ].xy; float cl = length( cd ); cd /= cl; vec2 cq = vFogW.xz - uCa[ i ].xy; float cu = dot( cq, cd ); if ( cu > -.8 && cu < cl + .8 && abs( cq.x * cd.y - cq.y * cd.x ) < uCa[ i ].z && vFogW.y > uCb[ i ].z && vFogW.y < uCb[ i ].w ) discard; } // 도려낸 통로
     vec3 p=facadePosition,`);
     put('    diffuseColor.rgb=c;', `    inside = vec3( 0. ); if ( glazing > .5 ) { vec3 Vw = normalize( vFogW - cameraPosition ), Nw = dot( N, Vw ) > 0. ? -N : N; float fr = pow( 1. - clamp( -dot( Vw, Nw ), 0., 1. ), 5. ); gFres = .085 + .72 * fr; if ( ! roof && range > 210. ) inside = c * 1.3 + .02; else if ( ! roof ) { inside = room( p, Vw, Nw, shut ) * mix( vec3( .74, .84, .84 ), vec3( .95 ), step( p.y, 3.6 ) ) * ( 1. - fr ); inside = mix( inside, c * 1.5 + .012, .16 + .3 * smoothstep( 60., 210., range ) ); } c = vec3( gFres ) * vec3( .93, 1., 1.04 ); gloss = .07; }
@@ -150,7 +153,9 @@ export function buildingMaterial(far) {
     if (far) put('vec3 c=vColor.rgb;', `vec3 c = vColor.rgb; bool band = vColor.a < .998; if ( band ) { float pr = ( vColor.a * 255. - 1. ) / 200.; vec2 Tn = normalize( vec2( -N.z, N.x ) + .00001 ); float fu = dot( p.xz, Tn ) / 3.6, aw = clamp( fwidth( fu ), .001, 1. ), e = abs( fract( fu ) - .5 ) * 2., k = smoothstep( 1. - pr - aw, 1. - pr + aw, e ); k = mix( k, pr, smoothstep( .35, .9, aw ) ); c = k > .5 ? c : vec3( .045, .075, .105 ); band = k <= .5; }`);
     put('float metalnessFactor=.24*glazing;', 'float metalnessFactor=glazing;');
     put('reflectedLight.indirectDiffuse*=occlusion;', `if ( glazing > .5 ) { vec3 R = reflect( normalize( vFogW - cameraPosition ), normalize( ( vec4( normal, 0. ) * viewMatrix ).xyz ) ); float az_ = atan( R.x, R.z ) * 7.; float hill = .05 + .09 * grain( vec2( floor( az_ ), 1. ) ) * ( 1. - fract( az_ ) ) + .09 * grain( vec2( floor( az_ ) + 1., 1. ) ) * fract( az_ ); reflectedLight.indirectSpecular *= mix( vec3( .16, .20, .14 ), vec3( 1. ), smoothstep( hill - .03, hill + .05, R.y ) ); reflectedLight.indirectDiffuse += inside * RECIPROCAL_PI * 3.14159 * .55; }
-      reflectedLight.indirectDiffuse*=occlusion; { vec3 wn = ( vec4( normal, 0. ) * viewMatrix ).xyz; reflectedLight.indirectDiffuse += ( glazing > .5 ? vec3( 0. ) : diffuseColor.rgb ) * mix( vec3( .20, .18, .145 ), vec3( .07, .078, .092 ), smoothstep( -.6, .5, wn.y ) ); }`); };
+      { vec3 wn = ( vec4( normal, 0. ) * viewMatrix ).xyz; vec4 fl = field( vFogW, wn ); occlusion = mix( .16, 1., fl.a ) * mix( 1., fCan, .7 ); reflectedLight.indirectDiffuse *= occlusion; float low = fCover * smoothstep( 9., 3., fUp );
+      reflectedLight.indirectDiffuse += ( glazing > .5 ? vec3( 0. ) : diffuseColor.rgb ) * ( fl.rgb + vec3( .30, .27, .22 ) * .22 * low );
+      if ( wn.y < -.9 && low > .1 && fUp > .4 ) { vec2 lq = abs( fract( vFogW.xz / vec2( 4.2, 3.4 ) ) - .5 ) * vec2( 4.2, 3.4 ), lw = fwidth( vFogW.xz ) + .01; float lamp = ( 1. - smoothstep( .60 - lw.x, .60 + lw.x, lq.x ) ) * ( 1. - smoothstep( .09 - lw.y, .09 + lw.y, lq.y ) ) * smoothstep( .45, .15, fl.a ); reflectedLight.indirectDiffuse += lamp * vec3( 1.5, 1.42, 1.25 ); } }`); };
   m.customProgramCacheKey = () => far ? 'facadesF' : 'facades'; return m;
 }
 export function skyMesh(tex) {

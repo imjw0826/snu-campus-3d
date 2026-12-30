@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FIELD, GLSL } from './field.js';
 // 세워 둔 차: 옆모습 다섯 가지를 매끈하게 이어 만들고, 창·문 틈·등화·번호판·휠은 셰이더에서 그린다
 // [길이, 폭, 높이, 창 아랫선, 지붕선 (앞→뒤, 길이 비율 -.5~.5, 높이), 기둥 자리(x), 바퀴 자리(x), 바퀴 반지름]
 const KIND = [
@@ -26,9 +27,9 @@ export function cars(scene, list, far) {
   const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YZX'), one = new THREE.Vector3(1, 1, 1), out = [];
   KIND.forEach((K, k) => {
     const L = list.filter(c => c[5] === k); if (!L.length) return; const m = new THREE.MeshStandardMaterial({ roughness: .3, metalness: 0, side: THREE.DoubleSide }), f = v => v.toFixed(3);
-    m.onBeforeCompile = s => {
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, FIELD);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 part; varying vec3 vP, vM, vNo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vM = part; vNo = normal;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vM, vNo; float gR, gMe;').replace('#include <color_fragment>', `#include <color_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL + 'varying vec3 vP, vM, vNo; float gR, gMe;').replace('#include <color_fragment>', `#include <color_fragment>
 vec3 paint = diffuseColor.rgb, n0 = normalize( vNo ); gR = .24; gMe = .15; float az = abs( vP.z ), y = vP.y, x = vP.x, hl = ${f(K.l / 2)}, hw = ${f(K.w / 2)}, bl = ${f(K.belt)}, aa = fwidth( x ) + fwidth( y ) + .002; vec3 col = paint;
 if ( vM.x > .5 ) { float r = length( vM.yz ), a = atan( vM.z, vM.y ), sp = abs( fract( a / 6.28319 * 5. ) - .5 ) * 2.; bool face = abs( n0.z ) > .5; col = vec3( .018 ); gR = .92; gMe = 0.; if ( face && r < .70 ) { float spoke = smoothstep( .42, .56, sp + .24 * ( .7 - r ) ); col = mix( vec3( .02 ), vec3( .42, .43, .44 ), max( max( spoke * step( .1, r ), step( .62, r ) ), step( r, .16 ) ) ); gR = .34; gMe = .8; } }
 else {
@@ -46,7 +47,7 @@ else {
     if ( abs( x ) > hl - .30 && az < .26 && abs( y - ( x > 0. ? .43 : ${f(K.belt - .32)} ) ) < .055 ) { col = vec3( .74 ) - .5 * step( .55, fract( vP.z * 11. ) ) * step( abs( y - ( x > 0. ? .43 : ${f(K.belt - .32)} ) ), .032 ); gR = .5; gMe = 0.; }
   }
 }
-diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMe;').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix( .35, 1., smoothstep( .1, .8, vP.y ) ); reflectedLight.indirectSpecular *= smoothstep( -.25, .25, reflect( -normalize( vViewPosition ), normal ).y * .5 + .3 );'); };
+diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMe;').replace('#include <aomap_fragment>', 'vec4 fl = field( vFogW, ( vec4( normal, 0. ) * viewMatrix ).xyz ); float fo = mix( .12, 1., fl.a ) * fCan; reflectedLight.indirectDiffuse *= fo; reflectedLight.indirectDiffuse += diffuseColor.rgb * fl.rgb * .8; reflectedLight.indirectSpecular *= fo; reflectedLight.indirectDiffuse *= mix( .35, 1., smoothstep( .1, .8, vP.y ) ); reflectedLight.indirectSpecular *= smoothstep( -.25, .25, reflect( -normalize( vViewPosition ), normal ).y * .5 + .3 );'); };
     m.customProgramCacheKey = () => 'car' + k; const o = new THREE.InstancedMesh(body(K), m, L.length); L.forEach((c, i) => { q.setFromEuler(E.set(0, -c[3], c[4])); o.setMatrixAt(i, M4.compose(new THREE.Vector3(c[0], c[1], c[2]), q, one)); o.setColorAt(i, new THREE.Color(...PAINT[c[6]])); }); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); out.push(o);
   }); return out;
 }
