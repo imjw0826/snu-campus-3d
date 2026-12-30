@@ -25,7 +25,7 @@ def column(m, x, z, h, r=0.52, col="c2bfb1"):
 def window_bay():
     # Deep, weathered concrete reveals of the library.
     a = Mesh()
-    frame = "a18e75"
+    frame = "8d745c"
     from elevations import face
     from mesh import Wall
 
@@ -57,6 +57,11 @@ def library(m):
     # Cantilever the full stack over a dark recessed base. Keep the mapped crossing clear.
     core = p.intersection(m.rect(-1, 0, 84, 65))
     m.base(core, 7.1, 2.5)
+    # Six levels: the reading rooms behind the pilotis have an
+    # intermediate floor, visible in the lower ribbon along the stair.
+    for e in edges(core.buffer(-2.5, join_style=2).difference(m.cut)):
+        if e.w > 9:
+            e.box(m, e.w / 2, 3.54, 0.17, e.w, 0.64, 0.61, "897361")
     # Only the outer glazing is visible in the archive. Group the long
     # passage walls into bays without inventing interiors or mapped doors.
     if not m.lod:
@@ -88,9 +93,9 @@ def library(m):
         n = max(1, round(e.w / 3.17))
         for k in range(4):
             y = 7.1 + k * 4.82
-            e.box(m, e.w / 2, y + 1.05, 0.49, e.w + 0.13, 2.03, 1.18, "a28e77")
-            e.box(m, e.w / 2, y + 2.03, 0.92, e.w + 0.21, 0.24, 2.18, "bba88e")
-            e.box(m, e.w / 2, y + 4.62, 0.88, e.w + 0.21, 0.39, 2.23, "867767")
+            e.box(m, e.w / 2, y + 1.05, 0.49, e.w + 0.13, 2.03, 1.18, "997b61")
+            e.box(m, e.w / 2, y + 2.03, 0.92, e.w + 0.21, 0.24, 2.18, "b19573")
+            e.box(m, e.w / 2, y + 4.62, 0.88, e.w + 0.21, 0.39, 2.23, "6c5543")
             if m.lod:
                 e.box(m, e.w / 2, y + 3.27, 0.09, e.w, 2.27, 0.16, "516764")
             else:
@@ -106,7 +111,7 @@ def library(m):
                         4.83,
                     )
                     e.box(m, j * e.w / n, y + 1.03, 1.09, 0.024, 1.83, 0.03, "897e70")
-        e.box(m, e.w / 2, 26.51, 0.48, e.w + 0.15, 2.1, 1.21, "b09e88")
+        e.box(m, e.w / 2, 26.51, 0.48, e.w + 0.15, 2.1, 1.21, "a89073")
         e.box(m, e.w / 2, 27.64, 0.53, e.w + 0.25, 0.19, 1.41, "d0c1aa")
     m.cap(p, 27.58, ROOF)
     for x in (-22, 20):
@@ -124,14 +129,24 @@ def library(m):
 
     fascia(m, -12, -43, 5.65, -1, "62", 18, 12, 0.61)
     for z in (-25, 25):
+        if m.lod:
+            m.slab(0, 28.17, z, 71.8, 1.17, 3.5, "8d8880")
+            continue
         for x in range(-32, 33, 8):
             m.slab(x, 27.97, z, 7.8, 0.77, 3.46, "87847b")
             m.slab(x, 28.41, z, 7.97, 0.13, 3.59, "bdb6a7")
             for dx in (-2, 0, 2):
                 m.slab(x + dx, 28.54, z, 1.63, 0.19, 2.65, "676763")
-                if not m.lod:
-                    for i in range(5):
-                        m.slab(x + dx, 28.66, z - 1 + i * 0.5, 1.51, 0.05, 0.09, "a9a89f")
+                # Flush roof grille strips have only an exposed upper face.
+                for i in range(5):
+                    t = z - 1 + i * 0.5
+                    m.quad(
+                        *(
+                            m.axis.pt(x + dx + u, 28.66, t + v)
+                            for u, v in ((-0.75, -0.045), (-0.75, 0.045), (0.75, 0.045), (0.75, -0.045))
+                        ),
+                        "a9a89f",
+                    )
 
 
 def humanities(m):
@@ -648,7 +663,7 @@ def science502(m):
     # Turn into the transverse passage from the road facade (way-329398248).
     m.cut = m.cut.union(passage).union(m.rect(21, 6.6, 25, 9.6))
     base = m.p.difference(m.cut)
-    m.block(base, -8, 6.8, "a7a39d")
+    m.block(base, -8, 6.8, "b5b1ae")
     for e in edges(base):
         if e.w < 9:
             continue
@@ -659,10 +674,10 @@ def science502(m):
             ):
                 continue
             m.beam(e.pt(j, -0.65, 1.14), e.pt(j, 6.83, 0.29), 0.85, 0.65, "cac7c1")
-    m.facade(m.p, 6.8, 25.3, 5, "ribbon", "b06c54", "a4624d")
+    m.facade(m.p, 6.8, 25.3, 5, "ribbon", "bd8c70", "a67962")
     for x in (-30.5, 30.5):
         for i in range(5):
-            m.slab(x, 7.51 + 3.7 * i, 0, 1.41, 1.43, 29.1, "b77655")
+            m.slab(x, 7.51 + 3.7 * i, 0, 1.41, 1.43, 29.1, "b88263")
             m.slab(x, 9.23 + 3.7 * i, 0, 1.17, 1.91, 27.4, "46555a")
     m.top(m.p, 25.3)
     m.entry()

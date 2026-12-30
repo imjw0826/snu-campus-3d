@@ -77,20 +77,19 @@ def unitized(raised, first):
     # Photo 301: black pressure caps around three horizontal lites, recessed
     # spandrel, two continuous vertical slots on the canopy side.
     m = Mesh()
-    frame = Wall(0, 0, 1, 0)
     for i, (lo, hi) in enumerate(((0, 0.27), (0.27, 0.635), (0.635, 1))):
         tint = ("526a7b" if raised else "384d5b") if not i else "829bae"
         if first:
-            tint = ("bac5c8" if raised else "a3b3b9") if not i else "93aebb"
+            tint = ("abb5b8" if raised else "a1aaad") if not i else "9da9ae"
         m.quad((-0.5, lo, 0.025), (0.5, lo, 0.025), (0.5, hi, 0.025), (-0.5, hi, 0.025), tint)
         for j, factor in enumerate((0.88, 0.93, 0.74, 0.67)):
             m.colors[-4 + j] = tuple(round(c * factor) for c in color(tint)[:3]) + (255,)
-        # Narrow caps, bevel on the main horizontal members only.
-        if not i:
-            bevel_box(m, frame, 0, lo + 0.012, 0.082, 1, 0.026, 0.146, 0.005, "26323c")
-        else:
-            m.box(0, lo, 0.071, 1, 0.014, 0.12, "303943")
-    m.box(-0.478, 0.5, 0.087, 0.044, 1, 0.17, "65737b" if first else "263039")
+        # Continuous dark horizontal beads along each tier of silver lites.
+        # Hide the backs against the glass, keep a shadow below the sill.
+        h = 0.022 if not i else 0.013
+        m.quad((-0.5, lo, 0.107), (0.5, lo, 0.107), (0.5, lo + h, 0.107), (-0.5, lo + h, 0.107), "28323a")
+        m.quad((-0.5, lo, 0.028), (0.5, lo, 0.028), (0.5, lo, 0.107), (-0.5, lo, 0.107), "252e32")
+    m.box(-0.483, 0.5, 0.078, 0.034, 1, 0.14, "30393d" if first else "263039")
     return m
 
 
@@ -100,7 +99,7 @@ def tower_skin(m, tower, h, levels):
     for e in edges(tower):
         if e.w < 0.6:
             continue
-        n = max(1, round(e.w / (1.89 if first else 1.64)))
+        n = max(1, round(e.w / (1.71 if first else 1.64)))
         w = e.w / n
         dy = (h - 5.2) / levels
         for k in range(levels):
@@ -111,7 +110,7 @@ def tower_skin(m, tower, h, levels):
                     e.pt(e.w, y + 0.4, 0.13),
                     e.pt(e.w, y + dy, 0.13),
                     e.pt(0, y + dy, 0.13),
-                    "7795a4",
+                    "a1abad" if first else "7795a4",
                 )
                 continue
             for i in range(n):
@@ -142,8 +141,13 @@ def engineering_entrance(m):
         e.box(m, u, 1.84, 0.09, 5.92, 3.72, 0.29, "47616b")
     for u in range(-10, 11):
         e.box(m, u, 1.86, 0.29, 0.064, 3.73, 0.16, "b3bcbc")
-    for u in (-3, -1, 1, 3):
-        e.box(m, u, 1.14, 0.432, 0.056, 0.72, 0.087, "d6d6c8")
+    if not m.lod:
+        for u in (-3, -1, 1, 3):
+            e.box(m, u, 1.14, 0.432, 0.056, 0.72, 0.087, "d6d6c8")
+        # Dark solid end frames flanking the transparent entrance canopy.
+        for u in (-9.44, 9.44):
+            e.box(m, u, 1.89, 3.97, 0.33, 3.87, 5.49, "283437")
+            e.box(m, u, 3.82, 3.97, 1.97, 0.38, 5.49, "313a39")
     # Recesses run from the soffit to the parapet. Floor edges stop at each jamb.
     for u in (-8.3, 8.3):
         e.box(m, u, 31.76, 0.12, 1.89, 53.1, 0.37, "21303b")
@@ -155,8 +159,8 @@ def engineering_entrance(m):
             e.box(m, u, y + 1.38, 0.68, 1.84, 0.18, 1.15, "88979e")
             e.box(m, u, y + 1.25, 1.22, 1.84, 0.15, 0.14, "36434a")
     # Sloping glass canopy and fascia. No copy of the default door awning.
-    m.span((-44, 4.48, -27.48), (-44, 8.41, -19.88), 0.16, 21, "9dc6bd")
-    for i in range(11):
+    m.span((-44, 4.48, -27.48), (-44, 8.41, -19.88), 0.16, 21, "679798")
+    for i in range(0, 11, 2 if m.lod else 1):
         x = -54.5 + i * 2.1
         m.span((x, 4.59, -27.48), (x, 8.52, -19.88), 0.16, 0.11, "33444b")
         if i % 2 == 0:

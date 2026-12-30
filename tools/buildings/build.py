@@ -98,8 +98,8 @@ floors = {
     "69": 6,
     "22": 4,
     "60": 5,
-    "62": 8,
-    "62-1": 8,
+    "62": 6,
+    "62-1": 7,
     "63": 6,
     "58": 4,
     "65": 2,
@@ -670,6 +670,10 @@ class Model(Mesh):
                 n = max(1, round(e.w / 6.7))
                 for j in range(n):
                     u = (j + 0.5) * e.w / n
+                    if self.n == "302" and self.rect(-21.6, -24.7, 2.7, 8.85).covers(
+                        geo.Point(e.xy(u, -0.48))
+                    ):
+                        continue
                     if self.n == "60":
                         pier = geo.Point(e.xy(u, -0.48))
                         if any(self.rect(x, 11.45, 3.22, 5.92).covers(pier) for x in (-5.48, 14.1)):
@@ -795,7 +799,13 @@ class Model(Mesh):
             return
         # The main wall and canopy share an axis. Keep the curb clear.
         style = self.kind
-        if style == "glass":
+        if self.n == "302":
+            # The tensioned roof is generated with the engineering wing.
+            f.box(self, 0, 1.73, 0.02, 7.64, 3.44, 0.2, "425a61")
+            glazing(self, f, 6.71, 0, 0.13)
+            for u in (-3.43, 3.43):
+                f.box(self, u, 1.73, 0.21, 0.17, 3.47, 0.31, "a7aaa5")
+        elif style == "glass":
             f.box(self, 0, 3.14, 1.06, wide, 0.13, 2.6, "91b4b7")
             for i in (-1, 1):
                 self.beam(
@@ -1060,6 +1070,17 @@ def kwanjeong(m):
         m.block(p, -11, 0, "595853")
         if h != 13:
             m.block(p, 0, h, "65635e")
+            if x == 60 and not m.lod:
+                # web-naver-02: glazed threshold to the right of the stairs.
+                # Fit the jambs inside the remaining stone return after cutting
+                # the passage. Threshold level follows the 100.15 m lower plaza.
+                f = Wall(*m.axis.xy(62.16, 5.03), m.axis.c, m.axis.s)
+                f.box(m, 0, -7.1, 0.04, 2.39, 3.5, 0.14, "24292b")
+                glazing(m, f, 2.09, -8.85, 0.134)
+                for side in (-1, 1):
+                    f.box(m, side * 1.1, -7.32, 0.23, 0.13, 3.06, 0.37, "4a4946")
+                f.box(m, 0, -5.62, 0.22, 2.4, 0.36, 0.39, "383b39")
+                f.box(m, 0, -7.57, 0.205, 0.063, 2.58, 0.087, "979d9b")
             if x == -42 and not m.lod:
                 from precincts import entry
 
@@ -1095,9 +1116,14 @@ def kwanjeong(m):
             m.block(p, 0, 2, "89877f")
             m.block(p, 12.7, 13, "b6b0a3")
         if h == 13:
-            m.facade(p, 2, 12.7, 3, "glass", "697982", dark)
+            # Long inset gallery behind the perforated upper bar.
+            m.facade(p, 2, 12.7, 3, "glass", "568c90", dark)
+            for e in edges(p):
+                if e.w > 20:
+                    for y in (2, 5.55, 9.1, 12.69):
+                        e.box(m, e.w / 2, y, 0.47, e.w, 0.31, 1.34, "b6b4ac")
     bar = m.rect(0, 0, 127.6, 13.3)
-    m.block(bar, 18, 34.5, "345777", "9d9f9c")
+    m.block(bar, 18, 34.5, "24486b", "9d9f9c")
     m.slab(0, 17.91, 0, 127.8, 0.25, 13.6, "beb6a6")
     m.slab(0, 34.67, 0, 128, 0.34, 13.75, "ddd5bc")
     if not m.lod:
@@ -1122,10 +1148,10 @@ def kwanjeong(m):
     def fold(color):
         mesh = Mesh()
         # A folded champagne panel casts a short shadow on the glazing.
-        mesh.quad((-0.42, 0.04, 0.07), (0.32, 0.04, 0.46), (0.32, 0.96, 0.46), (-0.42, 0.96, 0.07), color)
-        mesh.quad((0.32, 0.04, 0.46), (0.39, 0.04, 0.02), (0.39, 0.96, 0.02), (0.32, 0.96, 0.46), "947e60")
+        mesh.quad((-0.42, 0.04, 0.07), (0.25, 0.04, 0.34), (0.25, 0.96, 0.34), (-0.42, 0.96, 0.07), color)
+        mesh.quad((0.25, 0.04, 0.34), (0.39, 0.04, 0.02), (0.39, 0.96, 0.02), (0.25, 0.96, 0.34), "947e60")
         for y in (0.04, 0.96):
-            mesh.quad((-0.42, y, 0.07), (0.32, y, 0.46), (0.39, y, 0.02), (-0.42, y, 0.02), "baa57f")
+            mesh.quad((-0.42, y, 0.07), (0.25, y, 0.34), (0.39, y, 0.02), (-0.42, y, 0.02), "baa57f")
         return mesh
 
     panels = (
@@ -1134,10 +1160,10 @@ def kwanjeong(m):
         + [(e, 5.95, 6) for e in edges(return_end)]
     )
     for e, bottom, rows in panels:
-        cols = round(e.w / 1.22)
+        cols = round(e.w / 1.43)
         for i in range(cols):
             for j in range(rows):
-                c = ["d5c9ae", "bdaa8a", "e1d6bd"][(i + j) % 3]
+                c = ["cfb788", "ad9169", "e5d7b7"][(i + j) % 3]
                 m.instance(
                     c,
                     lambda c=c: fold(c),
@@ -1237,6 +1263,13 @@ def engineering(m):
         m.door = m.axis.xy(-44, -20)
     if not first:
         m.entry(10)
+        if not m.lod:
+            # Close the gap between the two existing tension rods and the
+            # shallow generic awning, without moving the grade reference.
+            m.slab(-23.08, 3.48, -24.7, 2.94, 0.19, 8.72, "819899")
+            m.slab(-24.51, 3.49, -24.7, 0.14, 0.23, 8.88, "495962")
+            for i in range(-4, 5):
+                m.slab(-23.08, 3.59, -24.7 + i, 2.95, 0.067, 0.08, "455358")
         # 302 has two mapped thresholds but lacks photographic confirmation.
         for i in range(3):
             m.slab(-22.15 - i * 0.44, -0.09 - i * 0.14, -24.7, 1.4, 0.18, 9.1, "c0beb8")
@@ -1299,9 +1332,14 @@ def halls(m):
     if n == "60":
         m.base(p, 5.1, 2.2, True)
         m.facade(p, 5.1, 20.4, 4)
-        m.block(p.buffer(0.75, join_style=2), 20.4, 21.53, "dcd7cb", roof)
+        m.block(p.buffer(0.78, join_style=2), 20.4, 20.75, "aaa599", roof)
+        m.block(p, 20.75, 21.53, "d5cfc3", roof)
         m.top(p, 21.53)
         m.slab(4.2, 4.48, 12, 21.7, 0.46, 5.4, "d7d3cb")
+        if not m.lod:
+            for u in (-5.48, 14.1):
+                m.slab(u, 3.93, 9.26, 5.42, 0.28, 0.56, "a7a9a4")
+                m.slab(u, -0.09, 9.51, 5.65, 0.2, 0.92, "beb9ae")
         for u in (-5.48, 14.1):
             m.slab(u, -1.5, 13.64, 0.62, 12, 0.62, white)
             m.slab(u, 1.99, 8.89, 5.31, 4.19, 0.46, "485f68")
@@ -1327,7 +1365,7 @@ def halls(m):
         m.block(b, 15.2, 15.52, "c9c5b8", roof)
         precincts.skin(m, upper, 15.52, 22.3, 2, "b2ab99", "ribbon")
         m.top(upper, 22.3, False)
-        m.block(a.buffer(0.83, join_style=2), 16, 16.34, dark, roof)
+        m.block(a.buffer(0.83, join_style=2), 16, 16.34, "ada599", roof)
         m.top(a, 16.34)
         m.slab(-18, 2.3, -6.55, 15, 4.6, 1.75, "8e5237")
         # Meet the landing at its outer edge rather than burying the last
@@ -1351,6 +1389,10 @@ def halls(m):
         for u in (-20.8, -18.9, -17, -15.1, -13.2):
             m.slab(u, 6.3, -8.71, 0.14, 3.25, 0.14, white)
         m.slab(-17, 8.04, -9.3, 10, 0.36, 4, white)
+        if not m.lod:
+            for side in (-1, 1):
+                m.slab(-17 + 4.09 * side, 6.27, -8.11, 0.27, 3.22, 1.19, "c9c2b5")
+            m.slab(-17, 7.57, -8.74, 7.93, 0.5, 0.23, "465658")
         glazing(m, Wall(*m.axis.xy(-17, -8.69), -m.axis.c, -m.axis.s), 7.6, 4.71, 0)
         fascia(m, -17, -11.3, 8.04, -1, "63", 10, 4, 0.27)
         if not m.lod:
@@ -1552,6 +1594,15 @@ def halls(m):
         m.entry()
     else:
         h = m.ordinary()
+        if n == "23":
+            # Broad white fascia projecting past the paired lab windows.
+            m.block(p.buffer(1.12, join_style=2), h + 0.2, h + 0.69, "e1e0d5", roof)
+            if not m.lod:
+                from detail import lettering
+
+                for e in edges(p):
+                    if e.w > 35 and e.c > 0:
+                        lettering(m, e, "23", e.w * 0.76, h + 0.44, 1.16, 0.41, "29384b")
         if n in ("23", "25", "27"):
             for e in edges(p):
                 if e.w < 15:
