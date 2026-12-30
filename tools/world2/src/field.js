@@ -8,7 +8,7 @@ precision highp sampler3D; uniform sampler2D uGeo, uRad; uniform sampler3D uVis;
 vec4 field( vec3 w, vec3 n ) {
   vec3 p = w + n * 1.7; vec2 uv = ( p.xz - uBox.xy ) * uBox.zw, e = min( uv, 1. - uv ); float inn = uOn * smoothstep( 0., .02, min( e.x, e.y ) ); if ( inn <= 0. ) return vec4( vec3( .20, .19, .16 ) * ( .5 - .45 * n.y ), 1. );
   vec4 g = textureLod( uGeo, uv, 0. ); fUp = p.y - g.r - ${BASE}.; float h = clamp( fUp, 0., ${TOP}. ); vec4 v = textureLod( uVis, vec3( uv, ( sqrt( h / ${TOP}. ) * ${LV - 1}. + .5 ) / ${LV}. ), 0. );
-  fCover = smoothstep( .5, .85, g.b ) * smoothstep( .8, 2., g.g + ${BASE}. - w.y ); fCan = mix( 1., v.a, inn ); float vis = mix( v.r / max( v.g, .12 ), v.b, fCover );
+  fCover = smoothstep( .5, .85, g.b ) * smoothstep( .8, 2., g.g + ${BASE}. - w.y ); fCover = max( fCover, smoothstep( .3, .7, -n.y ) ); fCan = mix( 1., v.a, inn ); float vis = mix( v.r / max( v.g, .12 ), v.b, fCover );
   vec4 r = textureLod( uRad, uv, 3. ) * .6 + textureLod( uRad, uv, 5. ) * .4; vec3 rad = r.rgb / max( r.a, .03 ); rad = mix( rad, vec3( dot( rad, vec3( .3, .5, .2 ) ) ), .4 );
   vec3 b = rad * ( ( .5 - .5 * n.y ) * .92 + .10 * ( 1. - vis ) ) * mix( 1., .16 + 1.1 * v.b, fCover ) * ( 1. - .45 * h / ${TOP}. );
   return mix( vec4( vec3( .20, .19, .16 ) * ( .5 - .45 * n.y ), 1. ), vec4( b, vis ), inn );

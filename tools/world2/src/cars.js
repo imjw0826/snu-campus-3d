@@ -8,8 +8,9 @@ const KIND = [
   { l: 3.62, w: 1.62, belt: .95, top: [[.5, .62], [.475, .76], [.41, .88], [.31, .97], [.29, 1.0], [.13, 1.42], [.04, 1.50], [-.25, 1.48], [-.40, 1.38], [-.47, 1.0], [-.49, .86], [-.5, .66]], pil: [.66, -.22, -1.05], wh: [1.17, -1.17], r: .29 },
   { l: 5.05, w: 1.94, belt: 1.12, top: [[.5, .70], [.485, .92], [.43, 1.08], [.36, 1.18], [.345, 1.22], [.22, 1.82], [.16, 1.92], [-.40, 1.92], [-.475, 1.84], [-.49, 1.15], [-.5, .72]], pil: [1.0, -.18, -1.42], wh: [1.56, -1.52], r: .345 },
   { l: 4.25, w: 1.79, belt: .95, top: [[.5, .60], [.475, .72], [.41, .84], [.27, .95], [.25, .98], [.08, 1.39], [0, 1.45], [-.24, 1.42], [-.40, 1.22], [-.47, .98], [-.49, .86], [-.5, .68]], pil: [.62, -.30, -1.16], wh: [1.27, -1.27], r: .32 },
+  { bus: 1, l: 10.9, w: 2.48, belt: 1.32, top: [[.5, 1.10], [.4985, 1.9], [.492, 2.7], [.478, 3.02], [.455, 3.12], [0, 3.14], [-.47, 3.12], [-.490, 3.0], [-.498, 2.6], [-.5, 1.1]], pil: [3.1, .2, -2.9], wh: [2.75, -2.75], r: .48 },
 ];
-const PAINT = [[.78, .78, .76], [.045, .048, .055], [.42, .44, .46], [.72, .72, .71], [.16, .17, .185], [.050, .062, .085], [.80, .80, .78], [.30, .30, .29]];
+const PAINT = [[.78, .78, .76], [.045, .048, .055], [.42, .44, .46], [.72, .72, .71], [.16, .17, .185], [.050, .062, .085], [.80, .80, .78], [.30, .30, .29], [.045, .24, .10], [.70, .71, .70], [.050, .13, .36]]; // 8 초록 버스, 9 흰 셔틀, 10 파란 버스
 function body(K) {
   const P = [], M = [], I = [], NS = 34, NP = 15, at = x => { const a = K.top; for (let i = 0; i < a.length - 1; i++) if (x <= a[i][0] && x >= a[i + 1][0]) { let t = (a[i][0] - x) / (a[i][0] - a[i + 1][0]); return a[i][1] + (a[i + 1][1] - a[i][1]) * t; } return a[a.length - 1][1]; }, top = x => (at(Math.min(.5, x + .012)) + 2 * at(x) + at(Math.max(-.5, x - .012))) / 4;
   for (let i = 0; i <= NS; i++) { const u = Math.sin((i / NS - .5) * Math.PI) * .5 * .35 + (i / NS - .5) * .65, x = -u, e = Math.abs(x) * 2, hw = K.w / 2 * (1 - .16 * Math.pow(e, 7) - .05 * Math.pow(e, 2)), y1 = top(x), lo = .19 + .13 * Math.pow(e, 14) + .05 * Math.pow(e, 4), belt = Math.min(K.belt, y1 - .035), cab = Math.max(0, y1 - belt - .035), rw = hw - Math.min(.27, cab * .52);
@@ -33,21 +34,26 @@ export function cars(scene, list, far) {
 vec3 paint = diffuseColor.rgb, n0 = normalize( vNo ); gR = .24; gMe = .15; float az = abs( vP.z ), y = vP.y, x = vP.x, hl = ${f(K.l / 2)}, hw = ${f(K.w / 2)}, bl = ${f(K.belt)}, aa = fwidth( x ) + fwidth( y ) + .002; vec3 col = paint;
 if ( vM.x > .5 ) { float r = length( vM.yz ), a = atan( vM.z, vM.y ), sp = abs( fract( a / 6.28319 * 5. ) - .5 ) * 2.; bool face = abs( n0.z ) > .5; col = vec3( .018 ); gR = .92; gMe = 0.; if ( face && r < .70 ) { float spoke = smoothstep( .42, .56, sp + .24 * ( .7 - r ) ); col = mix( vec3( .02 ), vec3( .42, .43, .44 ), max( max( spoke * step( .1, r ), step( .62, r ) ), step( r, .16 ) ) ); gR = .34; gMe = .8; } }
 else {
-  float glass = 0., side = step( .52, abs( n0.z ) ); float top = ${f(Math.max(...K.top.map(t => t[1])))};
+  bool bus = ${K.bus ? 'true' : 'false'}; float glass = 0., side = step( .52, abs( n0.z ) ); float top = ${f(Math.max(...K.top.map(t => t[1])))};
   if ( y > bl + .025 && y < top - .085 ) { float pil = min( min( abs( x - ( ${f(K.pil[0])} - ( y - bl ) * .55 ) ), abs( x - ${f(K.pil[1])} ) ), abs( x - ( ${f(K.pil[2])} + ( y - bl ) * .35 ) ) ); glass = side > .5 ? smoothstep( .028, .028 + aa, pil ) : step( abs( n0.y ), .93 ) * smoothstep( .05, .05 + aa, hw * .93 - ( y - bl ) * .42 - az ); }
+  if ( bus ) { // 버스: 옆창 여섯 칸, 큰 앞창, 앞뒤 행선판, 앞문과 뒷문(오른쪽)
+    float px_ = abs( fract( x / 1.46 + .2 ) - .5 ) * 1.46; glass = side > .5 ? step( 1.42, y ) * step( y, 2.52 ) * smoothstep( .03, .03 + aa, .73 - px_ ) * step( abs( x ), hl - .35 ) : step( x > 0. ? 1.05 : 1.55, y ) * step( y, 2.45 ) * step( az, hw - .12 );
+    bool door = vP.z > 0. && ( abs( x - 4.45 ) < .55 || abs( x + .55 ) < .62 ) && side > .5; if ( door ) { float dx_ = min( abs( x - 4.45 ), abs( x + .55 ) ); glass = step( .55, y ) * step( y, 2.55 ) * smoothstep( .02, .02 + aa, dx_ ) * smoothstep( .02, .02 + aa, abs( dx_ - .57 ) ); }
+    if ( side < .5 && y > 2.5 && y < 2.86 && az < .92 && abs( n0.y ) < .8 ) { vec2 g_ = floor( vec2( vP.z * 26., y * 26. ) ); glass = 0.; paint = vec3( .012 ) + vec3( 1.1, .52, .08 ) * step( .55, fract( sin( dot( floor( g_ * .5 ), vec2( 12.9, 78.2 ) ) ) * 437.5 ) ) * step( abs( y - 2.68 ), .10 ) * step( az, .62 ); }
+    else if ( y > .30 && y < .95 && glass < .5 ) paint = mix( paint, vec3( .74 ), step( .84, y ) ); col = paint; }
   if ( glass > .5 ) { col = vec3( .012, .015, .017 ); gR = .05; gMe = 0.; }
   else {
-    float seam = 0.; if ( side > .5 && y > .30 && y < bl + .02 ) { float d = min( min( abs( x - ${f(K.pil[0] + .12)} ), abs( x - ${f(K.pil[1])} ) ), abs( x - ${f(K.pil[2] + .06)} ) ); seam = 1. - smoothstep( .002, .002 + aa, d ) * .9; float hd = min( abs( x - ${f(K.pil[1] + .15)} ), abs( x - ${f(K.pil[2] + .24)} ) ); if ( hd < .085 && abs( y - bl + .13 ) < .016 ) col = paint * .55 + .05; }
+    float seam = 0.; if ( !bus && side > .5 && y > .30 && y < bl + .02 ) { float d = min( min( abs( x - ${f(K.pil[0] + .12)} ), abs( x - ${f(K.pil[1])} ) ), abs( x - ${f(K.pil[2] + .06)} ) ); seam = 1. - smoothstep( .002, .002 + aa, d ) * .9; float hd = min( abs( x - ${f(K.pil[1] + .15)} ), abs( x - ${f(K.pil[2] + .24)} ) ); if ( hd < .085 && abs( y - bl + .13 ) < .016 ) col = paint * .55 + .05; }
     if ( abs( n0.y ) > .7 && x > 0. ) seam = max( seam, 1. - smoothstep( .005, .005 + aa, abs( az - hw * .80 ) ) ); col *= 1. - .55 * seam;
     float da = min( length( vec2( x - ${f(K.wh[0])}, y - ${f(K.r)} ) ), length( vec2( x - ${f(K.wh[1])}, y - ${f(K.r)} ) ) ); if ( da < ${f(K.r + .03)} && az > hw * .6 ) { col = vec3( .012 ); gR = 1.; gMe = 0.; }
     if ( y < .30 ) { col = mix( col, vec3( .03 ), .85 ); gR = .8; }
-    if ( x > hl - .34 && y > .60 && y < .715 && az > hw * .60 ) { col = vec3( .62, .65, .67 ); gR = .08; }
+    if ( x > hl - .34 && y > ( bus ? .52 : .60 ) && y < ( bus ? .74 : .715 ) && az > hw * .60 ) { col = vec3( .62, .65, .67 ); gR = .08; }
     if ( x > hl - .16 && y > .36 && y < .60 && az < hw * .56 ) { col = vec3( .022 ) + .03 * step( .5, fract( y * 22. ) ); gR = .4; }
     if ( x < -hl + .30 && y > bl - .24 && y < bl - .06 && az > hw * .52 ) { col = vec3( .30, .012, .010 ); gR = .12; }
     if ( abs( x ) > hl - .30 && az < .26 && abs( y - ( x > 0. ? .43 : ${f(K.belt - .32)} ) ) < .055 ) { col = vec3( .74 ) - .5 * step( .55, fract( vP.z * 11. ) ) * step( abs( y - ( x > 0. ? .43 : ${f(K.belt - .32)} ) ), .032 ); gR = .5; gMe = 0.; }
   }
 }
 diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMe;').replace('#include <aomap_fragment>', 'vec4 fl = field( vFogW, ( vec4( normal, 0. ) * viewMatrix ).xyz ); float fo = mix( .12, 1., fl.a ) * fCan; reflectedLight.indirectDiffuse *= fo; reflectedLight.indirectDiffuse += diffuseColor.rgb * fl.rgb * .8; reflectedLight.indirectSpecular *= fo; reflectedLight.indirectDiffuse *= mix( .35, 1., smoothstep( .1, .8, vP.y ) ); reflectedLight.indirectSpecular *= smoothstep( -.25, .25, reflect( -normalize( vViewPosition ), normal ).y * .5 + .3 );'); };
-    m.customProgramCacheKey = () => 'car' + k; const o = new THREE.InstancedMesh(body(K), m, L.length); L.forEach((c, i) => { q.setFromEuler(E.set(0, -c[3], c[4])); o.setMatrixAt(i, M4.compose(new THREE.Vector3(c[0], c[1], c[2]), q, one)); o.setColorAt(i, new THREE.Color(...PAINT[c[6]])); }); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); out.push(o);
+    m.customProgramCacheKey = () => 'car' + k; const o = new THREE.InstancedMesh(body(K), m, L.length); L.forEach((c, i) => { q.setFromEuler(E.set(0, -c[3], c[4])); o.setMatrixAt(i, M4.compose(new THREE.Vector3(c[0], c[1], c[2]), q, one)); o.setColorAt(i, new THREE.Color(...PAINT[c[6]])); c.at = [o, i]; }); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); out.push(o);
   }); return out;
 }

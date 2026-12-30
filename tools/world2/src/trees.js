@@ -5,7 +5,8 @@ import { FIELD, GLSL } from './field.js';
 const rnd = s => () => (s = Math.imul(s ^ s >>> 15, 1 | s), s ^= s + Math.imul(s ^ s >>> 7, 61 | s), ((s ^ s >>> 14) >>> 0) / 4294967296);
 // 잎 그림(2열 3행): 0 느티, 1 은행, 2 솔, 3 잔잎, 4 풀, 5 넓은 풀
 const CELL = k => [k % 2 * .5, 1 - (Math.floor(k / 2) + 1) / 3, .5, 1 / 3];
-export const KINDS = 6;
+export const KINDS = 8; // 4, 5번만 떨기나무
+export const bush = k => k === 4 || k === 5;
 const KIND = [
   { name: '느티나무', leaf: 0, size: .150, tint: [.088, .140, .040], bark: [.27, .245, .21], trunk: .017, n: 1000 },
   { name: '은행나무', leaf: 1, size: .118, tint: [.112, .168, .040], bark: [.27, .245, .205], trunk: .015, n: 900 },
@@ -13,6 +14,8 @@ const KIND = [
   { name: '벚나무', leaf: 3, size: .150, tint: [.070, .118, .038], bark: [.17, .14, .125], trunk: .019, n: 1000 },
   { name: '떨기나무', leaf: 3, size: .36, tint: [.064, .108, .036], bark: [.10, .08, .06], trunk: 0, n: 260 },
   { name: '산울타리', leaf: 3, size: .36, tint: [.054, .098, .034], bark: [.10, .08, .06], trunk: 0, n: 300 },
+  { name: '메타세쿼이아', leaf: 3, size: .092, tint: [.074, .132, .042], bark: [.27, .17, .12], trunk: .016, n: 1050 },
+  { name: '단풍나무', leaf: 0, size: .120, tint: [.098, .138, .036], tint2: [.088, .036, .028], bark: [.25, .225, .19], trunk: .018, n: 1000 },
 ];
 function build(k, seed) { // 키 1로 만든 나무: 줄기 → 큰가지 → 잔가지 끝마다 따로 떨어진 잎뭉치
   const r = rnd(seed), rr = (a, b) => a + (b - a) * r(), P = [], N = [], U = [], C = [], I = [], K = KIND[k], V3 = (x, y, z) => new THREE.Vector3(x, y, z), v = (p, n, u, c) => { P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); U.push(...u); C.push(...c); return P.length / 3 - 1; };
@@ -32,10 +35,18 @@ function build(k, seed) { // 키 1로 만든 나무: 줄기 → 큰가지 → �
     let p = V3(0, -.03, 0); const L = [p]; let dx = rr(-.03, .03), dz = rr(-.03, .03); for (let i = 1; i <= 7; i++) { dx += rr(-.022, .022) - L[i - 1].x * .2; dz += rr(-.022, .022) - L[i - 1].z * .2; p = V3(p.x + dx, i / 7 * .90, p.z + dz); L.push(p); } tube(L, [1.5, 1.12, 1, .88, .74, .55, .36, .12].map(q => q * T), 8); const at = h => { const f = Math.min(6.999, Math.max(0, h / .90 * 7)), i = Math.floor(f); return L[i].clone().lerp(L[i + 1], f - i); };
     for (let i = 0; i < 11; i++) { const f = i / 10, h = .50 + .39 * f, an = i * 2.4 + rr(-.5, .5), l = (.27 - .17 * f) * rr(.65, 1.2), s = at(h), e = s.clone().add(V3(Math.cos(an) * l, rr(-.01, .05), Math.sin(an) * l)); tube(curve(s, e, .025, 3), [T * .4, T * .28, T * .17, T * .06], 5); const q = rr(.095, .135) * (1.1 - .25 * f); blob(e.clone().add(V3(0, .012, 0)), q, q * .34); if (l > .15) blob(s.clone().lerp(e, .55).add(V3(rr(-.05, .05), .02, rr(-.05, .05))), q * .85, q * .3, .8); }
     blob(at(.90).add(V3(0, .035, 0)), .10, .05);
+  } else if (k === 6) { // 메타세쿼이아: 곧은 줄기에 짧은 가지가 층층이 붙은 좁은 원뿔
+    const top = V3(rr(-.01, .01), .97, rr(-.01, .01)); tube(curve(V3(0, -.03, 0), top, 0, 7), [1.7, 1.1, .95, .8, .62, .44, .25, .06].map(q => q * T), 9); const nb = 30;
+    for (let i = 0; i < nb; i++) { const f = i / (nb - 1), h = .13 + .80 * f, an = i * 2.4 + rr(-.35, .35), l = (.185 * (1 - f) ** .8 + .02) * rr(.8, 1.15), s = V3(top.x * h, h, top.z * h), e = s.clone().add(V3(Math.cos(an) * l, l * rr(-.05, .28), Math.sin(an) * l)); tube(curve(s, e, .008, 2), [T * .26 * (1.1 - f), T * .15 * (1.1 - f), T * .04], 4); const q = .040 + .038 * (1 - f); blob(e.clone().lerp(s, .15), q * 1.15, q * .72); if (l > .09) blob(s.clone().lerp(e, .5), q, q * .7, .8); }
+    blob(top.clone().add(V3(0, -.015, 0)), .028, .05, .5);
+  } else if (k === 7) { // 단풍나무: 낮게 여러 갈래, 옆으로 편 잎층이 겹친다
+    const nl = 5, a0 = r() * 6.28, b0 = V3(rr(-.02, .02), rr(.14, .20), rr(-.02, .02)); tube(curve(V3(0, -.03, 0), b0, 0, 3), [1.8, 1.3, 1.15, 1.1].map(q => q * T), 9);
+    for (let i = 0; i < nl; i++) { const an = a0 + i / nl * 6.283 + rr(-.4, .4), e = V3(Math.cos(an) * rr(.20, .34), rr(.56, .82), Math.sin(an) * rr(.20, .34)), L = curve(b0.clone(), e, .07, 5); tube(L, [T * .8, T * .56, T * .42, T * .3, T * .2, T * .09], 6); blob(e, rr(.13, .17), .052); for (let j = 1; j < 4; j++) { const s = L[1 + j].clone(), aj = an + (j - 2) * rr(.8, 1.3), l = rr(.12, .21), q = s.clone().add(V3(Math.cos(aj) * l, rr(.0, .07), Math.sin(aj) * l)); tube(curve(s, q, .02, 2), [T * .2, T * .12, T * .05], 4); blob(q, rr(.11, .15), .045); } }
+    blob(V3(0, .84, 0), .15, .06); blob(V3(rr(-.05, .05), .93, rr(-.05, .05)), .09, .04);
   } else if (k === 4) { for (let i = 0; i < 9; i++) { const an = i * 2.4, l = i ? rr(.18, .40) : 0; blob(V3(Math.cos(an) * l, rr(.34, .58) - l * .42, Math.sin(an) * l), rr(.24, .33), rr(.24, .34)); } }
   const vol = clumps.reduce((s, c) => s + c.w * c.a * c.a, 0), up = V3(0, 1, 0);
   const card = (c, n, dir, o, col, ctr, rad) => { const t = V3(r() - .5, r() - .5, r() - .5).cross(dir).normalize(), b = dir.clone().cross(t), [fx, fy, fw, fh] = CELL(K.leaf), s0 = P.length / 3; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = c.clone().addScaledVector(t, i * o).addScaledVector(b, j * o), m = ctr ? p.clone().sub(ctr).multiplyScalar(1 / rad).add(n).normalize() : n; v(p, m, [fx + (i + 1) / 2 * fw * .985 + .004, fy + (j + 1) / 2 * fh * .985 + .0025], col); } I.push(s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3); };
-  const paintLeaf = (sh, hue) => [K.tint[0] * sh * (1 + hue), K.tint[1] * sh, K.tint[2] * sh * (1 - hue)];
+  const TN = K.tint2 && seed > 11 + KINDS * 7 ? K.tint2 : K.tint, paintLeaf = (sh, hue) => [TN[0] * sh * (1 + hue), TN[1] * sh, TN[2] * sh * (1 - hue)];
   if (k === 5) for (let i = 0; i < K.n; i++) { // 반듯하게 깎은 울타리: 길이 1.5, 폭 .9, 키 1
     const f = r(), top = f < .40, sd = r() < .5 ? -1 : 1, end = f > .92, c = top ? V3(rr(-.7, .7), .90, rr(-.36, .36)) : end ? V3(sd * .66, rr(.08, .84), rr(-.36, .36)) : V3(rr(-.7, .7), rr(.06, .86), sd * .36), n = top ? V3(0, 1, 0) : end ? V3(sd, .25, 0) : V3(0, .25, sd); n.add(V3(rr(-.35, .35), rr(-.2, .35), rr(-.35, .35))).normalize(); card(c, n, n.clone().add(V3(rr(-.4, .4), rr(-.4, .4), rr(-.4, .4))).normalize(), K.size * .5 * rr(.8, 1.15), paintLeaf((.62 + .42 * c.y) * rr(.85, 1.15), rr(-.1, .1))); }
   else for (const q of clumps) { const cnt = Math.max(3, Math.round(K.n * q.w * q.a * q.a / vol)), tone = rr(.88, 1.12); for (let i = 0; i < cnt; i++) {
@@ -49,7 +60,7 @@ export class Trees {
   constructor(renderer, scene, tiles, tex, tier) {
     this.scene = scene; this.tier = tier; this.time = { value: 0 }; this.eye = { value: new THREE.Vector3(1e9, 0, 0) }; this.nearR = { value: tier.treeNear }; this.R = tier.treeNear; this.last = new THREE.Vector3(1e9, 0, 0);
     this.geo = [...KIND, ...KIND].map((_, i) => build(i % KINDS, 11 + i * 7)); this.atlas(renderer, tex.leaves);
-    this.solid = this.solidMaterial(tex.leaves); this.pool = this.geo.map((g, k) => { const m = new THREE.InstancedMesh(g, this.solid, k % KINDS > 3 ? tier.shrubs : tier.trees); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = this.depth; scene.add(m); return m; });
+    this.solid = this.solidMaterial(tex.leaves); this.pool = this.geo.map((g, k) => { const m = new THREE.InstancedMesh(g, this.solid, bush(k % KINDS) ? tier.shrubs : tier.trees); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = this.depth; scene.add(m); return m; });
     this.tiles = tiles; const quad = new THREE.PlaneGeometry(1, 1), mat = this.cardMaterial(), depth = this.cardDepth;
     this.group = new THREE.Group(); scene.add(this.group);
     for (const t of tiles) { const b = new THREE.InstancedBufferGeometry(); b.index = quad.index; b.attributes.position = quad.attributes.position; b.attributes.uv = quad.attributes.uv; b.attributes.normal = quad.attributes.normal; const u16 = new THREE.InstancedBufferAttribute(new Uint16Array(t.data.buffer, t.data.byteOffset, t.n * 4), 4); b.setAttribute('inst', u16); b.instanceCount = t.n; const c = new THREE.Vector3(t.o[0] + 140, (t.o[1] + t.max) / 2, t.o[2] + 140); b.boundingSphere = new THREE.Sphere(new THREE.Vector3(140, (t.max - t.o[1]) / 2, 140), 205 + (t.max - t.o[1]) / 2); const m = new THREE.Mesh(b, mat); m.position.set(...t.o); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = depth; m.userData = { t, c }; this.group.add(m); t.mesh = m; }
@@ -66,7 +77,7 @@ export class Trees {
     const VS = `varying vec4 vFl; attribute vec4 inst; varying vec2 vQ; flat varying vec3 vI; varying vec3 vR, vU, vF; uniform vec3 uEye; uniform float uNear;`;
     const BODY = `float ih = mod( inst.w, 256. ) / 12., kb = floor( inst.w / 256. ), ik = mod( kb, 8. ); vec3 ip = inst.xyz * .02; vec3 iw = ( modelMatrix * vec4( ip, 1. ) ).xyz; float big = ik > 3.5 ? 1. : 1.; float seed = fract( sin( dot( iw.xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
 vec3 toC = SHADOWPASS > 0 ? vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) : normalize( cameraPosition - iw - vec3( 0., ih * .5, 0. ) ); float el = asin( clamp( toC.y, -1., 1. ) ) * 57.29578; float fi = el < 14. ? 0. : el < 42. ? 1. : el < 71. ? 2. : 3.; vec3 rt_ = normalize( vec3( toC.z, 0., -toC.x ) + 1e-5 ), up_ = cross( toC, rt_ ); float wide = ik > 4.5 ? 1. : .9 + .3 * seed; float flip = seed > .5 ? 1. : -1.;
-float hide = distance( iw, uEye ) < uNear * ( ik > 3.5 ? .5 : 1. ) ? 0. : 1.; vec3 off = ( rt_ * position.x * wide * flip + up_ * position.y ) * ih * ${VIEW.toFixed(3)} * hide; vec3 transformed = ip + vec3( 0., ih * .5, 0. ) + off;
+float hide = distance( iw, uEye ) < uNear * ( ik > 3.5 && ik < 5.5 ? .5 : 1. ) ? 0. : 1.; vec3 off = ( rt_ * position.x * wide * flip + up_ * position.y ) * ih * ${VIEW.toFixed(3)} * hide; vec3 transformed = ip + vec3( 0., ih * .5, 0. ) + off;
 vQ = ( vec2( fi, ik + ( fract( seed * 37. ) > .5 ? ${KINDS}. : 0. ) ) + clamp( uv, .004, .996 ) ) / vec2( ${ELEV.length}., ${KINDS * 2}. ); vI = vec3( seed, ik, ih ); vR = rt_ * flip; vU = up_; vF = toC;\n#if SHADOWPASS == 0\nvFl = field( iw + vec3( 0., ih * .55, 0. ), vec3( 0. ) );\n#endif`;
     const DEPTHPUSH = `#ifdef PUSH
 gl_Position = projectionMatrix * ( mvPosition + vec4( normalize( -mvPosition.xyz ) * ih * .22, 0. ) ); vec4 cp = projectionMatrix * mvPosition; gl_Position = vec4( cp.xy / cp.w * gl_Position.w, gl_Position.zw );
@@ -91,7 +102,7 @@ gl_Position = projectionMatrix * ( mvPosition + vec4( normalize( -mvPosition.xyz
   update(cam, force) { // 카메라 둘레의 나무를 입체로 바꾼다
     const p = cam.position; for (const t of this.tiles) { const d = Math.max(0, Math.hypot(p.x - t.mesh.userData.c.x, p.z - t.mesh.userData.c.z) - 198), n = t.n - t.sh; t.mesh.geometry.instanceCount = d < this.tier.shrubFar ? t.n : Math.round(n * Math.max(this.tier.thin, Math.min(1, this.tier.full / Math.max(d, 1)))); }
     if (!force && this.last.distanceTo(p) < 2.5) return false; this.last.copy(p); this.eye.value.copy(p); const R = this.R, cnt = this.pool.map(() => 0), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), w = new THREE.Vector3(); let full = false;
-    for (const t of this.tiles) { if (Math.hypot(p.x - t.o[0] - 140, p.z - t.o[2] - 140) > R + 200) continue; const a = t.u16; for (let i = 0; i < t.n; i++) { const b = i * 4, kb = a[b + 3] >> 8, k = kb & 7, h = (a[b + 3] & 255) / 12; w.set(t.o[0] + a[b] * .02, t.o[1] + a[b + 1] * .02, t.o[2] + a[b + 2] * .02); if (w.distanceTo(p) >= R * (k > 3 ? .5 : 1)) continue; const sd = Math.abs(Math.sin(w.x * 12.9898 + w.z * 78.233) * 43758.5453) % 1, j = k + (sd * 37 % 1 > .5 ? KINDS : 0), m = this.pool[j]; if (cnt[j] >= m.instanceMatrix.count) { full = true; continue; } q.setFromAxisAngle(up, k === 5 ? (kb >> 3) * Math.PI / 32 : sd * 6.283); const wd = k === 5 ? 1 : .9 + .3 * sd; s.set(h * wd, h, h * wd); M.compose(w, q, s); m.setMatrixAt(cnt[j]++, M); } }
+    for (const t of this.tiles) { if (Math.hypot(p.x - t.o[0] - 140, p.z - t.o[2] - 140) > R + 200) continue; const a = t.u16; for (let i = 0; i < t.n; i++) { const b = i * 4, kb = a[b + 3] >> 8, k = kb & 7, h = (a[b + 3] & 255) / 12; w.set(t.o[0] + a[b] * .02, t.o[1] + a[b + 1] * .02, t.o[2] + a[b + 2] * .02); if (w.distanceTo(p) >= R * (bush(k) ? .5 : 1)) continue; const sd = Math.abs(Math.sin(w.x * 12.9898 + w.z * 78.233) * 43758.5453) % 1, j = k + (sd * 37 % 1 > .5 ? KINDS : 0), m = this.pool[j]; if (cnt[j] >= m.instanceMatrix.count) { full = true; continue; } q.setFromAxisAngle(up, k === 5 ? (kb >> 3) * Math.PI / 32 : sd * 6.283); const wd = k === 5 ? 1 : .9 + .3 * sd; s.set(h * wd, h, h * wd); M.compose(w, q, s); m.setMatrixAt(cnt[j]++, M); } }
     this.pool.forEach((m, k) => { m.count = cnt[k]; m.instanceMatrix.needsUpdate = true; }); if (full && this.R > 24) { this.R *= .85; this.nearR.value = this.R; return this.update(cam, true); } if (!full && this.R < this.tier.treeNear) { this.R = Math.min(this.tier.treeNear, this.R * 1.04); } this.nearR.value = R; return true;
   }
 }

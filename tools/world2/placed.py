@@ -122,6 +122,37 @@ for w in ways:
     for s in np.arange(1, L_.length, 2.4): st_s.append(shapely.ops.substring(L_, s, min(L_.length, s + .5)).buffer(w['w'] / 2 - .05, cap_style='flat'))
     on(st_s, 'redpave')
 # 세워 둔 차: 주차칸과 길가 칸 일부(위치·대수 임의)
+# 달리는 차와 버스의 길: 도로망에서 잇고 오른쪽 차로로 민다
+import heapq
+GN = collections.defaultdict(list); NP_ = {}
+for w in cars + [w for w in ways if w['id'] == 457001535]:  # 순환도로 다리도 잇는다
+    if len(w['nodes']) < 2: continue
+    L_ = LineString(w['c']); cs_ = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(w['c']), axis=0).T))]; sp_ = [L_.project(Point(q)) for q in w['p']]; ow = w['t'].get('oneway') == 'yes'
+    if math.dist(w['p'][0], w['p'][-1]) < .1: continue
+    for i in range(len(w['nodes']) - 1):
+        a, b = w['nodes'][i], w['nodes'][i + 1]; NP_[a], NP_[b] = w['p'][i], w['p'][i + 1]; s_ = np.linspace(sp_[i], sp_[i + 1], max(2, int(abs(sp_[i + 1] - sp_[i]) / 3) + 1)); g_ = [(*L_.interpolate(v).coords[0], float(np.interp(v, cs_, w['h']))) for v in s_]; l_ = abs(sp_[i + 1] - sp_[i]) * (1 if w['w'] >= 6.8 else 1.8 if w['w'] >= 5.5 else 5); off = 0. if ow else w['w'] / 4
+        GN[a].append((b, l_, g_, off)); ow or GN[b].append((a, l_, g_[::-1], off))
+WN_ = {n for w in cars if w['w'] >= 5.5 for n in w['nodes']}; near_ = lambda q: q if isinstance(q, int) else min((n for n in NP_ if n in WN_), key=lambda n: math.dist(NP_[n], q))
+def drive(via):
+    out = []; ns_ = [near_(q) for q in via]
+    for a, b in zip(ns_, ns_[1:]):
+        D_ = {a: 0}; B_ = {}; h_ = [(0, a)]
+        while h_:
+            d, u = heapq.heappop(h_)
+            if u == b: break
+            if d > D_[u]: continue
+            for v, l, g, o in GN[u]:
+                if d + l < D_.get(v, 1e9): D_[v] = d + l; B_[v] = (u, g, o); heapq.heappush(h_, (d + l, v))
+        if b not in D_: print('no route', a, b, via); return None
+        seg = []; u = b
+        while u != a: u, g, o = B_[u]; seg.append([(*q, o) for q in g])
+        for g in seg[::-1]: out += g if not out else g[1:]
+    p = np.array(out); p = p[np.r_[True, np.hypot(*np.diff(p[:, :2], axis=0).T) > .4]]; loop = math.dist(p[0, :2], p[-1, :2]) < 2; k = 5; m_ = 'wrap' if loop else 'edge'; sm_ = lambda v: np.convolve(np.pad(v, k // 2, mode=m_), np.ones(k) / k, 'valid')
+    q = np.c_[sm_(p[:, 0]), sm_(p[:, 1])]; d = np.roll(q, -2, 0) - np.roll(q, 2, 0) if loop else np.gradient(q, axis=0); d /= np.hypot(*d.T)[:, None] + 1e-9; o = sm_(sm_(p[:, 3])); q = q + np.c_[-d[:, 1], d[:, 0]] * o[:, None]; q = np.c_[sm_(q[:, 0]), sm_(p[:, 2]), sm_(q[:, 1])]; return np.r_[q, q[:1]] if loop else q
+RING = [(-285, -620), (-232, -180), (-289, 50), (-229, 380), (-155, 680), (-146, 800), (-195, 1030), (-55, 1430), (1, 1250), (4, 1060), (120, 740), (460, 60), (388, -140), (228, -200), (284, -480), (185, -690), (-55, -660), (-285, -620)]
+ROUTES = [r_ for r_ in (drive(RING), drive(RING[::-1][:7] + [(120, 740), (-155, 680), (-229, 380), (-289, 50), (-232, -180), (-285, -620)]), drive([(388, -140), (523, -515), (603, -1403)]), drive([(603, -1403), (523, -515), (388, -140)]), drive([1834821185, 14241354276, 1883279816]), drive([14318585094, 14235997814])) if r_ is not None]; ROUTES = [r_[(r_[:, 0] > X0 + 8) & (r_[:, 0] < X1 - 8) & (r_[:, 2] > Z0 + 8) & (r_[:, 2] < Z1 - 8)] for r_ in ROUTES]
+for r_ in ROUTES: print('route', len(r_), round(np.hypot(*np.diff(r_[:, [0, 2]], axis=0).T).sum()), 'max gap', np.hypot(*np.diff(r_[:, [0, 2]], axis=0).T).max().round(1), 'vs ground', np.percentile(r_[:, 1] - gf(r_[:, 0], r_[:, 2]), [0, 5, 95, 100]).round(2))
+LANES = unary_union([LineString(r_[:, [0, 2]]).buffer(1.32) for r_ in ROUTES]); shapely.prepare(LANES)
 CARS = []; CARD = []; rc = np.random.default_rng(29)
 def car(c_, d, kind):
     d = np.array(d, float) / np.hypot(*d); n = np.array([-d[1], d[0]]); l, w_ = (4.5, 1.8) if kind < 3 else (4.7, 1.88); hgt = 1.45 if kind < 3 else 1.68; F_ = Polygon([np.array(c_) + d * u + n * v for u, v in ((-l / 2, -w_ / 2), (l / 2, -w_ / 2), (l / 2, w_ / 2), (-l / 2, w_ / 2))]); ys = [gf(*(np.array(c_) + d * u + n * v)) for u in (-1.35, 1.35) for v in (-.75, .75)]
@@ -144,7 +175,7 @@ for w in cars:
             if rc.random() > .42: continue
             a, b = L_.interpolate(s - .5), L_.interpolate(s + .5); d = np.array([b.x - a.x, b.y - a.y]); c_ = np.array([(a.x + b.x) / 2, (a.y + b.y) / 2]) + np.array([-d[1], d[0]]) * sg * (w['w'] / 2 - 1.15); F_ = LineString([c_ - d * 2.6, c_ + d * 2.6]).buffer(1.05)
             o_ = [v for v in cars if v is not w and LineString(v['c']).distance(Point(c_)) < v['w'] / 2 + 4]
-            if o_ or free2.intersection(F_).area > .3 or any(math.dist(c_, e) < 9 for e in BUSP): continue
+            if o_ or LANES.intersects(F_) or free2.intersection(F_).area > .3 or any(math.dist(c_, e) < 9 for e in BUSP): continue
             nc += car(c_, d if sg > 0 else -d, rc.integers(5))
 # 테니스 코트: 선, 그물, 둘레 철망(OSM 코트 자리에 규격 23.77 x 10.97m을 나눠 놓는다)
 nt = 0; TLINE = []
@@ -248,7 +279,7 @@ for p, y, num in net['pads']:
     c_ = Polygon(p).centroid; f_ = shapely.ops.nearest_points(LD['solid'], c_)[0]; n = np.array([c_.x - f_.x, c_.y - f_.y]); l_ = np.hypot(*n)
     if l_ < .4: continue
     n /= l_; t = np.array([-n[1], n[0]])
-    for sd, o in [(s * k, o) for k in (9, 11, 13, 16) for s in (1, -1) for o in (2.4, 4, 6)]:
+    for sd, o in [(s * k, o) for s_ in [((-1, 1) if num == '900' else (1, -1))] for k in (9, 11, 13, 16) for s in s_ for o in (2.4, 4, 6)]:  # 900동은 사진대로 현관 오른쪽
         q = np.array([f_.x, f_.y]) + t * sd + n * o; F_ = LineString([q - t * 3, q + t * 3]).buffer(1.15, cap_style='flat'); ys = [gf(*k) for k in list(F_.exterior.coords)[:4]]
         if solidp.distance(F_) < .3 or LY['road'].distance(F_) < .5 or LY['stair'].intersects(F_) or any(LineString(w['c']).distance(F_) < w['w'] / 2 for w in ways if w['walk'] and abs(w['c'][0][0] - q[0]) < 200) or any(k.distance(F_) < .6 for k in CARS) or max(ys) - min(ys) > .5: continue
         g_ = max(ys); at = lambda u, v, k: (q[0] + t[0] * u + n[0] * v, g_ + k, q[1] + t[1] * u + n[1] * v)
@@ -274,7 +305,7 @@ for p, y, num in net['pads']:
     for sd, o in ((3.4, 1.6), (-3.4, 1.6), (3.4, 3.2), (-3.4, 3.2), (4.4, 2.2), (-4.4, 2.2)):
         q = np.array([f_.x, f_.y]) + t * sd + n * o; g_ = float(gf(*q)); F_ = LineString([q - t * .6, q + t * .6]).buffer(.15)
         if busy_.intersects(F_) or any(F_.distance(LineString(p_[2])) < p_[3] / 2 + .8 for p_ in LD['passages']) or abs(g_ - y) > .35: continue
-        at = lambda u, k, d=0.: (q[0] + t[0] * u + n[0] * d, g_ + k, q[1] + t[1] * u + n[1] * d); W_ = max(.9, len(num) * .2 + .3); beam(at(-W_ / 2, .78), at(W_ / 2, .78), .07, .84, code['dark']); beam(at(-W_ / 2, 1.23), at(W_ / 2, 1.23), .075, .06, code['metal']); [beam(at(s * (W_ / 2 - .1), -.3), at(s * (W_ / 2 - .1), .4), .06, .06, code['metal'], (n[0], 0, n[1])) for s in (-1, 1)]
+        at = lambda u, k, d=0.: (q[0] + t[0] * u + n[0] * d, g_ + k, q[1] + t[1] * u + n[1] * d); W_ = max(.9, len(num) * .2 + .3); beam(at(-W_ / 2, .78), at(W_ / 2, .78), .07, .84, code['signblue']); beam(at(-W_ / 2, 1.23), at(W_ / 2, 1.23), .075, .06, code['metal']); [beam(at(s * (W_ / 2 - .1), -.3), at(s * (W_ / 2 - .1), .4), .06, .06, code['metal'], (n[0], 0, n[1])) for s in (-1, 1)]
         x0_ = (len(num) * .2 - .07) / 2
         for i, ch in enumerate(num):
             for a, b, c2, d in SEG[ch]: beam(at(x0_ - i * .2 - a * .13, .72 + b * .15, .04), at(x0_ - i * .2 - c2 * .13, .72 + d * .15, .04), .012, .032, code['white'], (0, 1, 0) if b == d else (t[0], 0, t[1]))
@@ -288,4 +319,43 @@ for (x, z), r, n in KIOSK:  # 흰 벽과 검은 루버창, 유리 뿔 지붕
         a, b = np.array(at(u, r + .02, 0)), np.array(at(v, r + .02, 0)); P2 = lambda t, k: tuple(a + (b - a) * t + [0, k, 0]); quad(P2(.72, .95), P2(.28, .95), P2(.28, 2.45), P2(.72, 2.45), code['dark'])
         for k in np.arange(1.05, 2.45, .16): beam(P2(.28, k), P2(.72, k), .05, .03, code['fin'])
     CARS.append(Polygon([at(u, r, 0)[::2] for u in an[:-1]]))
+# 담: 122-3동 앞 보도 안쪽의 거친 흰 담과 난간(사진 2장), 900동 현관 왼쪽 채광 마당 난간과 벽돌 화단, 920동 앞 스쿠터. 치수는 추정
+def wall(L_, h0, h1, th, c, rail=None):
+    n_ = max(1, int(L_.length / 2.5)); p = np.array([L_.interpolate(v, normalized=True).coords[0] for v in np.linspace(0, 1, n_ + 1)]); y = np.array([gf(*q) for q in p]); H_ = np.linspace(h0, h1, n_ + 1)
+    for i in range(n_):
+        d = (p[i + 1] - p[i]) / np.hypot(*(p[i + 1] - p[i])); o = np.array([-d[1], d[0]]) * th / 2; T_ = max(y[i] + H_[i], y[i + 1] + H_[i + 1]) if rail else None; t0, t1 = y[i] + H_[i], y[i + 1] + H_[i + 1]; a, b = p[i], p[i + 1]; lo0, lo1 = y[i] - .5, y[i + 1] - .5
+        for s_ in (1, -1): u, v = (a + o * s_, b + o * s_) if s_ < 0 else (b + o * s_, a + o * s_); hu, hv, lu, lv = (t0, t1, lo0, lo1) if s_ < 0 else (t1, t0, lo1, lo0); quad((u[0], lu, u[1]), (v[0], lv, v[1]), (v[0], hv, v[1]), (u[0], hu, u[1]), code[c])
+        quad((a[0] - o[0], t0, a[1] - o[1]), (b[0] - o[0], t1, b[1] - o[1]), (b[0] + o[0], t1, b[1] + o[1]), (a[0] + o[0], t0, a[1] + o[1]), code[c])
+    for q, k in ((p[0], y[0] + H_[0]), (p[-1], y[-1] + H_[-1])): beam((q[0], k - 1.2, q[1]), (q[0], k, q[1]), th + .06, th + .06, code[c], (1, 0, 0))
+    if rail: railing(p, y + H_, rail, 'dark', gap=1.2, bars=3)
+    CARS.append(L_.buffer(th / 2 + .05, cap_style='flat'))
+rd_ = next(LineString(w['c']) for w in cars if w['id'] == 1585733401); nw_ = 0
+for z0_, z1_, h0, h1, rl in ((-838, -816, 1.5, 2.0, None), (-813, -793, 2.0, 1.4, .95)):
+    pts = [(x_, z_) for z_ in np.arange(z0_, z1_ + .1, 2.) for x_ in [next((v for v in np.arange(rd_.interpolate(rd_.project(Point(505, z_))).x - 6.4, 470, -.4) if not any(LY[k].buffer(.35).contains(Point(v, z_)) for k in ('road', 'side', 'ped', 'foot')) and solidp.distance(Point(v, z_)) > 1.2), None)] if x_ is not None]
+    if len(pts) > 3: L_ = LineString(np.c_[gaussian_filter(np.array(pts)[:, 0], 2, mode='nearest'), np.array(pts)[:, 1]]); L_ = L_.difference(unary_union([LY[k] for k in ('road', 'side', 'ped', 'foot', 'stair')])); [wall(g_, h0, h1, .3, 'greystone', rl) or print('wall', np.array(g_.coords)[[0, -1]].round(1).tolist()) for g_ in getattr(L_, 'geoms', [L_]) if g_.length > 4]
+def scooter(p, a, c):
+    d = np.array([math.cos(a), math.sin(a)]); s_ = np.array([-d[1], d[0]]); g_ = gf(*p); at = lambda u, v, k: (p[0] + d[0] * u + s_[0] * v, g_ + k, p[1] + d[1] * u + s_[1] * v)
+    for u in (-.58, .62): an = np.linspace(0, math.tau, 11); ring_ = [at(u + .21 * math.cos(v), 0, .24 + .21 * math.sin(v)) for v in an]; [beam(q, r, .10, .07, code['tyre']) for q, r in zip(ring_, ring_[1:])]
+    beam(at(-.72, 0, .58), at(-.02, 0, .55), .28, .24, code[c]); beam(at(-.75, 0, .75), at(-.05, 0, .74), .25, .10, code['dark']); beam(at(-.05, 0, .30), at(.40, 0, .30), .28, .08, code[c]); beam(at(.38, 0, .30), at(.50, 0, .95), .30, .07, code[c]); beam(at(.62, 0, .25), at(.47, 0, 1.02), .05, .05, code['dark']); beam(at(.45, -.30, 1.02), at(.45, .30, 1.02), .04, .04, code['dark']); beam(at(-.78, 0, 1.0), at(-.48, 0, 1.0), .34, .30, code['dark'])
+    CARS.append(LineString([at(-.7, 0, 0)[::2], at(.7, 0, 0)[::2]]).buffer(.28))
+for p, y, num in net['pads']:
+    if num not in ('920', '900'): continue
+    c_ = Polygon(p).centroid; f_ = shapely.ops.nearest_points(LD['solid'], c_)[0]; n = np.array([c_.x - f_.x, c_.y - f_.y]); n /= np.hypot(*n) + 1e-9; t = np.array([-n[1], n[0]]); f_ = np.array([f_.x, f_.y])
+    if num == '920': [scooter(f_ - t * u + n * 4.6, math.atan2(-n[1], -n[0]) + e, c) for u, e, c in ((5.2, .15, 'dark'), (6.6, -.1, 'redpave'), (7.9, .25, 'white')) if busy_.disjoint(Point(f_ - t * u + n * 4.6).buffer(.8))]
+    else:
+        q = [f_ + t * 2.6 + n * .5, f_ + t * 2.6 + n * 3.4, f_ + t * 9.5 + n * 3.4]
+        if solidp.distance(LineString(q[1:])) > .5 and not LY['road'].intersects(LineString(q)): railing(q, [gf(*v) for v in q], 1.05, 'dark', gap=1.3, bars=2); CARS.append(LineString(q).buffer(.08)); wall(LineString([f_ + t * 3.2 + n * 4.1, f_ + t * 9.5 + n * 4.1]), .5, .5, .35, 'redpave')
+# 사람이 걷는 길과 차가 다니는 길
+WALKS = []
+for w in ways:
+    if w['type'] not in ('footway', 'pedestrian') or w['bridge'] or w['t'].get('tunnel') == 'yes': continue
+    L_ = LineString(np.c_[np.array(w['c']), np.array(w['h'])])
+    if L_.length < 14 or not (X0 < w['c'][0][0] < X1 and -1000 < w['c'][0][1] < Z1): continue
+    q = np.array(L_.simplify(.25).coords); WALKS.append([round(w['w'], 1), *(round(float(v), 1) for r in q for v in (r[0], r[2], r[1]))])
+simp = lambda r_: np.array([r_[i] for i in sorted({0, len(r_) - 1, *rdp_(r_, 0, len(r_) - 1, .07)})])
+def rdp_(r, a, b, e):
+    if b - a < 2: return []
+    d = r[b] - r[a]; l = np.linalg.norm(d); v = r[a + 1:b] - r[a]; k = np.linalg.norm(v - np.outer(np.clip(v @ d / (l * l + 1e-9), 0, 1), d), axis=1) if l > 1e-6 else np.linalg.norm(v, axis=1); i = int(k.argmax())
+    return [] if k[i] < e else rdp_(r, a, a + 1 + i, e) + [a + 1 + i] + rdp_(r, a + 1 + i, b, e)
+os.makedirs(W + 'out', exist_ok=True); json.dump(dict(walks=WALKS, routes=[np.round(simp(r_), 2).ravel().tolist() for r_ in ROUTES]), open(W + 'out/life.json', 'w')); print('walks', len(WALKS), 'routes', [len(simp(r_)) for r_ in ROUTES], os.path.getsize(W + 'out/life.json') >> 10, 'KB')
 pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); pickle.dump(CARD, open(W + 'card.pkl', 'wb')); log('parked cars', nc)

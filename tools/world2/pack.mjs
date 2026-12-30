@@ -8,9 +8,9 @@ function weld(n, off, stride) { const m = new Map(), idx = new Uint32Array(n), k
 const enc = (v, n, s) => E.encodeVertexBufferLevel(v, n, s, 3, 1);
 function mesh(v, idx, count, stride) { const [remap, unique] = E.reorderMesh(idx, true, true); const w = new Uint8Array(unique * stride); for (let i = 0; i < count; i++) if (remap[i] !== 0xffffffff) w.set(v.subarray(i * stride, (i + 1) * stride), remap[i] * stride); const a = enc(w, unique, stride), big = unique > 65535, b = E.encodeIndexBuffer(new Uint8Array((big ? idx : Uint16Array.from(idx)).buffer), idx.length, big ? 4 : 2); return { v: unique, i: idx.length, vo: push(a), vl: a.length, io: push(b), il: b.length, b: big ? 4 : 2 }; }
 const SOFT = new Set([H.code.wood, H.code.grass]);
-function calm(v, idx, count, s) { // 숲과 잔디 바닥은 4cm 안에서 삼각형을 줄인다. 다른 재질과 닿는 변은 그대로 둔다
+function calm(v, idx, count, s) { // 숲과 잔디 바닥은 6cm 안에서 삼각형을 줄인다. 다른 재질과 닿는 변은 그대로 둔다
   const u = new Uint16Array(v.buffer, v.byteOffset, count * 6), a = [], b = []; for (let k = 0; k < idx.length; k += 3) (SOFT.has(u[idx[k] * 6 + 3]) ? b : a).push(idx[k], idx[k + 1], idx[k + 2]); if (!b.length) return idx;
-  const P = new Float32Array(count * 3); for (let j = 0; j < count; j++) for (let k = 0; k < 3; k++) P[j * 3 + k] = u[j * 6 + k] * s; const [r] = S.simplify(Uint32Array.from(b), P, 3, 0, .04, ['LockBorder', 'ErrorAbsolute']); return Uint32Array.from([...a, ...r]); }
+  const P = new Float32Array(count * 3); for (let j = 0; j < count; j++) for (let k = 0; k < 3; k++) P[j * 3 + k] = u[j * 6 + k] * s; const [r] = S.simplify(Uint32Array.from(b), P, 3, 0, .06, ['LockBorder', 'ErrorAbsolute']); return Uint32Array.from([...a, ...r]); }
 let tris = 0, verts = 0;
 for (const l of ['tiles', 'paint', 'temp']) H[l] = H[l].map(t => { const [v, i0, c] = weld(t.n, t.at, 12), idx = l === 'tiles' ? calm(v, i0, c, t.s) : i0, m = mesh(v, idx, c, 12); tris += m.i / 3; verts += m.v; return { o: t.o, s: t.s, min: t.min, max: t.max, ...m }; });
 H.models = H.models.map(t => { const [v, idx, c] = weld(t.n, t.at, 12), m = mesh(v, idx, c, 12); return { ...t, n: undefined, at: undefined, ...m }; });
