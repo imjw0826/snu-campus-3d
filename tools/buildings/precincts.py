@@ -25,6 +25,7 @@ def frontage(m, x, z, width=4, p=None):
 def entry(m, f, width=4, rise=0, depth=0, verified=False, sign=True, *, grade=0):
     if m.lod:
         return
+    start = len(m.vertices)
     # Local approach grade can differ from the fixed survey anchor by a full floor.
     floor = grade + rise
     a = m.axis
@@ -48,9 +49,22 @@ def entry(m, f, width=4, rise=0, depth=0, verified=False, sign=True, *, grade=0)
             m.beam(
                 f.pt(u, floor + 0.83, 0.64), f.pt(u, grade + 0.84, 0.7 + steps * 0.32), 0.07, 0.09, "696e6c"
             )
+    else:
+        # Threshold slab down to paving that falls along the wall.
+        f.box(m, 0, floor - 0.28, 0.3 - depth, width + 0.35, 0.56, 0.75, "b9b7ae")
     if sign and m.n:
-        f.box(m, width / 2 + 0.61, floor + 2.14, max(0.12, 0.12 - depth), 1, 0.91, 0.23, "354855")
-        lettering(m, f, m.n, width / 2 + 0.61, floor + 2.14, max(0.26, 0.26 - depth), 0.34, "eceadf")
+        # Plate as wide as its number, clear of the door jamb.
+        # Inside a porch it has to fit between the jamb and the return wall.
+        size = 0.24 if depth > 0.5 else 0.34
+        w = size * (len(m.n) + 1)
+        out = 0.12 if 0 < depth <= 0.5 else 0.12 - depth
+        u = width / 2 + (0.1 if depth > 0.5 else 0.36) + w / 2
+        # 43-1 has a window beside the door; its plate hangs over the head.
+        y = floor + (4.05 if m.n == "43-1" else 2.14)
+        u = 0 if m.n == "43-1" else u
+        f.box(m, u, y, out, w, size + 0.38, 0.23, "354855")
+        lettering(m, f, m.n, u, y, out + 0.14, size, "eceadf")
+    m.settle(start)
 
 
 def light(m, e, w, h, sill=0.26, head=0.8, tint="66828c", trim="cecbc1"):
@@ -76,6 +90,10 @@ def unit(style):
     elif style == "ribbon":
         light(m, e, 0.496, 0.19, 0.29, 0.78, "687e82", "a6a6a0")
         face(m, e, -0.5, 0.5, 0.93, 0.95, 0.022, "8c8079")
+    elif style == "cafe":
+        light(m, e, 0.499, 0.16, 0.03, 0.985, "7ea69c", "e2e5df")
+        face(m, e, -0.5, 0.5, 0.22, 0.25, 0.06, "e2e5df")
+        face(m, e, -0.5, 0.5, 0.74, 0.77, 0.06, "e2e5df")
     elif style == "glass38":
         light(m, e, 0.499, 0.16, 0.03, 0.985, "1597a6", "a9c4c4")
         face(m, e, -0.5, 0.5, 0.015, 0.21, 0.06, "16727f")
@@ -195,14 +213,14 @@ def museum83(m):
         f.box(m, u, 0.55, 0.4, 0.17, 1.1, 0.9, "b5b6b0")
 
 
-def dormitory(m, p, lo, hi, count, wall):
+def dormitory(m, p, lo, hi, count, wall, blank=None):
     """Small separate windows; 904 to 906 fill some gaps with timber panels."""
     from punched import evenly, row
 
     m.block(p, lo, hi, wall, ROOF)
     dy = (hi - lo) / count
     for e in edges(p):
-        if e.w < 3:
+        if e.w < 3 or (blank and geo.Point(e.xy(e.w / 2)).distance(geo.Point(blank.xy(0))) < 1):
             continue
         spots = evenly(e.w, 3.35, 1.6, margin=0.3)
         for j in range(0, count, 2 if m.lod else 1):
@@ -283,7 +301,7 @@ def student(m):
                     def pt(t, d):
                         return f.pt(2.41 * cos(t), rise + 3.34 + 0.83 * sin(t), d)
 
-                    m.quad(pt(a, -0.45), pt(a, 2.77), pt(b, 2.77), pt(b, -0.45), "8ccf9c")
+                    m.quad(pt(a, -0.45), pt(a, 2.77), pt(b, 2.77), pt(b, -0.45), "5fb596")
                     m.beam(pt(a, 2.77), pt(b, 2.77), 0.085, 0.11, "3f8b6c")
             else:
                 f.box(m, 0, rise + 3.48, 1.5, 5.3, 0.31, 3.85, "373736")
@@ -318,32 +336,41 @@ def student(m):
     else:
         if n == "901":
             f = frontage(m, 529, -214, 10)
-            void = recess(m, Wall(*f.xy(1), f.c, f.s), 13, 3.2)
-            low = ground + 3.14
-            dormitory(m, p, ground, low, 1, wall)
+            # web-naver-01: a blank tower stands ahead of the main wall, whose
+            # first four window columns sit back in a dark brick void.
+            tower = Wall(*f.xy(-0.5), f.c, f.s)
+            void = recess(m, Wall(*f.xy(12.2, -5.63), f.c, f.s), 13.2, 1.7)
+            low = ground + 6.28
+            dormitory(m, p, ground, low, 2, wall, tower)
             mid = p.difference(void)
-            # web-naver-01: dark brick lines the void, a glass strip stands left of it.
-            liner = Wall(*f.xy(1, -3.2), f.c, f.s)
-            liner.box(m, 0, (low + height - 6.28) / 2, 0.03, 13, height - 6.28 - low, 0.1, "705c4b")
+            liner = Wall(*f.xy(12.2, -7.33), f.c, f.s)
+            liner.box(m, 0, (low + height - 6.28) / 2, 0.03, 13.2, height - 6.28 - low, 0.1, "77604f")
             if not m.lod:
-                for y in range(1, m.count - 3):
+                for y in range(3):
                     row(
                         m,
-                        Wall(*liner.xy(-6.5, 0.09), f.c, f.s, 13),
-                        low + (y - 1) * 3.14 + 0.95,
+                        Wall(*liner.xy(-6.6, 0.09), f.c, f.s, 13.2),
+                        low + y * 3.14 + 0.95,
                         1.42,
-                        evenly(13, 3.35, 1.6),
+                        evenly(13.2, 3.1, 1.6),
                         "dorm",
                     )
-            f.box(m, -7.6, (ground + height) / 2, 0.06, 1.7, height - ground, 0.16, "4f908f")
-            for j in range(m.count * 2 if not m.lod else 0):
-                f.box(m, -7.6, ground + j * (height - ground) / (m.count * 2), 0.16, 1.8, 0.1, 0.1, "e4e1d8")
-            dormitory(m, mid, low, height - 6.28, m.count - 4, wall)
-            dormitory(m, p, height - 6.28, height, 2, wall)
-            hall = geo.Polygon([f.xy(u, d) for u, d in [(-13, -1), (-13, 3.6), (9, 3.6), (9, -1)]])
+            f.box(m, 3.2, (ground + height) / 2 + 0.6, 0.03, 1.05, height - ground - 1.4, 0.14, "51706f")
+            for j in range(1, m.count if not m.lod else 0):
+                f.box(m, 3.2, ground + j * 3.14, 0.08, 1.1, 0.62, 0.12, "d6d4ca")
+                f.box(m, 3.2, ground + j * 3.14 + 1.5, 0.1, 1.05, 0.06, 0.08, "d6d4ca")
+            dormitory(m, mid, low, height - 6.28, 3, wall, tower)
+            dormitory(m, p, height - 6.28, height, 2, wall, tower)
+            # White porch on two posts at the foot of the tower.
+            f.box(m, -0.5, 7.7, 1.5, 11.4, 0.55, 3.2, "e6e3da")
+            for u in (-5.6, 3.9):
+                f.box(m, u, 5.9, 2.7, 0.55, 3.3, 0.55, "e6e3da")
+            corners = [(-13, -1), (-13, 3.6), (9, 3.6), (9, -5.7), (5.02, -5.7), (5.02, -1)]
+            hall = geo.Polygon([f.xy(u, d) for u, d in corners])
             m.block(hall, -8, 0.2, "796657")
-            skin(m, hall, 0.2, 4.16, 1, "547681", "glass", 2)
+            skin(m, hall, 0.2, 4.16, 1, "6d8a80", "cafe", 2)
             f.box(m, -2, 4.28, 1.45, 23, 0.38, 5.71, "d4d3c8")
+            f.box(m, 7.2, 4.28, -3.55, 4.4, 0.38, 4.3, "d4d3c8")
             f.box(m, 3, 3.77, 3.85, 7, 0.69, 0.44, "6c483b")
             for u in (0, 6):
                 f.box(m, u, 1.86, 3.82, 0.75, 3.8, 0.53, "704a39")

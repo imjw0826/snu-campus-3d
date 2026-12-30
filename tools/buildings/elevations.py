@@ -3,7 +3,7 @@ Local x follows the long survey axis unless the recorded box is rotated (30, 35)
 """
 
 import shapely as geo
-from detail import lettering
+from detail import glazing, lettering
 from mesh import Mesh, Wall, color, edges
 
 LIME = "dedcd2"
@@ -306,7 +306,7 @@ def lobby(m, f, depth):
                 m.beam(f.pt(x, rise + 1.02, 0.48), f.pt(x, 1.01, 0.64 + steps * 0.338), 0.07, 0.08, STEEL)
                 for j in (0, steps):
                     f.box(m, x, rise * (1 - j / steps) + 0.54, 0.48 + j * 0.338, 0.06, 1, 0.06, STEEL)
-    f.box(m, 0, rise - 0.09, (door + 0.53) / 2, width + 0.4, 0.22, 0.64 - door, "aca89e")
+    f.box(m, 0, rise - 0.39, (door + 0.53) / 2, width + 0.4, 0.82, 0.64 - door, "aca89e")
     if rise:
         f = Wall(*f.xy(0, shift), f.c, f.s)
         door -= shift
@@ -352,7 +352,7 @@ def lobby(m, f, depth):
             f.pt(-0.02, lintel + 1.33, 2.4),
             "d8d6cc",
         )
-        lettering(m, f, "66", 0, lintel + 0.51, 2.52, 0.45, STEEL)
+        lettering(m, f, "66", 0, lintel + 0.78, 2.56, 0.45, STEEL)
     if projection:
         tint = {"17": "373238", "142": "764b48", "54": "8c9e9e", "68-1": "434a4c"}.get(n, LIME)
         if n == "68-1":
@@ -378,8 +378,8 @@ def lobby(m, f, depth):
         if n == "22":
             # n-e438a79c: white beam with blue numerals, glazed stair beside it.
             f.box(m, 0, lintel + 1.2, 0.75, width + 1.6, 1.5, 0.5, "e6e4dc")
-            lettering(m, f, "22", -0.55, lintel + 1.2, 1.02, 0.85, "3553a5")
-            lettering(m, f, "동", 0.85, lintel + 1.2, 1.02, 0.95, "3553a5")
+            lettering(m, f, "22", -3.1, lintel + 1.2, 1.02, 0.85, "3553a5")
+            lettering(m, f, "동", -1.7, lintel + 1.2, 1.02, 0.95, "3553a5")
             f.box(m, width / 2 + 2, 7.2, 0.5, 2.3, 14.4, 1.2, "3f8b8c")
             for i in range(9):
                 f.box(m, width / 2 + 2, 0.4 + i * 1.75, 1.13, 2.4, 0.1, 0.12, "45586a")
@@ -390,8 +390,8 @@ def lobby(m, f, depth):
             for s in (-1, 1):
                 m.beam(f.pt(s * 4.1, 0, 3.1), f.pt(s * 3, 15.4, 0.9), 1.05, 0.75, "343231")
             f.box(m, 0, lintel + 1.15, 2.85, 7.9, 0.95, 0.5, "343231")
-            lettering(m, f, "서울대학교", -1.95, lintel + 1.15, 3.14, 0.55, "d8b154")
-            lettering(m, f, "법학전문대학원", 1.75, lintel + 1.15, 3.14, 0.55, "d8b154")
+            lettering(m, f, "서울대학교", -2.24, lintel + 1.15, 3.14, 0.5, "d8b154")
+            lettering(m, f, "법학전문대학원", 1.66, lintel + 1.15, 3.14, 0.5, "d8b154")
             for i in range(4):
                 y = 6.6 + i * 2.5
                 m.quad(
@@ -436,6 +436,13 @@ def humanities(m):
                 key=lambda e: geo.Point(m.door).distance(geo.LineString([e.xy(0), e.xy(e.w)])),
             )
             f = Wall(*e.xy(e.w / 2), e.c, e.s)
+        if n == "7":
+            # 07-official: the landings stand in the gable beside hall 8.
+            e = min(
+                (e for e in edges(p.simplify(0.18)) if 19 < e.w < 24),
+                key=lambda e: geo.Point(-20.6, 34.6).distance(geo.Point(e.xy(e.w / 2))),
+            )
+            f = Wall(*e.xy(e.w * 0.38), e.c, e.s)
         depth = 2.48 if n not in ("9", "5") else 3.3
         width = FRONTS[n][2] + 0.25 if n in FRONTS else 4.3
         # Stacked landings are about 2.5 m wide in 05, 06 and 07-official,
@@ -531,8 +538,18 @@ def humanities(m):
     elif not end:
         m.entry()
     else:
-        face(m, f, -1.84, 1.84, 0.05, 3.12, -depth + 0.1, "415664")
-        f.box(m, 0, 1.55, -depth + 0.19, 0.1, 3.05, 0.16, LIME)
+        # Glazed pair at the back of the landing, ahead of the window panels.
+        start = len(m.vertices)
+        f.box(m, 0, 1.62, -depth + 0.2, 4.1, 3.24, 0.4, "4c4a45")
+        back = Wall(*f.xy(0, -depth), f.c, f.s)
+        glazing(m, back, 3.6, 0, 0.43)
+        for u in (-1.85, 0, 1.85):
+            back.box(m, u, 1.5, 0.45, 0.1, 3, 0.14, "c3c5be")
+        back.box(m, 0, 3, 0.45, 3.8, 0.1, 0.14, "c3c5be")
+        back.box(m, 0, 0.02, 1.1, 4.1, 0.08, 1.6, "aca89e")
+        if not m.lod:
+            m.settle(start)
+            m.doors.append(f.pt(0, 0.3 if n == "7" else 0, -depth + 0.43))
 
 
 def mosaic(m):
@@ -972,6 +989,8 @@ def studios(m):
         )
         u = min(max(geo.LineString([e.xy(0), e.xy(e.w)]).project(at), 3), e.w - 3)
         entry(m, Wall(*e.xy(u), e.c, e.s), 2.6, sign=False)
+        if not m.lod:
+            m.doors.append(e.pt(u, 0, 0.2))
     elif n not in ("50", "54"):
         m.entry()
 
@@ -1011,6 +1030,12 @@ def utilities(m):
                 for i in range(int(w / 1.5) + 1):
                     m.slab(-26.55, 3.9, z - w / 2 + i * 1.5, 0.12, 9.4, 0.09, "e3e4df")
                 m.slab(-26.55, 5.4, z, 0.16, 0.4, w, "e3e4df")
+        # Doors in the left glass, one beside the open driveway.
+        from landmarks import portal
+
+        portal(m, -26.75, -6.2, (-1, 0), -0.75, 3.6)
+        if not m.lod:
+            m.doors.append(m.axis.pt(-26.95, -0.75, -6.2))
         for z, w in ((-10.6, 2), (-3.1, 1.2), (4.1, 1.1), (6.2, 1.1), (9.2, 1.5)):
             m.slab(-31.1, 3.95, z, 1.25, 9.6, w, "e6e6e1")
         front.box(m, -0.8, 9, 0.25, 22.2, 0.7, 0.9, "e6e6e1")

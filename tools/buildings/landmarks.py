@@ -160,6 +160,7 @@ def library(m):
 
 
 def humanities(m):
+    from elevations import face
     from punched import row
 
     p = m.p
@@ -219,13 +220,29 @@ def humanities(m):
         for i in range(6):
             m.slab(0, 10.2 + i * 0.16, 13.85, 77, 0.09, 1.29, "544d47")
     if n == "36":
-        # Projecting white stair head and cut-back lower corner.
-        m.slab(-29.2, 11.55, 7, 4.3, 23.1, 8.3, "d9d9d5")
-        m.slab(-28.7, 18.4, 10, 5.4, 9.8, 11, IVORY)
-        side = Wall(*m.axis.xy(-31.36, 1.3), -m.axis.s, m.axis.c, 11)
+        # rv-naver-2025-09-from249deg: the white stair tower is square above and
+        # chamfered below, with a folded triangular soffit at the change.
+        low, turn, top = 11.7, 15.2, 23.2
+        l, r, back, front = -31.5, -26, 1.5, 15.3
+        a, b = (l, 11.7), (l + 2.4, front)
+        xy = m.axis.xy
+        foot = geo.Polygon([xy(l, back), xy(r, back), xy(r, front), xy(*b), xy(*a)])
+        m.block(foot, -8, turn, "dcdcd7")
+        m.block(m.rect((l + r) / 2, (back + front) / 2, r - l, front - back), turn, top, "dcdcd7", ROOF)
+        pt = m.axis.pt
+        tip, A, B = pt(l, turn, front), pt(a[0], low, a[1]), pt(b[0], low, b[1])
+        m.quad(A, tip, pt(a[0], turn, a[1]), A, "dcdcd7")
+        m.quad(B, pt(b[0], turn, b[1]), tip, B, "dcdcd7")
+        m.quad(A, B, tip, A, "b9b9b4")
+        side = Wall(*xy(l, back), -m.axis.s, m.axis.c, front - back)
+        end = Wall(*xy(l, front), m.axis.c, m.axis.s, r - l)
         for j in range(1, 5):
-            row(m, side, 1.3 + j * 3.78, 1.54, [(5.4, 3.65)], "strip")
-        m.span((-31.3, 13.6, 15.5), (-31.3, 10.9, 10.9), 0.28, 0.22, "aaa69a")
+            row(m, side, 1.3 + j * 3.78, 1.54, [(2.4, 2.9)], "strip")
+            if j > 2:
+                row(m, end, 1.3 + j * 3.78, 1.54, [(4.3, 1.5)], "strip")
+        if not m.lod:
+            for y in (7.9, low - 0.3, 15.6, 19.4):
+                face(m, side, 0, 10.2 if y < turn else front - back, y, y + 0.05, 0.015, "a9a9a3")
         portal(m, -31.73, 8, (-1, 0))
         return
     m.entry()
@@ -254,10 +271,12 @@ def archive(m):
         if not m.lod:
             for i in range(42):
                 m.slab(35.4, 3.9, z - 5.87 + i * 0.286, 1.65, 0.19, 0.16, "535454")
-    m.slab(36.4, 4.35, 5.5, 0.24, 1.05, 4.4, "2c2925")
-    if not m.lod:
-        for z in (4.1, 5.5, 6.9):
-            m.slab(36.54, 4.35, z, 0.05, 0.6, 0.7, "b9a468")
+    # Broad stone fascia with three raised characters above the doors.
+    m.slab(36.25, 4.4, 5.5, 0.5, 1.05, 25, "a59c8d")
+    m.slab(36.3, 3.84, 5.5, 0.7, 0.12, 25.2, "6e675d")
+    name = Wall(*m.axis.xy(36.5, 5.5), m.axis.s, -m.axis.c)
+    for i, ch in enumerate("奎章閣"):
+        lettering(m, name, ch, 1.9 * (i - 1), 4.4, 0.05, 0.8, "35312c")
     m.slab(-20, 6.4, 16, 23, 4, 21, "938d82")
     m.slab(-20, 8.52, 16, 24, 0.37, 22, "5c5c55")
     for x in (-27, -21, -15):
@@ -309,7 +328,20 @@ def archive(m):
                     m.beam(pt(a, j / 6), pt(a, (j + 1) / 6), 0.075, 0.095, "74736c")
         for j in range(6):
             m.beam(pt(1, j / 6), pt(1, (j + 1) / 6), 0.37, 0.42, "454944")
-    m.slab(6, 22.7, 0, 0.52, 0.51, 12.8, "444743")
+    # web-google-01: gables stand above the hipped ends, so the ridge runs long.
+    for k in range(4):
+        u, v = 0.55 + 0.45 * k / 4, 0.55 + 0.45 * (k + 1) / 4
+        for s in (-1, 1):
+            l, r = (6 + s * 18.5 * (1 - u), 17.3 + 5.4 * u * u), (6 + s * 18.5 * (1 - v), 17.3 + 5.4 * v * v)
+            pt = m.axis.pt
+            m.quad(pt(*l, -13.6), pt(*l, 13.6), pt(*r, 13.6), pt(*r, -13.6), "575855")
+            for z in (-13, 13):
+                m.quad(pt(l[0], 18.6, z), pt(*l, z), pt(*r, z), pt(r[0], 18.6, z), "a39b8e")
+            for z in (-13.6, 13.6):
+                m.beam(pt(*l, z), pt(*r, z), 0.4, 0.36, "454944")
+            for i in range(19 if not m.lod else 0):
+                m.beam(pt(*l, 1.5 * i - 13.5), pt(*r, 1.5 * i - 13.5), 0.075, 0.095, "74736c")
+    m.slab(6, 22.85, 0, 0.52, 0.51, 27.6, "444743")
     for x, z, w, d in [(7, -24, 34, 5), (27, 3, 5, 32), (-18, -6, 12, 15)]:
         m.slab(x, 4.74, z, w, 0.47, d, "737e51")
 
@@ -492,6 +524,9 @@ def museum70(m):
     for z in range(-14, 3, 2):
         m.slab(-36, 2.26, z, 0.38, 4.51, 0.16, "ada499")
     portal(m, -36.32, -5.5, (-1, 0), 0, 6.8)
+    name = Wall(*m.axis.xy(-39.2, -6.5), -m.axis.s, m.axis.c)
+    for i, ch in enumerate("박물관"):
+        lettering(m, name, ch, 1.35 * (i - 1), 5.06, 0.05, 0.62, "9a7b45")
     m.slab(-36.87, 5.05, -6.5, 4.65, 1.13, 17.2, stone)
     m.slab(-36.9, 5.79, -6.5, 4.87, 0.4, 17.44, "4f4038")
     m.slab(-27.1, 5.39, -22, 17, 2.8, 15.6, stone)
@@ -711,6 +746,19 @@ def science502(m):
 
 
 def history(m):
+    """Raise the hall so its photographed lower lobby meets the survey plaza."""
+    start = len(m.vertices)
+    old = {k: len(v[1]) for k, v in m.instances.items()}
+    storeys14(m)
+    dy = 5.75
+    m.vertices[start:] = [(x, y + dy, z) for x, y, z in m.vertices[start:]]
+    for k, (_, tr, _, _) in m.instances.items():
+        i = old.get(k, 0)
+        tr[i:] = [(x, y + dy, z) for x, y, z in tr[i:]]
+    m.doors = [(x, y + dy, z) for x, y, z in m.doors]
+
+
+def storeys14(m):
     """14. The concrete box overhangs the lower west entrance; the glazed hall
     beside the stair closes under a cranked concrete beam (14-official)."""
     from detail import glazing
@@ -1277,6 +1325,8 @@ def hillside(m):
             if j or i in (1, 4):
                 f.box(m, -4.7 + i * 1.88, y, 1.14, 0.22, 3.1, 0.14, "c9ab8a")
     entry(m, Wall(*f.xy(0, 1.15), f.c, f.s), 3.6)
+    if not m.lod:
+        m.doors.append(f.pt(0, 0, 1.35))
 
 
 def education67(m):

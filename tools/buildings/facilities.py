@@ -1,6 +1,7 @@
 """Photo-specific sections. Dimensions and hidden elevations are estimates in survey-box axes."""
 
 from math import sin
+from random import Random
 
 import shapely as geo
 from detail import lettering
@@ -95,17 +96,8 @@ def international(m):
             m.slab(x, 4.13, 7 * s, 0.21, 8.95, 0.22, "3b4141")
         m.slab(x, 8.25, 0, 0.14, 0.21, 20, "535753")
     for s in (-1, 1):
-        for j in range(8):
-            for i in range(10):
-                m.slab(
-                    s * 24.7,
-                    -1.82 + 0.64 * j,
-                    (i - 4.5) * 1.39 + (j % 2) * 0.43,
-                    1.22,
-                    0.61,
-                    1.35,
-                    ("b3aa9b", "a69e91", "bfb6a6", "b0a596")[(3 * i + 5 * j + i * j) % 4],
-                )
+        m.slab(s * 24.65, 0.42, 0.2, 1.2, 5.12, 14.2, "8d857a")
+        rubble(m, Wall(*m.axis.xy(s * 25.25, 0.2), s * m.axis.s, -s * m.axis.c), 7.1, -2.14, 2.98, s)
     f = Wall(*m.axis.xy(25.38, 0), m.axis.s, -m.axis.c)
     lettering(m, f, "CJ INTERNATIONAL CENTER", 0, 2.2, 0.06, 0.42, "f0ede4")
     for i, tint in enumerate(("e07b39", "d9a53a", "4f86c4")):
@@ -196,7 +188,7 @@ def research_park(m):
         f.box(m, 0, -0.45, -0.76, 7.1, 8.27, 1.84, "628188")
         for j in range(-3, 4):
             f.box(m, j, 1.63, 0.24, 0.084, 3.85, 0.16, "bdc8c7")
-        entry(m, f, 4.8, 0.34, depth=-0.31, grade=-4.47)
+        entry(m, f, 4.8, 0.34, -0.31, True, grade=-4.47)
         f.box(m, 0, -0.58, 1.27, 7.14, 0.38, 3.93, IVORY)
     if m.n != "942":
         m.entry(6)
@@ -224,8 +216,31 @@ def metal_labs(m):
     m.entry()
 
 
+def rubble(m, e, half, lo, hi, seed):
+    """Random field stones in beige, ochre and grey over a mortar bed."""
+    if m.lod:
+        return
+    rng = Random(seed)
+    grid = [
+        ((i + rng.uniform(0.1, 0.9)) * 0.86 - half, (j + rng.uniform(0.1, 0.9)) * 0.52 + lo)
+        for i in range(int(2 * half / 0.86) + 1)
+        for j in range(int((hi - lo) / 0.52) + 1)
+    ]
+    cells = geo.voronoi_polygons(geo.MultiPoint(grid)).geoms
+    for cell in cells:
+        stone = cell.intersection(geo.box(-half, lo, half, hi)).buffer(-0.035).simplify(0.05)
+        if stone.is_empty or stone.area < 0.02:
+            continue
+        col = rng.choice(("b8a98f", "a8987d", "c4b8a2", "98948a", "b49a74", "a79f92"))
+        d = rng.uniform(0.03, 0.09)
+        pts = [e.pt(u, y, d) for u, y in geo.orient_polygons(stone).exterior.coords[:-1]]
+        for i in range(1, len(pts) - 1, 2):
+            m.quad(pts[0], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)], col)
+
+
 def curtain(m):
     from elevations import face
+    from precincts import entry
     from punched import evenly, row
 
     language = m.n == "137-1"
@@ -247,14 +262,16 @@ def curtain(m):
                     if e.w > 9:
                         row(m, e, y + 1.2, 1.7, evenly(e.w, 4, 1.8), "strip")
                     continue
-                face(m, e, 0.5, e.w - 0.5, y + 0.95, y + 3.3, 0.06, "3fa0a3")
+                face(m, e, 0.5, e.w - 0.5, y + 0.95, y + 3.3, 0.06, "74a9a8")
                 face(m, e, 0.5, e.w - 0.5, y + 0.1, y + 0.95, 0.05, "c3ccc9")
                 for d in (0.05, 0.95, 2.55, 3.35):
                     e.box(m, e.w / 2, y + d, 0.12, e.w - 0.6, 0.12, 0.2, "bfc6c4")
                 for i in range(1, int(e.w / 1.55) if not m.lod else 0):
                     e.box(m, i * 1.55, y + 2.1, 0.11, 0.08, 2.4, 0.14, "bfc6c4")
             for u in (0.25, e.w - 0.25) if front else ():
-                e.box(m, u, 11.9, 0.2, 0.5, 15.8, 0.5, "4a4a49")
+                e.box(m, u, 11.9, 0.2, 0.5, 15.8, 0.5, "8b9190")
+            if front:
+                e.box(m, e.w / 2, 4.02, 0.02, e.w, 0.5, 0.2, "4a4a49")
         for k in range(5 if not language else 0):
             e.box(m, e.w / 2, 4.1 + 3.9 * k, 0.36, e.w + 0.35, 0.32, 0.89, IVORY)
         if language:
@@ -264,7 +281,23 @@ def curtain(m):
             for i in range(int(e.w * 0.68)):
                 e.box(m, 1 + i * 0.54, 11.81, 0.65, 0.19, 15.78, 1.16, "984b3d")
     if language:
-        m.entry(6)
+        # web-google-01: dark parapet over the glass, corner porch with two
+        # white posts and the institute's name on the stone lintel.
+        ring = m.p.difference(m.p.buffer(-0.45, join_style=2))
+        m.block(ring, 19.7, 21, "535250", "77787a")
+        e = min(
+            (e for e in edges(m.p) if e.w > 20),
+            key=lambda e: geo.Point(m.door).distance(geo.LineString([e.xy(1), e.xy(e.w - 1)])) + (e.s > 0.5),
+        )
+        u = 3 if geo.Point(e.xy(0)).distance(geo.Point(m.door)) < 8 else e.w - 3
+        f = Wall(*e.xy(u), e.c, e.s)
+        entry(m, Wall(*f.xy(0, -1.3), f.c, f.s), 2.7, sign=False, grade=0.15)
+        f.box(m, 0, 3.72, 0.1, 5.4, 0.95, 0.24, "4a4a49")
+        for s in (-1, 1):
+            f.box(m, s * 2.45, 1.6, 0.05, 0.6, 4.3, 0.6, "e6e5df")
+        lettering(m, f, "언어교육원", 0, 3.74, 0.23, 0.5, "c9cac6")
+        if not m.lod:
+            m.doors.append(f.pt(0, 0.15, -1.1))
     else:
         e = Wall(
             *m.axis.xy(30.5, -8.2), -m.axis.c * 0.89 - m.axis.s * 0.456, -m.axis.s * 0.89 + m.axis.c * 0.456

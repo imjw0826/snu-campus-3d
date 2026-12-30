@@ -1,6 +1,7 @@
 """Generate stand-alone campus meshes from the checked-in survey and photo profiles."""
 
 import base64
+import itertools
 import json
 import struct
 from math import atan2, cos, pi, radians, sin
@@ -183,6 +184,21 @@ floors = {
     "71": 4,
     "8": 6,
 }
+# Paving in front of a door against the survey anchor, read from the merged terrain.
+SILLS = {
+    "15": 0.7,
+    "32-1": 0.68,
+    "7": 0.3,
+    "43-1": -0.2,
+    "57": -0.4,
+    "80": -0.5,
+    "220": 0.4,
+    "925": -0.17,
+    "941": -0.19,
+    "r9741477": 1.1,
+}
+# Doors drawn at the mapped opening without a photograph of the threshold.
+LISTED = ("1", "41", "47", "57", "222")
 glass = "476270"
 silver = "d6d9d5"
 dark = "36434a"
@@ -608,7 +624,9 @@ class Model(Mesh):
             if geo.Point(e.xy(e.w * 0.5)).distance(p.boundary) > 0.08:
                 continue
             if self.lod:
-                if e.w > 4 and not (self.n in elevations.BRICK_HALLS | elevations.SCIENCE and elevations.gable(self, e)):
+                if e.w > 4 and not (
+                    self.n in elevations.BRICK_HALLS | elevations.SCIENCE and elevations.gable(self, e)
+                ):
                     for k in range(count):
                         y = lo + (k + 0.56) * h
                         self.quad(
@@ -675,6 +693,8 @@ class Model(Mesh):
                         geo.Point(e.xy(u, -0.48))
                     ):
                         continue
+                    if self.n == "137-1" and geo.Point(e.xy(u)).distance(geo.Point(self.door)) < 4.5:
+                        continue  # The corner porch has its own two posts.
                     if self.n == "60":
                         pier = geo.Point(e.xy(u, -0.48))
                         if any(self.rect(x, 11.45, 3.22, 5.92).covers(pier) for x in (-5.48, 14.1)):
@@ -755,9 +775,20 @@ class Model(Mesh):
                 frame.box(self, (k - 0.5) * 1.65, h + 3.04, 0, 1.32, 0.78, 1.3, "acb3ae")
                 frame.box(self, (k - 0.5) * 1.65, h + 3.46, 0, 0.99, 0.08, 1, dark)
 
+    def settle(self, start):
+        """Move an entrance drawn since `start` to the paving measured in front of it."""
+        dy = SILLS.get(self.n or self.b["id"], 0)
+        if dy:
+            self.vertices[start:] = [(x, y + dy, z) for x, y, z in self.vertices[start:]]
+
     def entry(self, wide=5):
-        if self.lod:
-            return
+        if not self.lod:
+            start = len(self.vertices)
+            self.opening(wide)
+            if self.n not in ("500", "502"):
+                self.settle(start)
+
+    def opening(self, wide):
         # Retain the surveyed grade anchor but fit the opening inside a straight wall.
         if self.n == "65":
             return
@@ -837,6 +868,8 @@ class Model(Mesh):
             f.box(self, 0, 3.36, 0.54, wide + 0.11, 0.14, 1.31, dark)
         else:
             f.box(self, 0, 3.17, 0.35, wide, 0.19, 1.08, self.wall)
+        if self.n in LISTED:
+            self.doors.append(f.pt(0, SILLS.get(self.n, 0), 0.41))
         # A shallow framed pair replaces the box projecting through end walls.
         f.box(self, 0, 1.45, 0.16, 2.91, 2.91, 0.49, "3e585e")
         for i in (-1, 0, 1):
@@ -899,17 +932,7 @@ class Model(Mesh):
             self.facade(p.difference(self.cut), 0, height, 1)
             self.top(p, height, False)
         if self.kind in ("shed", "utility") and self.w * self.d < p.area * 1.25:
-            vault(
-                self,
-                0,
-                0,
-                self.w + 0.52,
-                self.d + 0.5,
-                height,
-                0.19 * min(self.d, 10),
-                "b1b3b2",
-                2,
-            )
+            pitched(self, height, 0.19 * min(self.d, 10), "b1b3b2")
         if n == "932":
             from landmarks import portal
 
@@ -919,6 +942,40 @@ class Model(Mesh):
         elif self.kind != "utility":
             self.entry()
         return height
+
+
+def pitched(m, h, rise, col):
+    """One ridge along local X, cut back where the survey outline has a notch."""
+    a = m.axis
+    flat = geo.transform(
+        m.p.simplify(0.5),
+        lambda q: (q - (a.x, a.z)) @ ((a.c, -a.s), (a.s, a.c)),
+    )
+    cuts = [-m.w / 2]
+    for x in sorted(x for x, _ in flat.exterior.coords):
+        if x - cuts[-1] > 1.5 and m.w / 2 - x > 1.5:
+            cuts.append(x)
+    cuts.append(m.w / 2)
+    half = m.d / 2 + 0.25
+    for i, (l, r) in enumerate(itertools.pairwise(cuts)):
+        _, lo, _, hi = flat.intersection(geo.box(l + 0.2, -99, r - 0.2, 99)).bounds
+        lo, hi = max(-half, lo - 0.25), min(half, hi + 0.25)
+        lo, hi = -half if lo + half < 1.5 else lo, half if half - hi < 1.5 else hi
+        L, R = l - 0.26 * (i == 0), r + 0.26 * (i == len(cuts) - 2)
+        spots = sorted({lo, *([0] if lo < 0 < hi else []), hi})
+        pt = m.axis.pt
+        for z, Z in itertools.pairwise(spots):
+            y, Y = (h + rise * (1 - abs(v) / half) for v in (z, Z))
+            m.quad(pt(L, y, z), pt(R, y, z), pt(R, Y, Z), pt(L, Y, Z), col)
+            for u in (L, R):
+                m.quad(pt(u, h, z), pt(u, y, z), pt(u, Y, Z), pt(u, h, Z), stone)
+            if not m.lod:
+                for u in range(round(L), round(R) + 1, 5):
+                    m.span((u, y, z), (u, Y, Z), 0.14, 0.13, silver)
+        for z in (lo, hi):
+            if abs(z) < half - 0.1:
+                y = h + rise * (1 - abs(z) / half)
+                m.quad(pt(L, h, z), pt(R, h, z), pt(R, y, z), pt(L, y, z), stone)
 
 
 def vault(m, x, z, w, d, h, rise, col, segments=14):
@@ -1089,7 +1146,9 @@ def kwanjeong(m):
     m.block(bar, 18, 34.5, taupe, "9d9f9c")
     # Headroom where the outdoor stair climbs out under the rear half.
     lift, notch = soffit + 2 * 35.9 / 13.5, 59.5
-    m.block(block.difference(m.rect((inner + notch) / 2 - 1, -3.25, notch - inner + 2, 10.5)), soffit, lift, taupe)
+    m.block(
+        block.difference(m.rect((inner + notch) / 2 - 1, -3.25, notch - inner + 2, 10.5)), soffit, lift, taupe
+    )
     m.block(block, lift, 18.01, taupe)
     m.slab((south - 63.8) / 2, 34.72, -2.6, south + 64, 0.4, 19, "6a6d6f")
     for x in (-25, 12):
@@ -1104,7 +1163,10 @@ def kwanjeong(m):
             for e in edges(p):
                 for j in range(rows):
                     y = lo + 2.5 + j * 2.76
-                    m.quad(*(e.pt(u, v, 0.1) for u, v in ((1, y), (e.w - 1, y), (e.w - 1, y + 1), (1, y + 1))), "6d8298")
+                    m.quad(
+                        *(e.pt(u, v, 0.1) for u, v in ((1, y), (e.w - 1, y), (e.w - 1, y + 1), (1, y + 1))),
+                        "6d8298",
+                    )
         return
     from detail import lettering
     from elevations import face
@@ -1129,8 +1191,20 @@ def kwanjeong(m):
         leaf(0.5, 1, 0.2, "bfb29d" if light else "d0c5b3")
         t.quad((-0.5, 0.5, far), (0.02, 0.5, near), (0.02, 0.5, near + 0.2), (-0.5, 0.5, far), "3b352e")
         t.quad((0.02, 0.5, 0.2), (0.02, 0.5, near + 0.2), (0.02, 1, near + 0.2), (0.02, 1, 0.2), "6a6154")
-        t.quad((0.02, step, near), (0.5, step, far), (0.5, 1, far), (0.02, 1, near), "7f7565" if light else "938876")
-        t.quad((0.02, 0, 0.2), (0.5, 0, 0.03), (0.5, step, 0.03), (0.02, step, 0.2), "4e79a8" if light else "466a90")
+        t.quad(
+            (0.02, step, near),
+            (0.5, step, far),
+            (0.5, 1, far),
+            (0.02, 1, near),
+            "7f7565" if light else "938876",
+        )
+        t.quad(
+            (0.02, 0, 0.2),
+            (0.5, 0, 0.03),
+            (0.5, step, 0.03),
+            (0.02, step, 0.2),
+            "4e79a8" if light else "466a90",
+        )
         t.quad((0.02, 0, 0.2), (0.02, 0, near), (0.02, step, near), (0.02, step, 0.2), "675e52")
         t.quad((0.02, step, 0.2), (0.5, step, 0.03), (0.5, step, far), (0.02, step, near), "3b352e")
         return t
@@ -1144,10 +1218,14 @@ def kwanjeong(m):
             shift = 0.5 * (i % 2)
             dy = (hi - lo) / (rows + 1.5)
             m.instance("close", lambda: scale("close"), e, u, lo, 0.01, w, dy * (0.5 + shift))
-            m.instance("close", lambda: scale("close"), e, u, hi - dy * (1 - shift), 0.01, w, dy * (1 - shift))
+            m.instance(
+                "close", lambda: scale("close"), e, u, hi - dy * (1 - shift), 0.01, w, dy * (1 - shift)
+            )
             for j in range(rows):
                 tint = "light" if (i + 2 * j) % 5 < 3 else "deep"
-                m.instance(tint, lambda tint=tint: scale(tint), e, u, lo + dy * (0.5 + shift + j), 0.01, w, dy)
+                m.instance(
+                    tint, lambda tint=tint: scale(tint), e, u, lo + dy * (0.5 + shift + j), 0.01, w, dy
+                )
 
     for e in edges(bar):
         x = (e.xy(e.w / 2)[0] - m.axis.x) * m.axis.c + (e.xy(e.w / 2)[1] - m.axis.z) * m.axis.s
