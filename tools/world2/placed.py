@@ -88,8 +88,12 @@ for e in osm():
         for i in range(m): a_, b_ = q + (u - q) * i / m, q + (u - q) * (i + 1) / m; beam((a_[0], y + .95 + 1.3 * i / m, a_[1]), (b_[0], y + .95 + 1.3 * (i + 1) / m, b_[1]), .06, .09, code['redpave' if i % 2 else 'white'])
         ng_ += 1
 # 주차칸: 주차장 면마다 긴 쪽을 따라 한 줄 또는 두 줄
-nk = 0; bl = []
-for q in getattr(LY['park'], 'geoms', [LY['park']]):
+nk = 0; bl = []; _l13 = Polygon(LOT13).buffer(.6); _pk = LY['park'].difference(_l13)
+for x0_, x1_, z0_, z1_ in ROWS13:  # 밝은 블록을 깐 두 줄짜리 칸: 가운데 선과 칸 선
+    paint([t for t in shapely.constrained_delaunay_triangles(shapely.box(x0_, z0_, x1_, z1_).intersection(LY['park'])).geoms], code['deck'], gtree, GT_, GP_, .003); bl.append(LineString([(x0_, (z0_ + z1_) / 2), (x1_, (z0_ + z1_) / 2)]).buffer(.05))
+    bl += [LineString([(x, z), (x, z + s_ * 5.2)]).buffer(.05, cap_style='flat') for x in np.arange(x0_, x1_ + .1, 2.6) for z, s_ in ((z0_, 1), (z1_, -1))]
+bl += [LineString([(-120.3, z), (-115.2, z)]).buffer(.05, cap_style='flat') for z in np.arange(1088, 1127, 2.6)]
+for q in getattr(_pk, 'geoms', [_pk]):
     if q.area < 260 or ST_APRON.contains(q.representative_point()): continue
     r = np.array(q.minimum_rotated_rectangle.exterior.coords)[:4]; u, v = r[1] - r[0], r[2] - r[1]
     if np.hypot(*u) < np.hypot(*v): r = np.roll(r, -1, 0); u, v = r[1] - r[0], r[2] - r[1]

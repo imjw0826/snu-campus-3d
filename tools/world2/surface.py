@@ -163,7 +163,7 @@ stream = unary_union([stream] + [LineString(e['p']).buffer(2.2) for e in E if e.
 cor = unary_union([road, stair, side, ped, foot]); stream = clean(stream.difference(unary_union([cor.buffer(.5), bu_out]))); water = clean(water.difference(cor))
 trail = clean(unary_union([trail] + [Polygon(p).buffer(0) for p in SOIL]).difference(unary_union([cor, bu_out, water, stream, area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way')])))
 park = clean(area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way' and 'building' not in t).difference(unary_union([cor, bu_out])))
-pitch = {k: area(lambda t, e, k=k: t.get('leisure') == 'pitch' and KIND(t, e) == k) for k in ('turf', 'sand', 'court')}
+pitch = {k: area(lambda t, e, k=k: t.get('leisure') == 'pitch' and e['id'] not in NOPITCH and KIND(t, e) == k) for k in ('turf', 'sand', 'court')}
 pitch['turf'] = pitch['turf'].difference(ST_APRON.buffer(4)).union(ST_FIELD); pitch['tartan'] = ST_TRACK; pitch['sand'] = pitch['sand'].difference(ST_APRON).union(ST_SAND); pitch['court'] = pitch['court'].difference(ST_APRON.buffer(1)).union(oval(ST_R).difference(unary_union([ST_FIELD, ST_TRACK, ST_SAND]))); park = clean(unary_union([park, ST_APRON.difference(unary_union([cor, bu_out]))]))
 park = clean(unary_union([park.difference(ST_APRON)] + [Polygon(p).buffer(0).difference(unary_union([cor, bu_out])) for p in PARKS])); trail = clean(unary_union([trail, ST_APRON.difference(unary_union([cor, bu_out, pitch['turf'], pitch['tartan'], pitch['sand'], pitch['court']]))]))
 sand = unary_union([area(lambda t, e: t.get('natural') == 'sand')] + [Polygon(p) for p in SAND])
@@ -257,7 +257,7 @@ for (L, s0, s1, h0, h1, k, wi), fl in zip(tread, flats):  # 계단 옆 땅은 �
     q = ras(L.buffer(ways[wi]['w'] / 2 + .3, cap_style='flat').intersection(stair)) & ~mc
     if q.any(): d_ = shapely.line_locate_point(L, shapely.points(Xg[q], Zg[q])); ok = (d_ > s0) & (d_ < s1); r = np.argwhere(q)[ok]; fix[r[:, 0], r[:, 1]] = h0 + (h1 - h0) * np.interp(d_[ok], fl.s, fl.e)
 for (p, y), t_ in zip(TIERP, TIERS):
-    if t_[2] != 'retain': q = ras(p) & ms; fix[q] = y  # 채광 도랑은 둘레 땅을 끌어내리지 않는다
+    q = ras(p) & ms & (~mc if t_[2] == 'retain' else True); fix[q] = np.nan if t_[2] == 'retain' else y  # 채광 도랑은 둘레 땅을 끌어내리지 않고, 멀리 있는 계단의 높이도 물려받지 않는다
 for p, y in FLATP: q = ras(p) & ~ms; fix[q] = y + .1
 q = ras(ST_APRON) & np.isnan(fix); fix[q] = ST_Y
 q = ras(trail) & np.isnan(fix); fix[q] = Hc(np.c_[Xg[q], Zg[q]], 'any')
