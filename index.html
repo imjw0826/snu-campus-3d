@@ -1,64 +1,46 @@
 <!doctype html>
 <html lang="ko">
-<head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>서울대학교 3D 캠퍼스</title>
-  <meta name="description" content="서울대학교 관악캠퍼스를 3D로 둘러보고 직접 걸어 다니는 지도">
-  <meta name="theme-color" content="#e4e3df">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23353a35'/%3E%3Cpath d='M9 30V15l11-6 11 6v15H9m11-21v21M9 21h22' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=20261225-d">
-  <script type="importmap">{"imports":{"three":"./assets/three.module.js"}}</script>
-  <link rel="modulepreload" href="./assets/three.module.js"><link rel="modulepreload" href="./assets/three.core.js"><link rel="modulepreload" href="./assets/OrbitControls.js">
-  <link rel="modulepreload" href="./renderer.js?v=20261225-d"><link rel="modulepreload" href="./details.js?v=20261225-d"><link rel="modulepreload" href="./cars.js?v=20261225-d"><link rel="modulepreload" href="./data/map-data.js?v=20261225-d"><link rel="modulepreload" href="./building-structures.js?v=20261225-d"><link rel="modulepreload" href="./native.js?v=20261225-d"><link rel="modulepreload" href="./device.js?v=20261225-d"><link rel="modulepreload" href="./walk-hud.js?v=20261225-d"><link rel="modulepreload" href="./optimize.js?v=20261225-d"><link rel="modulepreload" href="./landscape.js?v=20261225-d"><link rel="modulepreload" href="./mesh-kit.js?v=20261225-d"><link rel="modulepreload" href="./ground.js?v=20261225-d"><link rel="modulepreload" href="./streets.js?v=20261225-d"><link rel="modulepreload" href="./furniture.js?v=20261225-d"><link rel="modulepreload" href="./photo-models.js?v=20261225-d"><link rel="modulepreload" href="./gate.js?v=20261225-d"><link rel="modulepreload" href="./walk.js?v=20261225-d"><link rel="modulepreload" href="./town.js?v=20261225-d"><link rel="modulepreload" href="./links.js?v=20261225-d"><link rel="modulepreload" href="./passages.js?v=20261225-d"><link rel="modulepreload" href="./terrain.js?v=20261225-d"><link rel="modulepreload" href="./scenery.js?v=20261225-d"><link rel="modulepreload" href="./foliage.js?v=20261225-d"><link rel="modulepreload" href="./look.js?v=20261225-d"><link rel="modulepreload" href="./post.js?v=20261225-d"><link rel="modulepreload" href="./surface.js?v=20261225-d"><link rel="modulepreload" href="./people.js?v=20261225-d"><link rel="modulepreload" href="./wear.js?v=20261225-d"><link rel="modulepreload" href="./traffic.js?v=20261225-d"><link rel="modulepreload" href="./assets/placement.js?v=20261225-d">
-  <link rel="preload" href="./assets/placement_bg.wasm?v=20261225-d" as="fetch" type="application/wasm" crossorigin>
-</head>
-<body class="is-intro">
-  <main class="app">
-    <aside class="sidebar" id="sidebar" aria-label="건물 찾기">
-      <header class="sheet-header mobile-only"><button id="close-list" class="icon-button mobile-only" aria-label="건물 목록 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
-      <label class="search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-        <input id="search" type="search" placeholder="건물 번호, 이름, 강의실" aria-label="건물 번호, 이름 또는 강의실(예: 301-118)" autocomplete="off" spellcheck="false">
-        <kbd class="kbd" aria-hidden="true">/</kbd>
-        <button type="button" id="clear-search" class="search-clear" aria-label="검색어 지우기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
-      </label>
-      <div class="segments scope" role="group" aria-label="건물 표시 범위"><button data-scope="all" aria-pressed="true" class="active">전체 캠퍼스</button><button data-scope="review" aria-pressed="false">사진 기반 모델</button></div>
-      <div class="list-heading"><span id="result-count" aria-live="polite"></span></div>
-      <div class="building-list" id="building-list" role="group" aria-label="건물 목록">
-        <div class="list-skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      </div>
-    </aside>
-    <div class="scrim" id="scrim" aria-hidden="true"></div>
-    <section class="workspace" aria-label="캠퍼스 지도">
-      <div class="toolbar">
-        <button class="icon-button mobile-only" id="open-list" aria-label="건물 목록 열기" aria-controls="sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-        <div class="segments view" role="group" aria-label="지도 보기"><button data-view="2d" aria-pressed="false">2D 지도</button><button data-view="3d" aria-pressed="true" class="active">3D 모형</button></div>
-        <label class="detail-toggle"><input id="detail-toggle" class="switch" type="checkbox" role="switch" checked><span>상세 모델</span></label>
-        <label class="detail-toggle quality-toggle" title="하늘빛, 그늘 깊이, 빛 번짐 같은 화면 효과입니다. 화면이 느리면 꺼 주세요."><input id="quality-toggle" class="switch" type="checkbox" role="switch"><span>고화질</span></label>
-        <button class="button primary" id="walk" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4.5a1.6 1.6 0 1 0 0-.01M10 21l2-6-2.5-2.5L11 8l3 2 3 1M12 15l3 2 1 4M8 12l1-3 2-1"/></svg><span>걷기</span></button>
-      </div>
-      <div class="map-stage" id="map-stage">
-        <div id="map" aria-label="건물을 클릭해 선택할 수 있는 3D 지도"></div>
-        <div id="labels" aria-hidden="true"></div>
-        <section class="intro" id="intro" aria-label="시작 화면">
-          <div class="intro-copy"><span class="intro-over">서울대학교</span><h1>관악캠퍼스</h1><p>정문에서 공대까지, 걸어서 둘러보는 3D 캠퍼스</p>
-            <div class="intro-actions" id="intro-actions" hidden><button class="intro-start" id="intro-walk" type="button">걷기 시작<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="intro-map" id="intro-map" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 2.5v13L9 17l6 3 6-2.5v-13L15 7 9 4ZM9 4v13M15 7v13"/></svg>캠퍼스 지도</button></div>
-            <div id="loading" role="status"><span class="loader"></span><span id="loading-step">건물과 지도를 준비하고 있습니다.</span></div></div>
-        </section>
-        <div id="map-error" hidden role="alert"></div>
-        <aside class="inspector" id="inspector" hidden aria-label="선택한 건물 정보"></aside>
-        <div class="map-legend"><span><i class="legend-base"></i>기본 모형</span><span><i class="legend-detail"></i>상세 모델</span><span><i class="legend-schematic"></i>윤곽 미확인</span></div>
-        <div class="map-controls">
-          <button id="north" data-tip="북쪽 정렬" aria-label="북쪽 정렬"><b>N</b><svg viewBox="0 0 28 32" aria-hidden="true"><path d="M14 3 24 28 14 23 4 28Z" fill="currentColor" stroke="none"/></svg></button>
-          <div class="zoom-controls"><button id="zoom-in" data-tip="확대" aria-label="확대"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="zoom-out" data-tip="축소" aria-label="축소"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button></div>
-          <button id="reset-view" data-tip="전체 캠퍼스 보기" aria-label="전체 캠퍼스 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
-        </div>
-        <div id="walk-hud" class="walk-hud" hidden></div>
-        <div class="map-bottom"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="https://polyhaven.com" target="_blank" rel="noreferrer">재질·하늘 Poly Haven</a> · <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noreferrer">인물 Microsoft Rocketbox</a></div>
-        <div class="scale"><span id="scale-label">100 m</span><div id="scale-bar"></div></div>
-      </div>
-    </section>
-  </main>
-  <script type="module" src="./app.js?v=20261225-d"></script>
-</body>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>서울대 관악캠퍼스 3D</title><link rel="icon" href="data:,">
+<style>
+:root{--ink:#1d211e;--sub:#6b726d;--line:#e3e6e3;--panel:rgba(250,251,250,.94);--accent:#2f7d55;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--ink)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#dfe5ea;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.panel{position:fixed;background:var(--panel);border-radius:16px;box-shadow:0 1px 2px rgba(20,30,25,.06),0 6px 20px rgba(20,30,25,.08)}
+button,input{font:inherit;color:inherit;border:0;background:none}button{cursor:pointer;min-height:44px;touch-action:manipulation}#head,#tools,#card{touch-action:manipulation}#places{touch-action:pan-x}#list{touch-action:pan-y}#wait button{padding:0 22px;border-radius:12px;background:var(--accent);color:#fff}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#head{top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));width:300px;max-width:calc(100vw - 28px);padding:6px}
+#q{width:100%;height:44px;padding:0 14px;border-radius:12px;font-size:16px;-webkit-user-select:text;user-select:text}#q::placeholder{color:var(--sub)}
+#list{border-top:1px solid var(--line);margin-top:4px;padding-top:4px;max-height:min(46vh,420px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#list button{display:block;width:100%;text-align:left;padding:0 14px;border-radius:10px;font-size:15px}#list button:hover{background:#eef2ef}
+#tools{top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));padding:4px;display:flex}#tools button{padding:0 16px;border-radius:12px;font-size:15px}#tools button:hover{background:#eef2ef}
+#places{bottom:calc(14px + env(safe-area-inset-bottom));left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100vw - 28px);display:flex;overflow-x:auto;padding:4px;scrollbar-width:none}#places::-webkit-scrollbar{display:none}#places button{flex:none;padding:0 14px;border-radius:12px;font-size:15px}#places button:hover{background:#eef2ef}
+#card{left:calc(14px + env(safe-area-inset-left));bottom:calc(84px + env(safe-area-inset-bottom));width:300px;max-width:calc(100vw - 28px);padding:16px}#card b{display:block;font-size:17px}#card span{color:var(--sub);font-size:14px;display:block;margin:4px 0 12px}#go{width:100%;border-radius:12px;background:var(--accent);color:#fff}
+#stick{display:none;left:calc(26px + env(safe-area-inset-left));bottom:calc(92px + env(safe-area-inset-bottom));width:116px;height:116px;border-radius:50%;touch-action:none;background:rgba(250,251,250,.55)}#stick i{position:absolute;inset:34px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(20,30,25,.2)}
+@media (pointer:coarse){body.walk #stick{display:block}}
+#src{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(74px + env(safe-area-inset-bottom));font-size:11px;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.7);text-align:right;max-width:46vw}#src a{color:inherit}#fps{position:fixed;top:70px;right:16px;font-size:12px;color:#fff;text-shadow:0 0 3px #000}
+#wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#eef1ef;transition:opacity .5s}body.ready #wait{opacity:0;pointer-events:none}#bar{width:200px;height:4px;border-radius:4px;background:#d6dbd7;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+[hidden]{display:none!important}@media (max-width:640px){#head{width:calc(100vw - 176px)}#tools button{padding:0 10px}}
+</style>
+<canvas id="view" aria-label="관악캠퍼스 3D 지도"></canvas>
+<div id="head" class="panel"><input id="q" type="search" placeholder="건물 이름이나 동 번호" autocomplete="off" aria-label="건물 검색"><div id="list" hidden></div></div>
+<div id="tools" class="panel"><button id="air">하늘에서</button><button id="top">평면</button></div>
+<div id="card" class="panel" hidden><b></b><span></span><button id="go">여기서 걷기</button></div>
+<div id="stick" class="panel"><i></i></div>
+<nav id="places" class="panel" aria-label="장소"></nav>
+<div id="src">지도 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>·Overture (ODbL) · 표고 서울특별시·국토지리정보원 · 수목 Meta/WRI (CC BY 4.0), Copernicus Sentinel-2 · 재질 Poly Haven</div>
+<div id="fps"></div>
+<div id="wait"><div>캠퍼스를 불러오는 중</div><div id="bar"><i></i></div></div>
+<script>
+// 열리지 않을 때 이유를 보여 준다. 지난번에 탭이 갑자기 꺼졌으면(W2LITE) 가볍게 다시 연다
+(function(){var S={get:function(k){try{return sessionStorage.getItem(k)}catch(e){}},set:function(k,v){try{v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}}},w=document.getElementById('wait'),gone=false;
+function say(t,b){w.firstChild.textContent=t;document.getElementById('bar').style.display='none';document.body.classList.remove('ready');if(b&&!w.querySelector('button')){var x=document.createElement('button');x.textContent=b;x.onclick=function(){location.reload()};w.appendChild(x)}}
+window.W2FAIL=function(k){if(k==='lost'){var n=Date.now(),p=+S.get('w2lost')||0;S.set('w2lost',n);S.set('w2back','1');if(n-p<60000)S.set('w2lite','1');if(!document.hidden&&n-p>10000)location.reload();else say('화면을 다시 열어야 합니다.','다시 열기')}else say(k,'다시 시도')};
+var died=S.get('w2alive')==='1';window.W2LITE=died||S.get('w2lite')==='1';window.W2BACK=died||S.get('w2back')==='1';S.set('w2back',null);if(died)S.set('w2lite','1');S.set('w2alive','1');
+addEventListener('pagehide',function(){gone=true;S.set('w2alive',null)});addEventListener('pageshow',function(e){if(e.persisted){gone=false;S.set('w2alive','1')}});
+document.addEventListener('visibilitychange',function(){if(!gone){S.set('w2alive',document.hidden?null:'1');S.set('w2back',document.hidden?'1':null)}});
+var ok=false;try{ok=!!window.WebGL2RenderingContext&&!!window.DecompressionStream&&!!window.createImageBitmap}catch(e){}
+if(!ok){say('이 브라우저에서는 3D 지도를 열 수 없습니다. iPadOS와 Safari를 16.4 이상으로 올려 주세요.');return}
+function bad(){if(!document.body.classList.contains('ready'))window.W2FAIL('지도를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.')}addEventListener('error',bad);addEventListener('unhandledrejection',bad);
+var s=document.createElement('script');s.type='module';s.src='app.js';s.onerror=bad;document.body.appendChild(s)})();
+</script>
 </html>
