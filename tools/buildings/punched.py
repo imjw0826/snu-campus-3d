@@ -15,6 +15,7 @@ from precincts import entry, frontage
 
 # glass, frame, mullions, transom, lintel, sill, lower band, bars
 STYLES = {
+    "ventlight": ("4d7b78", "3b3f45", (0.76,), 0.32, None, None, None, 0),
     "slit": ("6f98a3", "3c494b", (), 0.24, None, "3c494b", None, 0),
     "red": ("718790", "d9dad4", (0.5,), None, "bdb9ae", "bdb9ae", None, 0),
     "orange": ("7f949b", "3a4d52", (0.32,), 0.72, "b9b8b2", "b9b8b2", None, 0),
@@ -684,9 +685,13 @@ def vaccine(m):
         return a_local(a, x, z)
 
     porch = m.rect(-14, -23, 31, 7).intersection(m.p)
+    # web-naver-01: the glazed hall sits well behind the wall plane, held by a
+    # white frame whose jambs and head stand forward.
+    hall = m.rect(10.5, -23.6, 15.4, 3.6)
     m.block(m.p, -9, 0, stone)
-    m.block(m.p.difference(porch), 0, 4.4, stone)
-    m.block(m.p, 4.4, top, stone, ROOF)
+    m.block(m.p.difference(porch).difference(hall), 0, 4.4, stone)
+    m.block(m.p.difference(hall), 4.4, 12.9, stone, underside=False)
+    m.block(m.p, 12.9, top, stone, ROOF)
     coping(m, m.p, top, "e0e0da", 0.4, 0.08)
     attic = m.p.buffer(-4.2, join_style=2)
     m.block(attic, top, 20.6, "b3b8b6", ROOF)
@@ -735,9 +740,16 @@ def vaccine(m):
 
     north = local(m, 0, -24.55, "z", -1)
     # Hall three storeys high beside the entrance porch.
-    louvred(north, -10.5, 16, 0.4, 12.4)
-    north.box(m, -10.5, 12.75, 0.3, 17, 0.7, 0.8, "e0e0da")
-    north.box(m, -2, 6.4, 0.3, 0.8, 12.8, 0.8, "e0e0da")
+    glazed = local(m, 10.5, -21.8, "z", -1)
+    louvred(glazed, 0, 15.4, 0.45, 12.9)
+    for i in range(1, 8 if not m.lod else 0):
+        glazed.box(m, -7.7 + 1.925 * i, 6.7, 0.22, 0.08, 12.4, 0.14, fin)
+    # local() on the -z side runs u against x.
+    for u, w in ((-1.75, 1.9), (-19.4, 2.2)):
+        north.box(m, u, 6.75, -0.2, w, 13.5, 2.6, "e0e0da")
+    north.box(m, -10.55, 13.35, -0.2, 19.5, 0.95, 2.6, "e0e0da")
+    for i in range(2):
+        north.box(m, -10.5, 0.02 + 0.2 * i, 2.1 - 0.6 * i, 21 - 1.2 * i, 0.5, 2.6, "c4c3bb")
     for x in (-28, -21, -14, -7):
         m.slab(x, 2.2, -24, 1, 4.4, 1, stone)
     inner = local(m, -14, -19.5, "z", -1)
@@ -766,7 +778,7 @@ def vaccine(m):
     m.slab(-52.52, 2.4, 9.5, 0.1, 3.7, 7.5, "3b4143")
     if not m.lod:
         for i in range(8):
-            m.slab(-52, 8, 3.2 + 1.6 * i, 0.09, 6, 0.09, "b5b7b7")
+            m.slab(-52, 9.6, 3.2 + 1.6 * i, 0.09, 9.2, 0.09, "b5b7b7")
     lettering(m, west, "IVI", -2.2, 19.3, 1.0, 1.5, "3d6d9a")
 
 

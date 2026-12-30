@@ -950,42 +950,6 @@ def storeys14(m):
     m.block(m.rect(0, 0, 59.9, 27.6), 24.05, 24.4, "98a2a5", "8d918f")
 
 
-def dental(m):
-    h = 8
-    m.base(m.p, h, 1.45, True)
-    m.facade(m.p.buffer(-1.3), h, 20, 3, "glass", "706b61", "756954")
-    for side in (-1, 1):
-        m.slab(0, h, side * m.d / 2, m.w, 0.64, 3, IVORY)
-        for x in range(-int(m.w * 0.45), int(m.w * 0.45), 1):
-            if x < -12 or 2 < x < 13:
-                continue
-            m.slab(x, (20 + h) / 2, side * m.d / 2, 0.23, 20 - h, 1.1, "9e7957")
-    m.slab(-25, 15, 0, 29, 14, 33, "d8c4ac")
-    m.slab(-8, 21.82, 2, 49, 0.45, 26, "b8ac97")
-    m.slab(-11, 23.17, 4, 42, 2.7, 19, "604a3e")
-    if not m.lod:
-        for j in range(-32, 11):
-            m.slab(j, 23.17, -5.73, 0.18, 2.72, 0.54, "9c7652")
-    for x in range(-35, -16, 3):
-        for s in [-1, 1]:
-            m.slab(x, 15, s * 16.55, 0.76, 10.55, 0.23, "485057")
-    m.slab(8, 15, 0, 12, 14, 30, "c9b69f")
-    m.slab(12, 21.95, 0, 52, 0.62, 30, "785a46")
-    m.slab(26, 15, -1.7, 25, 14, 36, "d6c3a9")
-    m.slab(26, 6.08, -14, 24.6, 3.82, 3.8, "75a1b1")
-    m.slab(26, 8, -17.4, 25.15, 0.38, 5.22, "867461")
-    for j in range(15, 38, 2):
-        m.slab(j, 6.11, -15.96, 0.089, 3.89, 0.16, "d4cfbf")
-    for j in range(-15, 13, 3):
-        m.slab(38.58, 15, j, 0.18, 9.5, 0.77, "506675")
-    for x in (18, 21, 31, 34):
-        for z in (-19.77, 16.38):
-            m.slab(x, 15, z, 0.71, 10, 0.27, GLASS)
-    stairs(m, 25, -19, 13, 1.19, 5.6)
-    m.slab(25, 1, -13, 13, 0.38, 2, IVORY)
-    portal(m, 25, -13.08, (0, -1), 1.19, 7)
-
-
 def memorial(m):
     m.block(m.p, -8, 14.6, "cfbcaa", ROOF)
     for e in () if m.lod else edges(m.p):
@@ -1070,10 +1034,11 @@ def language(m):
     from precincts import entry, frontage
 
     f = frontage(m, 107, -742, 6)
-    entry(m, f, 4.45, depth=-0.85, verified=True, grade=1.74)
-    f.box(m, 0, 5.37, 0.96, 6.8, 0.47, 2.8, "543f32")
+    # The court is level with the datum: doors, piers and canopy all start there.
+    entry(m, f, 4.45, depth=-0.85, verified=True)
+    f.box(m, 0, 3.62, 0.96, 6.8, 0.47, 2.8, "543f32")
     for side in (-1, 1):
-        f.box(m, side * 2.9, 2.76, 0.6, 0.6, 5.48, 1.5, "724535")
+        f.box(m, side * 2.9, 1.7, 0.6, 0.6, 3.4, 1.5, "724535")
     from math import cos, pi, sin
 
     for i in range(14):
@@ -1257,7 +1222,6 @@ special.update(
         "310": engineer_house,
         "502": science502,
         "14": history,
-        "86": dental,
         "84": memorial,
         "74": arts,
         "85": veterinary,

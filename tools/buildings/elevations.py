@@ -1333,7 +1333,7 @@ def refine(m):
     n = m.n
     if n in ("24", "25", "26", "27", "33") or m.b["number"] == "919":
         terraces(m)
-    elif n in ("57", "131", "133", "311"):
+    elif n in ("57", "131", "133"):
         institutes(m)
     elif n in ("122-3", "125-2"):
         annex(m)
@@ -1393,33 +1393,34 @@ def institutes(m):
                         "657ea1" if i % 3 else "8297bb",
                     )
                 continue
-            sill = {"131": 1.85, "57": 1.59, "311": 0.95}.get(n, 1.05)
-            high = {"131": 2.8, "57": 3.05, "311": 3.88}.get(n, 2.75)
+            sill = {"131": 1.85, "57": 1.59}.get(n, 1.05)
+            high = {"131": 2.8, "57": 3.05}.get(n, 2.75)
             margin = min(e.w * 0.08, 1.4) if n != "133" else 0
             if n == "131" and e.w < 3:
                 continue
             face(m, e, margin, e.w - margin, y + sill, y + high, 0.06, "537786" if n != "133" else "3b5266")
             if m.lod:
                 continue
-            for i in range(1, int(e.w) - 1, 2 if n != "311" else 3):
+            for i in range(1, int(e.w) - 1, 2):
                 e.box(
                     m,
                     i,
                     y + (sill + high) / 2,
                     0.11,
-                    0.134 if n != "311" else 0.56,
+                    0.134,
                     high - sill,
                     0.19,
                     col if n != "133" else STEEL,
                 )
             if n == "133":
-                e.box(m, e.w / 2, y + sill - 0.21, 0.19, e.w + 0.18, 0.38, 0.68, col)
+                # The band stops at the door frame instead of crossing the leaves.
+                at = (m.door[0] - e.x) * e.c + (m.door[1] - e.z) * e.s
+                gap = k == 0 and geo.LineString([e.xy(0), e.xy(e.w)]).distance(geo.Point(m.door)) < 1
+                for l, r in [(-0.09, at - 1.52), (at + 1.52, e.w + 0.09)] if gap else [(-0.09, e.w + 0.09)]:
+                    if r - l > 0.2:
+                        e.box(m, (l + r) / 2, y + sill - 0.21, 0.19, r - l, 0.38, 0.68, col)
             if n == "57":
                 e.box(m, e.w / 2, y + 0.34, 0.1, e.w, 0.27, 0.44, "bac2c4")
-    if n == "311":
-        m.slab(-13, h + 1.47, 4, 22, 3.05, 12, "d5d9d6")
-        m.slab(-13, h + 2.1, 10.05, 21, 1.23, 0.15, "578a8f")
-        m.slab(-13, h + 3.09, 4, 23, 0.26, 13, LIME)
     if n == "57":
         # The convex lecture hall faces the southwest road. Two broken
         # ribbons follow the curve above a shaded, column-supported base.
