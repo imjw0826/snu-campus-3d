@@ -399,8 +399,8 @@ for num in ('13', '45', '47', '311'):  # 노란 제설함
 for num in ('12', '12'):  # 붉은 긴 의자
     r = spot(num, 1.9, .7, [(s * k, o) for o in (9, 11, 13, 16) for k in (6, 9, 12, 15) for s in (-1, 1)])
     if r: at = r[4]; [beam(at(-.85, v, .44), at(.85, v, .44), .12, .045, code['timber']) for v in (-.16, 0, .16)]; [beam(at(-.85, -.27, k), at(.85, -.27, k), .035, .11, code['timber']) for k in (.62, .77)]; [bx(at, u - .03, u + .03, -.26, .2, -.05, .41, 'dark') for u in (-.65, .65)]; put['bench'] += 1
-for num in ('8', '9', '10'):  # 지붕 달린 게시판
-    wb_ = [(s * k, o) for k in (6, 7.5, 9, 11, 13, 15, 18) for o in (.7, 1.1, 1.6) for s in ((1,) if num == '10' else (1, -1))]; r = spot(num, 4.9, .7, wb_) or spot(num, 2.5, .7, wb_)  # 문 앞을 비우고 벽을 따라 세운다
+for num in ('9', '10'):  # 지붕 달린 게시판(8동 현관 사진에는 없다)
+    wb_ = [(s * k, o) for k in (6, 7.5, 9, 11, 13, 15, 18) for o in (.8, 1.2, 1.7) for s in ((1,) if num == '10' else (1, -1))]; r = spot(num, 4.9, .7, wb_) or spot(num, 2.5, .7, wb_)  # 문 앞을 비우고 벽을 따라 세운다
     if r:
         at = r[4]; RB = np.random.default_rng(int(num)); two = LineString(CARS[-1].exterior.coords).length > 9; Z_ = (-1.2, 1.2) if two else (0,); W_ = 2.4 if two else 1.2
         [bx(at, u - .04, u + .04, -.04, .04, -.2, 2.15, 'metal') for u in ((-W_, 0, W_) if two else (-W_, W_))]; bx(at, -W_ - .1, W_ + .1, -.2, .2, 2.13, 2.19, 'metal')
