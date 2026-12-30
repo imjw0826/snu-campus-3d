@@ -12,7 +12,11 @@ POND = [([(-9.5, -83), (-6, -89.5), (0.5, -91.5), (6, -87.5), (12, -82.5), (18.5
 # 단마다 높이를 정한 면: 윤곽, 높이, 재질. 49동 안마당 관람석 다섯 줄, 풍산마당 객석과 무대, 행정관 앞 테라스
 def _arc(c, r, a0, a1): lo, hi = min(a0, a1), max(a0, a1); g = [lo] + [a for a in range(-360, 361, 4) if lo + .5 < a < hi - .5] + [hi]; g = g if a0 <= a1 else g[::-1]; return [(c[0] + r * math.cos(math.radians(a)), c[1] + r * math.sin(math.radians(a))) for a in g]  # 이웃한 호가 같은 각도에서 꺾여 틈이 없다
 _ring = lambda c, r0, r1, a0, a1: _arc(c, r0, a0, a1) + _arc(c, r1, a1, a0)
-TIERS = [(_ring((186, -386), 8.8 + .9 * i, 9.7 + .9 * i, a0, a1), 107.28 + .28 * i, 'darkstone') for i in range(5) for a0, a1 in ((-85, -10), (10, 85))]
+def _t49(i, sg):  # 가운데 계단(폭 3.2m) 양옆에서 대칭으로 돈다
+    from shapely.geometry import Polygon, box
+    return list(Polygon(_ring((187, -382.5), 7.6 + .8 * i, 8.4 + .8 * i, 0, 84 * sg)).buffer(0).difference(box(190, -384.1, 205, -380.9)).exterior.coords)[:-1]
+TIERS = [(_t49(i, sg), 107.35 + .35 * i, 'darkstone') for i in range(4) for sg in (-1, 1)]
+TIERS += [([L84(*q) for q in ((1.9, -1.2 - 1.2 * k), (13, -1.2 - 1.2 * k), (13, -1.2 * k), (1.9, -1.2 * k))], 86.65 - .65 * k, 'grass') for k in (0, 1)]
 TIERS += [(_ring((302, 174), 19 + 1.1 * i, 20.1 + 1.1 * i, -25, 105), 130.15 + .35 * i, 'stair') for i in range(8)] + [(_ring((302, 174), 27.8, 29.8, -28, 108), 132.95, 'side')] + [(_ring((302, 174), 29.8 + 1.1 * i, 30.9 + 1.1 * i, -20, 100), 133.35 + .35 * i, 'stair') for i in range(8)]
 TIERS += [([(291, 186), (318, 169), (313, 161), (286, 178)], 130.7, 'deck')]
 # 행정관 앞(좌표 TERR): 잔디와 행정관 사이 화단 세 단과 마당, 북서쪽 앉는 단

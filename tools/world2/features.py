@@ -172,8 +172,23 @@ for e in osm():
         soccer(at_, a, b, q); print('pitch', e['id'], round(a), round(b), m_.round())
 log('decals', len(DEC), 'crossings', len(crossings))
 # ---- 계단 난간, 옹벽 위 난간 ----
-def railing(p, y, h=1.0, c='metal', gap=1.8, bars=1):
-    p = np.asarray(p, float); y = np.asarray(y, float); s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+RAILS = []
+# 문 앞은 비운다: 문 둘레 2.6m 와 문에서 바깥으로 4.5m 복도
+_so = shapely.STRtree(list(getattr(LD['solid'], 'geoms', [LD['solid']]))); _aa = np.arange(0, 2 * math.pi, math.pi / 24)
+def _dc(p):  # 문에서 건물 바깥으로 가장 트인 쪽
+    b_ = _so.geometries[_so.nearest(p)]; q = b_.exterior.interpolate(b_.exterior.project(p)); near = unary_union(_so.geometries[_so.query(q.buffer(5))]); ray = [LineString([(q.x + .3 * math.cos(a), q.y + .3 * math.sin(a)), (q.x + 4.5 * math.cos(a), q.y + 4.5 * math.sin(a))]) for a in _aa]
+    f = np.array(shapely.length(shapely.intersection(np.array(ray), near))) < .05; n = len(f); k = max(range(n), key=lambda i: next((d for d in range(n // 2) if not (f[(i + d) % n] and f[(i - d) % n])), n)); return ray[k].buffer(1.0)
+_dp = [Point(m_['origin']['x'] + e_['x'], m_['origin']['z'] + e_['z']) for m_ in json.load(open(OUT + 'buildings/manifest.json')) for e_ in (m_.get('doors') or [m_.get('entrance')])[:1] if e_] + [Point(v[0]) for v in ENTRY.values()]
+_dp = [p for p in _dp if X0 < p.x < X1 and Z0 < p.y < Z1]; DOORC = unary_union([p.buffer(2.6) for p in _dp] + [_dc(p) for p in _dp]); shapely.prepare(DOORC); _dcp = np.array(getattr(DOORC, 'geoms', [DOORC])); _dct = shapely.STRtree(_dcp); DOORB = DOORC.buffer(1.5)
+def railing(p, y, h=1.0, c='metal', gap=1.8, bars=1, cut=1):
+    p = np.asarray(p, float); y = np.asarray(y, float); L_ = LineString(p)
+    if cut and DOORC.intersects(L_):
+        s0_ = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+        d_ = L_.difference(_dcp[_dct.query(L_)[0]] if len(_dct.query(L_)) == 1 else unary_union(_dcp[_dct.query(L_)]))
+        for g_ in getattr(d_, 'geoms', [d_]):
+            if g_.length > .8: a = np.array(g_.coords); railing(a, np.interp([L_.project(Point(v)) for v in a], s0_, y), h, c, gap, bars, 0)
+        return
+    RAILS.append(L_); s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
     if s[-1] < .6: return
     k = max(1, int(round(s[-1] / gap))); t = np.linspace(0, s[-1], k + 1); q = np.c_[np.interp(t, s, p[:, 0]), np.interp(t, s, y), np.interp(t, s, p[:, 1])]; cc = code[c]
     for a in q: beam(a - [0, .12, 0], a + [0, h, 0], .045, .045, cc, (1, 0, 0))
@@ -196,9 +211,9 @@ for wi, w in enumerate(ways):
     if L.length < 2 or rise < .9 or not (X0 < w['c'][0][0] < X1 and Z0 < w['c'][0][1] < Z1): continue
     ss = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(w['c'], w['c'][1:])])]; ps, ph = (np.concatenate([q[k] for q in prof[wi]]) for k in 'sh') if prof[wi] else (ss, np.array(w['h'])); hs = lambda x: float(np.interp(x, ps, ph))
     if t_.get('cheek'): [cheek(L, sg * (w['w'] / 2 + .1), hs, code[t_['cheek']]) for sg in (-1, 1)]
-    for o in (t_['rail'] if t_.get('rail') else (-t_['bench'], 0, t_['bench']) if t_.get('bench') else (0,) if t_.get('cheek') else (-1, 1) if w['w'] < 6 else (-1, 0, 1)):  # 옆, 가운데 난간
+    for o in (t_['rail'] if 'rail' in t_ else (-t_['bench'], 0, t_['bench']) if t_.get('bench') else (0,) if t_.get('cheek') else (-1, 1) if w['w'] < 6 else (-1, 0, 1)):  # 옆, 가운데 난간
         o = o if t_.get('bench') else o * (w['w'] / 2 - .12)
-        g = L.offset_curve(o) if o else L; g = g.difference(unary_union([solidp, road]))
+        g = L.offset_curve(o) if o else L; g = g.difference(unary_union([solidp, road, DOORC]))
         for q in getattr(g, 'geoms', [g]):
             if q.geom_type != 'LineString' or q.length < 1.2: continue
             t = np.arange(0, q.length, 1.0).tolist() + [q.length]; pp = [q.interpolate(a) for a in t]; railing([(a.x, a.y) for a in pp], [hs(L.project(a)) + .08 for a in pp], .92, gap=1.0 if rise / L.length > .2 else 1.8); nst += 1
@@ -206,7 +221,7 @@ up = [code[k] for k in ('side', 'foot', 'ped', 'paved', 'lot', 'road', 'park', '
 DZ = unary_union([LineString(m['c']).buffer(m['w'] / 2 + next(w['w'] for w in ways if w['id'] == g[1]) + 1.2, cap_style='square') for g in MERGED for m in ways if m['id'] == g[0]] + [Polygon(p).buffer(.6) for p in NORAIL])  # 찻길 다리 자리: 상판 난간은 따로 만든다
 for a1, b1, a2, b2, d, f1, f2 in VQ:
     a1, b1, a2, b2, f1, f2 = map(int, (a1, b1, a2, b2, f1, f2)); hi, lo, fh = (f1, f2, f1) if V[a1, 2] + V[b1, 2] > V[a2, 2] + V[b2, 2] else (f2, f1, f2); A, B = ((a1, b1) if hi == f1 else (a2, b2)); 
-    if d > .9 and FC[hi] in up and math.dist(V[A, :2], V[B, :2]) > .3 and FC[lo] != code['stair'] and not DZ.contains(Point(*(V[A, :2] + V[B, :2]) / 2)): railing(V[[A, B], :2], V[[A, B], 2], 1.05, 'metal', 2.0, 2); nr += 1
+    if d > .9 and FC[hi] in up and math.dist(V[A, :2], V[B, :2]) > .3 and FC[lo] != code['stair'] and not DZ.contains(Point(*(V[A, :2] + V[B, :2]) / 2)) and not DOORC.contains(Point(*(V[A, :2] + V[B, :2]) / 2)): railing(V[[A, B], :2], V[[A, B], 2], 1.05, 'metal', 2.0, 2); nr += 1
 for L in LD['walls']:  # 땅과 땅 사이 옹벽: 윗단이 길 가까이면 난간
     t = np.arange(0, L.length, 2.).tolist() + [L.length]; run = []; Lb = L.buffer(.01)
     for s in t:
@@ -275,7 +290,9 @@ for ids in MERGED:
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/placed.py').read())
 DECKS = unary_union(DECK)
 # ---- 차단봉, 공사장 울타리, 풍산마당 지붕, 테라스 화단 ----
-for x, z in LD['bollard']: y = gf(x, z); tube((x, y - .2, z), (x, y + .82, z), .075, .075, code['dark'], 10); tube((x, y + .6, z), (x, y + .72, z), .08, .08, code['white'], 10); tube((x, y + .82, z), (x, y + .84, z), .075, .02, code['dark'], 10)
+for x, z in LD['bollard']:
+    if DOORB.contains(Point(x, z)): continue
+    y = gf(x, z); tube((x, y - .2, z), (x, y + .82, z), .075, .075, code['dark'], 10); tube((x, y + .6, z), (x, y + .72, z), .08, .08, code['white'], 10); tube((x, y + .82, z), (x, y + .84, z), .075, .02, code['dark'], 10)
 free_ = unary_union([LY[k].buffer(.3) for k in ('road', 'stair', 'side', 'ped', 'foot')] + [LD['solid'].buffer(.4)])
 for q in getattr(LY['site'], 'geoms', [LY['site']]):
     if q.area < 300: continue
@@ -360,7 +377,7 @@ block = unary_union([LY[k] for k in ('road', 'stair', 'side', 'ped', 'foot', 'wa
 step = 5.2; gx, gz = np.meshgrid(np.arange(X0, X1, step), np.arange(Z0, Z1, step)); x = (gx + rng.uniform(-.5, .5, gx.shape) * step * .95).ravel(); z = (gz + rng.uniform(-.5, .5, gx.shape) * step * .95).ravel()
 c_, n_ = sm(ch, x, z), sm(nd, x, z); W1 = LY['wood']; shapely.prepare(W1); inw = shapely.contains_xy(W1, x, z); prob = np.where(inw, .93, np.where(n_ > .6, .75, np.where(n_ > .48, .62, np.where(n_ > .36, .42, np.where(n_ > .28, .2, 0))))); lawn = unary_union([p_.buffer(3) for p_ in [Polygon(q_[0]) for q_ in LAWNS]] + [Polygon(e['p']).buffer(0) for e in osm() if e['type'] == 'way' and len(e.get('p', [])) > 3 and (e['id'] in LAWN or e.get('tags', {}).get('landuse') in ('grass', 'meadow'))]); prob = np.where(inw, prob, prob * .72); prob = np.where(shapely.contains_xy(lawn.buffer(-2.5), x, z), .035, prob); 
 for q_, k_ in THIN: prob = np.where(shapely.contains_xy(Polygon(q_), x, z), prob * k_, prob)
-clear = unary_union([Polygon(q_) for q_ in CLEAR] + [Polygon(LAWNS[0][0]), ST_APRON]); prob = np.where(shapely.contains_xy(clear, x, z), 0, prob)
+clear = unary_union([DOORC] + [Polygon(q_) for q_ in CLEAR] + [Polygon(LAWNS[0][0]), ST_APRON]); prob = np.where(shapely.contains_xy(clear, x, z), 0, prob)
 ok = (rng.random(len(x)) < prob) & ~shapely.contains_xy(hardb, x, z); x, z, c_, inw = x[ok], z[ok], c_[ok], inw[ok]
 hgt = np.where(inw, np.clip(c_ * .95 + 3.2, 6, 17), np.clip(c_ * .9 + 6, 6.5, 13)) * rng.uniform(.82, 1.18, len(x)); wv = winter(x, z); pine = rng.random(len(x)) < np.clip((wv - .30) / .25, .08, .92); sp_ = np.where(pine, 2, np.where(rng.random(len(x)) < .55, 0, 3)); u_ = rng.random(len(x)); gv = lambda s, o: vnoise(x / s + o, z / s - o); sp_ = np.where(~inw & (u_ < .13), 7, np.where(~inw & (gv(46, 3.) > .74), 1, np.where(~inw & (gv(38, 91.) > .80), 6, sp_))); hgt = np.where(sp_ == 7, hgt * .68, np.where(sp_ == 6, np.clip(hgt * 1.7, 12, 19), hgt)); T = [np.c_[x, z, hgt, sp_]]
 # 가로수: 차도 바깥 2~3m, 8m 간격

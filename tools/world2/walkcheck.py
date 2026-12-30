@@ -1,9 +1,9 @@
 """걷기 격자 점검: 시작점에서 현관까지, 건물 밑 통로의 양 끝, 지정한 계단 위까지 실제로 걸어 닿는지 본다."""
 from common import *
-import pickle, shapely, collections
+import pickle, shapely, collections, sys
 from scipy.ndimage import map_coordinates
 from shapely.geometry import Polygon
-N = np.load(W + 'nav.npz'); CS = .25; off = np.r_[0, np.cumsum(N['cnt'].astype(int))]; ID = {tuple(k): i for i, k in enumerate(N['keys'].tolist())}; HV = N['h'].astype(int); G = np.load(W + 'ground.npz')['G']; LD = pickle.load(open(W + 'layers.pkl', 'rb')); H = json.load(open(W + 'out/head.json')); MS = np.load(W + 'mesh.npz')
+N = dict(np.load(W + 'nav.npz')); CS = .25; off = np.r_[0, np.cumsum(N['cnt'].astype(int))]; ID = {tuple(k): i for i, k in enumerate(N['keys'].tolist())}; HV = N['h'].astype(int); G = np.load(W + 'ground.npz')['G']; LD = pickle.load(open(W + 'layers.pkl', 'rb')); H = json.load(open(W + 'out/head.json')); MS = np.load(W + 'mesh.npz')
 stl = pickle.load(open(W + 'code.pkl', 'rb')); solid = LD['solid']; shapely.prepare(solid); noland = LD['layers']['water']; shapely.prepare(noland)
 import nav
 MT = MS['V'][MS['tri'][~np.isin(MS['tcls'], [stl['wall'], stl['water']])]][:, :, [0, 2, 1]].astype(float); tb = shapely.STRtree(shapely.box(MT[:, :, 0].min(1), MT[:, :, 2].min(1), MT[:, :, 0].max(1), MT[:, :, 2].max(1)))
@@ -26,7 +26,33 @@ def flood(g, x, z, y=None):
                 t = (a, b, max(c, key=lambda q: lev[a, b, q]))
                 if t not in seen: seen[t] = 0; st.append(t)
     return {(x0 + (a + .5) * CS, z0 + (b + .5) * CS, float(lev[a, b, r])): 0 for a, b, r in seen}
+CAMP_ = LD['camp'].buffer(60); shapely.prepare(CAMP_)
+def follow(w):
+    """길 가운데를 양쪽으로 따라 걸어 멈추는 자리를 찾는다. 가운데가 막히면 길 폭 안에서 비켜 간다."""
+    L = shapely.LineString(w['c']); out = []; g = {}
+    if L.length < 3: return out
+    for rev in (0, 1):
+        ss = np.arange(.6, L.length - .6, .25); ss = ss[::-1] if rev else ss; h = None; miss = 0; o = 0.
+        for s in ss:
+            a, b = L.interpolate(max(0, s - .3)), L.interpolate(min(L.length, s + .3)); t = np.array([b.x - a.x, b.y - a.y]); t /= np.hypot(*t) + 1e-9; c = L.interpolate(s)
+            if not (X0 + 25 < c.x < X1 - 25 and Z0 + 25 < c.y < Z1 - 25): h = None; continue
+            k = (int(c.x // 24), int(c.y // 24))
+            if k not in g: g[k] = grid(k[0] * 24 + 12, k[1] * 24 + 12, 16)
+            x0, z0, M, lev, nl = g[k]; ok = 0
+            for e in sorted(np.arange(-w['w'] / 2 - .5, w['w'] / 2 + .51, .25), key=lambda v: abs(v - o)):
+                i, j = int((c.x - t[1] * e - x0) / CS), int((c.y + t[0] * e - z0) / CS); q = [v for v in lev[i, j, :nl[i, j]] if h is None or h - 2.2 <= v <= h + .6]
+                if q: h = min(q, key=lambda v: abs(v - np.interp(s, w['ss'], w['h']))) if h is None else max(q); o = e; ok = 1; break
+            miss = 0 if ok else miss + 1
+            if miss == 3 and ((E_ := solid.distance(shapely.Point(w['c'][0 if rev else -1]))) == 0 and shapely.contains_xy(solid, c.x, c.y) or E_ < 1.5 and min(s, L.length - s) < 5): break  # 문 앞에서 끝나는 길
+            if miss == 3 and (not CAMP_.contains(c) or math.dist(w['c'][0], w['c'][-1]) < 1): break  # 산속, 문까지 갔다 되돌아오는 선
+            if miss == 3: out.append((w['id'], round(c.x, 1), round(c.y, 1))); h = None; miss = 0; break
+    return out
 if __name__ == '__main__':
+    import multiprocessing as mp
+    net = pickle.load(open(W + 'net.pkl', 'rb')); WS = [dict(id=w['id'], c=w['c'], h=w['h'], w=w['w'], ss=np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(w['c'], w['c'][1:])])]) for w in net['ways'] if w['type'] in ('footway', 'pedestrian', 'steps', 'path') and not w['bridge'] and not w['passage'] and w['t'].get('tunnel') != 'yes']
+    if 'follow' in sys.argv:
+        with mp.get_context('fork').Pool(6) as p: r = [v for q in p.imap_unordered(follow, WS, 8) for v in q]
+        print('길을 따라 걷다 멈추는 자리', len(r), '/', len(WS) * 2, sorted(r, key=lambda v: v[0])); sys.exit()
     bad = []; none = []
     for b in H['buildings']:
         if not b['number'] or not b['file']: continue

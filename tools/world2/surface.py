@@ -288,6 +288,13 @@ s4 = solo(unary_union([side, strip.intersection(P0)]).buffer(.25, 2).buffer(-.25
 layers['side'] = solo(s4.difference(bits)); layers['foot'] = solo(foot.difference(unary_union([eat, layers['side']]))); layers['lot'] = solo(lot_.intersection(P2).difference(layers['side'])); layers['paved'] = solo(unary_union([P3_, eat, eat2, bits]).difference(unary_union([layers['side'], layers['foot'], layers['lot']])))
 H_ = unary_union([layers[k] for k in ('road', 'stair', 'side', 'ped', 'foot', 'lot', 'paved', 'park')]); slit = H_.buffer(.3, 2).buffer(-.3, 2).difference(unary_union([H_, solid])); sn = [q for q in polys(slit) if q.area > .003]; ss_ = unary_union([q.buffer(.015, 2) for q in sn if q.distance(layers['side']) < .03]); sp_ = unary_union([q.buffer(.015, 2) for q in sn if q.distance(layers['side']) >= .03])  # 실틈 메우기
 rest_ = unary_union([layers[k] for k in ('road', 'stair', 'ped', 'foot', 'lot', 'park')]); layers['side'] = solo(unary_union([layers['side'], ss_]).difference(unary_union([rest_, layers['paved'], solid]))); layers['paved'] = solo(unary_union([layers['paved'], sp_]).difference(unary_union([rest_, layers['side'], solid])))
+_mv = {k: [] for k in ('side', 'foot', 'ped')}; _keep = []; nd_ = 0; _tr = {k: shapely.STRtree(polys(layers[k])) for k in ('side', 'foot', 'ped', 'road', 'stair', 'lot', 'park')}; shapely.prepare(hall)
+for q in polys(layers['paved']):  # 가까운 면만 본다
+    e_ = q.buffer(.1, 2); s_ = {k: float(shapely.area(shapely.intersection(_tr[k].geometries[_tr[k].query(e_)], e_)).sum()) for k in _mv}; k = max(s_, key=s_.get)
+    if q.area < 90 and s_[k] > .022 * q.length and not q.intersects(hall): _mv[k].append(q); continue
+    o_ = q.buffer(-.3, 2).buffer(.33, 2); th_ = [t for t in polys(q.difference(o_)) if t.area > .02 and not any(len(r.query(t, predicate='dwithin', distance=.05)) for r in _tr.values())]; nd_ += len(th_); _keep.append(q.difference(unary_union(th_)) if th_ else q)
+for k in _mv: layers[k] = solo(unary_union([layers[k]] + _mv[k]))
+layers['paved'] = solo(unary_union(_keep).difference(unary_union([layers[k] for k in _mv]))); print('조각 포장', {k: len(v) for k, v in _mv.items()}, '바늘', nd_)
 log('paved split', round(a0), {k: round(v.area) for k, v in dict(strip=strip, bed=bed, lot=layers['lot'], eat=eat, eat2=eat2, paved=layers['paved']).items()})
 # 경계의 잔 점을 솎는다: 맞닿은 면을 함께 단순화해 틈이 생기지 않는다
 ks_ = ['side', 'foot', 'lot', 'paved']; other_ = unary_union([layers[k] for k in ('road', 'stair', 'ped', 'park')] + [solid]); g_ = [q for k in ks_ for q in polys(layers[k])]; kk = [k for k in ks_ for q in polys(layers[k])]; n0_ = sum(shapely.get_num_coordinates(q) for q in g_)

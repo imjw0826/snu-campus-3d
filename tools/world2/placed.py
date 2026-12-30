@@ -444,6 +444,38 @@ for (x, z), r, n in KIOSK:  # 흰 벽과 검은 루버창, 유리 뿔 지붕
         a, b = np.array(at(u, r + .02, 0)), np.array(at(v, r + .02, 0)); P2 = lambda t, k: tuple(a + (b - a) * t + [0, k, 0]); quad(P2(.72, .95), P2(.28, .95), P2(.28, 2.45), P2(.72, 2.45), code['dark'])
         for k in np.arange(1.05, 2.45, .16): beam(P2(.28, k), P2(.72, k), .05, .03, code['fin'])
     CARS.append(Polygon([at(u, r, 0)[::2] for u in an[:-1]]))
+# 회차로 섬의 둥근 연못과 유리 피라미드, 앉는 벽
+(px_, pz_), py_ = PYR; pc_ = lambda r, a, k: (px_ + r * math.cos(a), py_ + k, pz_ + r * math.sin(a)); an = np.linspace(0, math.tau, 49)
+for u, v in zip(an, an[1:]):
+    quad(pc_(4.95, v, -.3), pc_(4.95, u, -.3), pc_(4.95, u, .55), pc_(4.95, v, .55), code['granite']); quad(pc_(4.5, u, .55), pc_(4.5, v, .55), pc_(4.95, v, .55), pc_(4.95, u, .55), code['granite']); quad(pc_(4.5, u, -.3), pc_(4.5, v, -.3), pc_(4.5, v, .55), pc_(4.5, u, .55), code['granite'])
+    tri3([pc_(0, 0, .36), pc_(4.5, v, .36), pc_(4.5, u, .36)], code['signblue'])
+    if abs(math.sin((u + v) / 2)) > .3: quad(pc_(9.3, v, -.3), pc_(9.3, u, -.3), pc_(9.3, u, .5), pc_(9.3, v, .5), code['granite']); quad(pc_(8.8, u, .5), pc_(8.8, v, .5), pc_(9.3, v, .5), pc_(9.3, u, .5), code['granite']); quad(pc_(8.8, u, -.3), pc_(8.8, v, -.3), pc_(8.8, v, .5), pc_(8.8, u, .5), code['granite']); CARS.append(Polygon([pc_(8.8, u, 0)[::2], pc_(8.8, v, 0)[::2], pc_(9.3, v, 0)[::2], pc_(9.3, u, 0)[::2]])); [quad(pc_(8.8, e, -.3), pc_(9.3, e, -.3), pc_(9.3, e, .5), pc_(8.8, e, .5), code['granite']) or quad(pc_(9.3, e, -.3), pc_(8.8, e, -.3), pc_(8.8, e, .5), pc_(9.3, e, .5), code['granite']) for e in (u, v)]
+cq_ = [np.array(pc_(3.9, a, .5)) for a in np.arange(4) * math.pi / 2 + math.pi / 4 + .35]; top_ = np.array((px_, py_ + 4.6, pz_))
+for a, b in zip(cq_, cq_[1:] + cq_[:1]):
+    tri3([b, a, top_], code['glass']); beam(a, top_, .12, .12, code['dark']); beam(a, b, .14, .3, code['dark']); quad(b - [0, .7, 0], a - [0, .7, 0], a, b, code['dark'])
+    for k in (.2, .4, .6, .8): beam(a + (top_ - a) * k, b + (top_ - b) * k, .06, .06, code['dark'])
+    for k in (1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6): m_ = a + (b - a) * k; f_ = 1 - 2 * abs(k - .5); e_ = (a if k < .5 else b); beam(m_, e_ + (top_ - e_) * f_ if k != .5 else top_, .05, .05, code['dark'])
+CARS.append(Point(px_, pz_).buffer(4.9, 8))
+# 84동 종 마당: 다듬은 돌벽, 붉은 나무 벽, 화단 앞벽, 난간, 긴 의자(사진, 치수 추정)
+def face(s0, s1, d, y0, y1, c, cap=.3):
+    p, q = L84(s0, d), L84(s1, d); r, t = L84(s0, d + cap), L84(s1, d + cap); quad((p[0], y0, p[1]), (q[0], y0, q[1]), (q[0], y1, q[1]), (p[0], y1, p[1]), code[c]); quad((q[0], y0, q[1]), (p[0], y0, p[1]), (p[0], y1, p[1]), (q[0], y1, q[1]), code[c]); quad((p[0], y1, p[1]), (q[0], y1, q[1]), (t[0], y1, t[1]), (r[0], y1, r[1]), code['granite'])
+face(1.95, 12.6, -.06, 85.2, 88.72, 'greystone'); face(1.95, 13, -1.26, 85.2, 86.75, 'greystone', .25); face(1.95, 13, -2.46, 85.2, 86.1, 'greystone', .25)
+for k in range(6): p, q = L84(2.7, -.12), L84(12.0, -.12); beam((p[0], 87.12 + .2 * k, p[1]), (q[0], 87.12 + .2 * k, q[1]), .08, .17, code['timber'])
+railing([L84(2.0, .2), L84(12.4, .2)], [88.72, 88.72], 1.0, 'metal', 1.5, 3)
+for k in range(3): p, q = np.array(L84(11.2 - 3.4 * k, -4.2)), np.array(L84(9.4 - 3.4 * k, -4.2)); beam((p[0], 85.76, p[1]), (q[0], 85.76, q[1]), .5, .1, code['granite']); [beam((v[0], 85.3, v[1]), (v[0], 85.72, v[1]), .42, .1, code['dark']) for v in (p + (q - p) * .08, p + (q - p) * .92)]; CARS.append(LineString([p, q]).buffer(.28))
+# 주차 차단기 한 쌍과 정산기(86동 앞 사진)
+for (x_, z_), (dx_, dz_) in TOLL:
+    n_ = np.array([-dz_, dx_]); c_ = np.array([x_, z_])
+    for sg in (-1, 1):
+        q = c_ + n_ * sg * 3.3; y = gf(*q); beam((q[0], y - .2, q[1]), (q[0], y + 1.05, q[1]), .34, .28, code['dark'], (dx_, 0, dz_)); CARS.append(Point(q).buffer(.25)); u = c_ + n_ * sg * .35
+        for i in range(6): a, b = q + (u - q) * i / 6, q + (u - q) * (i + 1) / 6; k0, k1 = (y + .95 + 1.9 * v for v in (i / 6, (i + 1) / 6)); beam((a[0], k0, a[1]), (b[0], k1, b[1]), .06, .1, code['redpave' if i % 2 else 'white'])
+    q = c_ + n_ * 3.9 - np.array([dx_, dz_]) * 1.6; y = gf(*q); beam((q[0], y - .2, q[1]), (q[0], y + 1.35, q[1]), .5, .4, code['signblue'], (dx_, 0, dz_)); beam((q[0], y + 1.35, q[1]), (q[0], y + 1.6, q[1]), .52, .42, code['white'], (dx_, 0, dz_))
+for (x_, z_), y_ in BACKDOOR:
+    f_ = shapely.ops.nearest_points(LD['solid'], Point(x_, z_).buffer(.0) if 0 else Point(x_, z_))[0]; b_ = LD['solid'].boundary; s_ = b_.project(f_) if hasattr(b_, 'project') else 0; k_ = min((np.hypot(*(np.array(l.interpolate(l.project(f_)).coords[0]) - (f_.x, f_.y))), i) for i, l in enumerate(b_.geoms))[1]; l_ = b_.geoms[k_]; s_ = l_.project(f_); a, b = (np.array(l_.interpolate((s_ + v) % l_.length).coords[0]) for v in (-.5, .5)); t = (b - a) / np.hypot(*(b - a)); n_ = np.array([-t[1], t[0]]); f_ = np.array(l_.interpolate(s_).coords[0]); n_ = -n_ if LD['solid'].contains(Point(f_ + n_ * .4)) else n_
+    y_ = gf(*(f_ + n_ * 1.2))
+    at = lambda u, k, d: (f_[0] + t[0] * u + n_[0] * d, y_ + k, f_[1] + t[1] * u + n_[1] * d)
+    for a, b, c, h_ in ((-1.0, 1.0, 'dark', 2.35),): beam(at(0, 1.1, .05), at(0, 1.1, .14), 2.1, 2.4, code[c])
+    beam(at(0, 1.05, .12), at(0, 1.05, .2), 1.9, 2.1, code['shutter']); beam(at(0, .1, .2), at(0, 2.1, .2), .03, .03, code['dark']); beam(at(-1.6, 2.6, .6), at(1.6, 2.6, .6), 1.2, .14, code['greystone']); print('뒷문', f_.round(1))
 # 담: 122-3동 앞 보도 안쪽의 거친 흰 담과 난간(사진 2장), 900동 현관 왼쪽 채광 마당 난간과 벽돌 화단, 920동 앞 스쿠터. 치수는 추정
 def wall(L_, h0, h1, th, c, rail=None):
     n_ = max(1, int(L_.length / 2.5)); p = np.array([L_.interpolate(v, normalized=True).coords[0] for v in np.linspace(0, 1, n_ + 1)]); y = np.array([gf(*q) for q in p]); H_ = np.linspace(h0, h1, n_ + 1)
@@ -484,3 +516,5 @@ def rdp_(r, a, b, e):
     return [] if k[i] < e else rdp_(r, a, a + 1 + i, e) + [a + 1 + i] + rdp_(r, a + 1 + i, b, e)
 os.makedirs(W + 'out', exist_ok=True); json.dump(dict(walks=WALKS, routes=[np.round(simp(r_), 2).ravel().tolist() for r_ in ROUTES]), open(W + 'out/life.json', 'w')); print('walks', len(WALKS), 'routes', [len(simp(r_)) for r_ in ROUTES], os.path.getsize(W + 'out/life.json') >> 10, 'KB')
 pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); pickle.dump(CARD, open(W + 'card.pkl', 'wb')); log('parked cars', nc)
+
+pickle.dump([np.array(r_.coords).tolist() for r_ in RAILS], open(W + 'rails.pkl', 'wb'))

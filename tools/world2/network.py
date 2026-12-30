@@ -18,7 +18,10 @@ def lanes(t):
     except ValueError: return 0
 WIDTH = {}  # 사진·항공사진을 눈으로 보고 고친 폭: way id → m
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read())
-BLD = [b for b in BLD if b['id'] not in OPEN | SAME | UNDER | GONE] + [dict(id=b['id'], number=b['number'], name=b['name'], parent=None, h=b['h'], poly=unary_union([Polygon(q) for q in b['parts']]).buffer(.01)) for b in NEW]; TOP = [b for b in BLD if not b['parent']]
+BLD = [b for b in BLD if b['id'] not in OPEN | SAME | UNDER | GONE] + [dict(id=b['id'], number=b['number'], name=b['name'], parent=None, h=b['h'], poly=unary_union([Polygon(q) for q in b['parts']]).buffer(.01)) for b in NEW]
+for b in BLD:
+    if b['id'] in NAMED: b['number'], b['name'] = NAMED[b['id']]
+TOP = [b for b in BLD if not b['parent']]
 def width(e):
     t = e['tags']; h = t['highway']; n = lanes(t)
     if e['id'] in RETYPE: return RETYPE[e['id']][1]
@@ -167,6 +170,10 @@ for cars_ in (False, True):
                             if d < (35 if cars_ else 45) and (best is None or d < best[0]) and not any(TOP[b]['poly'].buffer(.8).intersection(LineString([p, q])).length > (.9 if d > 3 else 9) for b in btree.query(LineString([p, q]))): best = (d, n, p, v['nodes'][k], q)
             if best: ways.append(dict(id=-6000 - len(ways), type='service' if cars_ else 'footway', t={'highway': 'service' if cars_ else 'footway'}, nodes=[best[1], best[3]], p=[best[2], best[4]], w=4.5 if cars_ else 2.6, walk=not cars_, bridge=False, passage=False)); new += 1; print('linked', cars_, [round(v) for v in best[2] + best[4]], round(best[0], 1)); break
         if not new: break
+for w in ways:  # 폭을 모르는 계단은 이어지는 보행로와 같은 폭으로 둔다
+    if w['type'] != 'steps' or w['t'].get('width') or w['id'] < 0 or w['id'] in WIDTH or w['id'] in RETYPE: continue
+    nb = [v['w'] for v in ways if v['walk'] and v['type'] != 'steps' and not v['bridge'] and {w['nodes'][0], w['nodes'][-1]} & set(v['nodes'])]; w['w'] = min(3.0, max(nb)) if nb else 2.6
+    w['w'] = max(w['w'], 1.8)
 print('ways', len(ways), 'joined ends', joined)
 # --- 곡선화: 차도의 꺾인 점을 노드를 지나는 centripetal Catmull-Rom으로 잇는다
 def curve(P, on, step=3.0):
@@ -300,5 +307,6 @@ for it in range(6):
 print('spots used', used, 'tied', tied, 'road-dem |d| median/95%', np.median(np.abs(h - hb)[kind == 0]), np.percentile(np.abs(h - hb)[kind == 0], 95))
 for w in ways:
     w['h'] = [float(h[a]) for a in w['s']]
+    if w['type'] == 'steps' and w['id'] > 0 and w['id'] not in RETYPE and w['w'] < 5 and abs(w['h'][-1] - w['h'][0]) < .085 * LineString(w['c']).length and max(w['h']) - min(w['h']) < .11 * LineString(w['c']).length: w['type'] = 'footway'; w['t'] = {**w['t'], 'highway': 'footway'}; print('완만한 계단은 길로', w['id'])  # 평지에 단이 판처럼 놓이지 않게 한다
     if w['type'] == 'steps' and max(w['h']) - min(w['h']) < .45: w['type'] = 'footway'  # 표고 자료에 높이차가 남지 않은 짧은 계단은 평평한 길로 둔다
 pickle.dump(dict(pads=pads, ways=ways, pts=pts, h=h, buildings=BLD), open(W + 'net.pkl', 'wb'))
