@@ -18,14 +18,17 @@ for S_ in SLABS:
     for g in getattr(edge, 'geoms', [edge]):  # 붉은 갈색 세로살 난간
         if g.geom_type != 'LineString' or g.length < .4: continue
         g = g.simplify(.01); c_ = np.array(g.coords)
+        if S_.get('wall'):  # 다리와 같은 콘크리트 난간벽
+            for a, b in zip(c_, c_[1:]): beam((a[0], y + .42, a[1]), (b[0], y + .42, b[1]), .2, 1.3, code['deck']); beam((a[0], y + 1.1, a[1]), (b[0], y + 1.1, b[1]), .3, .09, code['deck'])
+            continue
         for a, b in zip(c_, c_[1:]):
             L_ = math.dist(a, b); t = (b - a) / L_; m = max(1, int(L_ / .16)); beam((a[0], y + 1.16, a[1]), (b[0], y + 1.16, b[1]), .09, .05, code['dark']); beam((a[0], y + .06, a[1]), (b[0], y + .06, b[1]), .16, .12, code['deck'])
             for i in range(m + 1): q = a + (b - a) * i / m; beam((q[0], y - .42 if i % 1 == 0 else y, q[1]), (q[0], y + 1.14, q[1]), .035, .09, code['fin'], (t[1], 0, -t[0]))
     for x, z in S_['cols']:
         if road.distance(Point(x, z)) < .35: print('기둥이 찻길에 걸림', x, z); continue
-        tube((x, gf(x, z) - .8, z), (x, y - S_['th'], z), .36, .36, code['deck'], 16)
+        r_ = S_.get('colr', .36); tube((x, gf(x, z) - .8, z), (x, y - S_['th'], z), r_, r_, code['deck'], 16)
     b_ = P_.bounds
-    for x in np.arange(b_[0] + 2.2, b_[2], 4.2):  # 밑면 둥근 등
+    for x in np.arange(b_[0] + 2.2, b_[2], 4.2) if S_.get('lamp', 1) else ():  # 밑면 둥근 등
         for z in np.arange(b_[1] + 2, b_[3], 4.6):
             if P_.buffer(-.8).contains(Point(x, z)): tube((x, y - S_['th'] - .03, z), (x, y - S_['th'] + .02, z), .2, .2, code['lamp'], 12); an = np.linspace(0, 6.2832, 13); [tri3([(x, y - S_['th'] - .03, z), (x + .2 * math.cos(u), y - S_['th'] - .03, z + .2 * math.sin(u)), (x + .2 * math.cos(v), y - S_['th'] - .03, z + .2 * math.sin(v))], code['lamp']) for u, v in zip(an, an[1:])]
 for (x, z), y in LIFTS:
@@ -88,7 +91,7 @@ for e in osm():
         for i in range(m): a_, b_ = q + (u - q) * i / m, q + (u - q) * (i + 1) / m; beam((a_[0], y + .95 + 1.3 * i / m, a_[1]), (b_[0], y + .95 + 1.3 * (i + 1) / m, b_[1]), .06, .09, code['redpave' if i % 2 else 'white'])
         ng_ += 1
 # 주차칸: 주차장 면마다 긴 쪽을 따라 한 줄 또는 두 줄
-nk = 0; bl = []; _l13 = Polygon(LOT13).buffer(.6); _pk = LY['park'].difference(_l13)
+nk = 0; bl = []; _l13 = Polygon(LOT13).buffer(.6); _pk = LY['park'].difference(unary_union([_l13, Polygon(LOT15).buffer(.6)]))
 for x0_, x1_, z0_, z1_ in ROWS13:  # 밝은 블록을 깐 두 줄짜리 칸: 가운데 선과 칸 선
     paint([t for t in shapely.constrained_delaunay_triangles(shapely.box(x0_, z0_, x1_, z1_).intersection(LY['park'])).geoms], code['deck'], gtree, GT_, GP_, .003); bl.append(LineString([(x0_, (z0_ + z1_) / 2), (x1_, (z0_ + z1_) / 2)]).buffer(.05))
     bl += [LineString([(x, z), (x, z + s_ * 5.2)]).buffer(.05, cap_style='flat') for x in np.arange(x0_, x1_ + .1, 2.6) for z, s_ in ((z0_, 1), (z1_, -1))]
@@ -102,6 +105,7 @@ for q in getattr(_pk, 'geoms', [_pk]):
         for s in np.arange(.6, A_ - .4, 2.5):
             g = LineString([r[0] + u * s + v * o, r[0] + u * s + v * (o + sg * 5)]).intersection(in_)
             if not g.is_empty and g.length > 3.6: bl.append(g.buffer(.05, cap_style='flat')); nk += 1
+bl += [LineString([(x, z), (x + 5, z)]).buffer(.05, cap_style='flat') for x in (-62.6, -57.6) for z in np.arange(1206, 1257, 2.6)] + [LineString([(-57.6, 1206), (-57.6, 1255.4)]).buffer(.05)]; _w311 = [LineString([(-75, z), (-70.2, z)]).buffer(.05, cap_style='flat') for z in np.arange(1224, 1255, 2.6)]; on(_w311, 'white')
 line_(bl); log('bus shelters', nb_, 'lift gates', ng_, 'bay lines', nk)
 # 뜬 계단다리
 for p0_, p1_, ya_, yb_, w_, _ in STEPBR:
@@ -122,7 +126,7 @@ for p0_, p1_, ya_, yb_, w_, _ in STEPBR:
             q = P3_(s, o, 0); g_ = gf(q[0], q[2]); yy = float(np.interp(s, [l0, L_ - l0], [ya_, yb_])) - .4
             if yy - g_ > 1.2 and road.distance(Point(q[0], q[2])) > .3: tube((q[0], g_ - .5, q[2]), (q[0], yy, q[2]), .14, .14, code['fin'], 10)
 # 콘크리트 다리: 상자보, 난간벽, 찻길 양옆 네모 기둥 짝
-a, b = np.array(CBRIDGE['a']), np.array(CBRIDGE['b']); L_ = math.dist(a, b); t = (b - a) / L_; n = np.array([-t[1], t[0]]); r_ = next(w for w in ways if w['id'] == CBRIDGE['road']); X_ = LineString([a, b]).intersection(LineString(r_['c'])); sx = LineString([a, b]).project(X_); yb = float(gf(X_.x, X_.y)) + CBRIDGE['clear']; hw = CBRIDGE['w'] / 2; at = lambda s, o, y: (a[0] + t[0] * s + n[0] * o, y, a[1] + t[1] * s + n[1] * o)
+a, b = np.array(CBRIDGE['a']), np.array(CBRIDGE['b']); L_ = math.dist(a, b); t = (b - a) / L_; n = np.array([-t[1], t[0]]); r_ = next(w for w in ways if w['id'] == CBRIDGE['road']); X_ = LineString([a, b]).intersection(LineString(r_['c'])); sx = LineString([a, b]).project(X_); yb = CBRIDGE.get('y') or float(gf(X_.x, X_.y)) + CBRIDGE['clear']; hw = CBRIDGE['w'] / 2; at = lambda s, o, y: (a[0] + t[0] * s + n[0] * o, y, a[1] + t[1] * s + n[1] * o)
 beam(at(0, 0, yb + .25), at(L_, 0, yb + .25), CBRIDGE['w'], .5, code['deck']); [beam(at(0, o, yb + CBRIDGE['h'] / 2 - .15), at(L_, o, yb + CBRIDGE['h'] / 2 - .15), .2, CBRIDGE['h'] + .3, code['deck']) for o in (-hw + .1, hw - .1)]; [beam(at(0, o, yb + CBRIDGE['h'] + .04), at(L_, o, yb + CBRIDGE['h'] + .04), .3, .09, code['deck']) for o in (-hw + .1, hw - .1)]
 for s in (sx - r_['w'] / 2 - 1.0, sx + r_['w'] / 2 + 1.0, sx - r_['w'] / 2 - 11, sx + r_['w'] / 2 + 10):
     if not 1.5 < s < L_ - 1.5 or solidp.distance(Point(at(s, 0, 0)[::2])) < .8: continue
@@ -132,10 +136,47 @@ quad(at(0, -hw + .2, yb + .512), at(L_, -hw + .2, yb + .512), at(L_, hw - .2, yb
 log('concrete bridge', yb)
 # 줄무늬 길
 for w in ways:
-    if not w['t'].get('stripe'): continue
+    if not w['t'].get('stripe') or w['t']['stripe'] == 3: continue
     L_ = LineString(w['c']); st_s = []
     for s in np.arange(1, L_.length, 2.4): st_s.append(shapely.ops.substring(L_, s, min(L_.length, s + .5)).buffer(w['w'] / 2 - .05, cap_style='flat'))
     on(st_s, 'redpave' if w['t']['stripe'] == 1 else 'greystone')
+# 데크 밑을 막는 벽, 세로살 띠, 높은 마당의 난간, 줄바닥
+def hold(p, y): RAILS.append(LineString(p)); RAIL3.append(np.c_[np.asarray(p, float), np.broadcast_to(y, len(p))])
+for p_, yt in UNDERW:
+    for a, b in zip(p_, p_[1:]):
+        m = max(1, int(math.dist(a, b) / 1.5)); q = [np.array(a) + (np.array(b) - a) * i / m for i in range(m + 1)]; hold(q, [gf(*v) for v in q])
+        for u, v in zip(q, q[1:]): g_ = min(gf(*u), gf(*v)) - .4; g_ < yt and beam((u[0], (g_ + yt) / 2, u[1]), (v[0], (g_ + yt) / 2, v[1]), .24, yt - g_, code['deck'])
+for (x, z), n_, y in STEELDOOR: t = np.array([-n_[1], n_[0]]); beam((x - t[0] * .5, y + 1.05, z - t[1] * .5), (x + t[0] * .5, y + 1.05, z + t[1] * .5), .12, 2.1, code['shutter'])
+for p_, y0, y1, yg in LOUV:
+    hold([np.array(v, float) for v in p_], y1 - 1.15);
+    for a, b in zip(p_, p_[1:]):
+        a, b = np.array(a, float), np.array(b, float); l_ = math.dist(a, b); t = (b - a) / l_; n = np.array([-t[1], t[0]])
+        beam((a[0], (y0 + y1) / 2, a[1]), (b[0], (y0 + y1) / 2, b[1]), .1, y1 - y0, code['fin']); k = int(l_ / .32)
+        for i in range(k):
+            for s_ in (-1, 1): q = a + t * (i + .5) * l_ / k + n * .05 * s_; u, v = q - t * .1, q + t * .1; o = n * .09 * s_; P4 = lambda w_, y: (w_[0], y, w_[1]); quad(P4(u + o, y0), P4(v + o, y0), P4(v + o, y1), P4(u + o, y1), code['corten']); quad(P4(v + o, y0), P4(u + o, y0), P4(u + o, y1), P4(v + o, y1), code['corten'])
+        if yg:
+            quad((a[0], yg, a[1]), (b[0], yg, b[1]), (b[0], y0, b[1]), (a[0], y0, a[1]), code['glass']); quad((b[0], yg, b[1]), (a[0], yg, a[1]), (a[0], y0, a[1]), (b[0], y0, b[1]), code['glass'])
+            for i in range(1, int(l_ / 1.6) + 1): q = a + t * min(l_ - .05, i * 1.6); beam((q[0], yg, q[1]), (q[0], y0, q[1]), .09, .14, code['dark'], (t[0], 0, t[1]))
+for Q_ in PODIUM:
+    e_ = Polygon(Q_['p']).buffer(-.14, join_style='mitre').exterior.difference(unary_union([box(*q) for q in Q_['open']]))
+    for g in getattr(shapely.line_merge(e_) if e_.geom_type != 'LineString' else e_, 'geoms', [e_]):
+        if g.length > .5: railing(np.array(g.simplify(.01).coords), np.full(len(g.simplify(.01).coords), Q_['y']), 1.1, 'metal', 1.8, 5, 0)
+def flatdec(g, y, c): t = [np.array(q.exterior.coords)[:3] for h in getattr(g, 'geoms', [g]) if h.geom_type == 'Polygon' and h.area > .01 for q in shapely.constrained_delaunay_triangles(h).geoms]; t = [q if (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]) < 0 else q[::-1] for q in t]; t and DEC.append((np.stack([np.c_[q[:, 0], np.full(3, y), q[:, 1]] for q in t]), code[c]))
+_cp = Polygon(COURT).difference(unary_union([LineString(w['c']).buffer(w['w'] / 2) for w in ways if w['type'] == 'steps'])); _sq = unary_union([box(x - .75, z - .75, x + .75, z + .75) for x, z in TREE34])
+flatdec(unary_union([box(-90, z, -60, z + .4) for z in np.arange(445.4, 484, 6)] + [box(x, 439, x + .4, 486) for x in np.arange(-86.2, -61, 5.2)]).intersection(_cp).difference(_sq), YC + .012, 'greystone'); flatdec(_sq, YC + .014, 'darkstone')
+for x, z in [(x_ + 2.6, z_) for x_, z_ in TREE34[:9]] + [(-75.6, 466.5), (-80.8, 466.5)]:  # 긴 의자
+    beam((x, YC + .44, z - 1), (x, YC + .44, z + 1), .46, .07, code['wood_deck']); [beam((x, YC, z + s_), (x, YC + .41, z + s_), .4, .1, code['dark'], (0, 0, 1)) for s_ in (-.75, .75)]; CARS_ = globals().setdefault('BENCH15', []); CARS_.append(box(x - .3, z - 1.05, x + .3, z + 1.05))
+_top = unary_union([Polygon(p) for p, y in TIMBER if y == 178.6]); _band = [(1.7, 'lot'), (.4, 'sand'), (1.2, 'redpave'), (.4, 'sand'), (.9, 'lot'), (.55, 'redpave'), (.3, 'sand'), (.8, 'lot')]; _pl = LineString(PATH300); _z = 990.; _b = collections.defaultdict(list); i_ = 0
+while _z < 1022: w_, c_ = _band[i_ % 8]; _b[c_].append(box(30, _z, 60, _z + w_)); _z += w_; i_ += 1
+for c_, g in _b.items(): flatdec(unary_union(g).intersection(_top), 178.615, c_)
+_s = _pl.project(Point(39.4, 1017.6)) - 3; _b = collections.defaultdict(list); _hold = _pl.buffer(2.75, cap_style='flat').difference(unary_union([_top, solidp, LY['road']])); _rest = _hold
+while _s < _pl.length:
+    w_, c_ = _band[i_ % 8]; g = shapely.ops.substring(_pl, _s, min(_pl.length, _s + w_)).buffer(3.2, cap_style='flat').intersection(_rest); _rest = _rest.difference(g); _b[c_].append(g); _s += w_; i_ += 1
+for c_, g in _b.items(): on(g, c_, .012)
+_e = _pl.offset_curve(2.9); _e = shapely.ops.substring(_e, _e.project(Point(35.4, 1015)), _e.length - 1.2); _e = _e if _e.distance(Point(28, 1030)) < 6 else _pl.offset_curve(-2.9); q = [np.array(_e.interpolate(s_).coords[0]) for s_ in np.linspace(_e.project(Point(35.4, 1015)), _e.length - 1.2, 16)]; h_ = [gf(*v) for v in q]; hold(q, h_)
+for u, v, a, b in zip(q, q[1:], h_, h_[1:]):  # 줄바닥 서쪽 가의 세로살 난간
+    beam((u[0], a + .4, u[1]), (v[0], b + .4, v[1]), .1, 1.5, code['fin']); k = max(1, int(math.dist(u, v) / .32))
+    for j in range(k): c_ = u + (v - u) * (j + .5) / k; y = a + (b - a) * (j + .5) / k; beam((c_[0], y - .35, c_[1]), (c_[0], y + 1.17, c_[1]), .2, .26, code['corten'], (v[0] - u[0], 0, v[1] - u[1]))
 # 세워 둔 차: 주차칸과 길가 칸 일부(위치·대수 임의)
 # 달리는 차와 버스의 길: 도로망에서 잇고 오른쪽 차로로 민다
 import heapq
@@ -168,7 +209,7 @@ RING = [(-285, -620), (-232, -180), (-289, 50), (-229, 380), (-155, 680), (-146,
 ROUTES = [r_ for r_ in (drive(RING), drive(RING[::-1][:7] + [(120, 740), (-155, 680), (-229, 380), (-289, 50), (-232, -180), (-285, -620)]), drive([(388, -140), (523, -515), (603, -1403)]), drive([(603, -1403), (523, -515), (388, -140)]), drive([1834821185, 14241354276, 1883279816]), drive([14318585094, 14235997814])) if r_ is not None]; ROUTES = [r_[(r_[:, 0] > X0 + 8) & (r_[:, 0] < X1 - 8) & (r_[:, 2] > Z0 + 8) & (r_[:, 2] < Z1 - 8)] for r_ in ROUTES]
 for r_ in ROUTES: print('route', len(r_), round(np.hypot(*np.diff(r_[:, [0, 2]], axis=0).T).sum()), 'max gap', np.hypot(*np.diff(r_[:, [0, 2]], axis=0).T).max().round(1), 'vs ground', np.percentile(r_[:, 1] - gf(r_[:, 0], r_[:, 2]), [0, 5, 95, 100]).round(2))
 LANES = unary_union([LineString(r_[:, [0, 2]]).buffer(1.32) for r_ in ROUTES]); shapely.prepare(LANES)
-CARS = []; CARD = []; rc = np.random.default_rng(29)
+CARS = [*BENCH15]; CARD = []; rc = np.random.default_rng(29)
 CARS += [Point(p_).buffer(r_ + .8) for p_, r_, _ in KIOSK]  # 앞마당 정자 자리에는 차를 세우지 않는다
 for q_, ((x0, z0), (x1, z1), n_, w_, yb_) in zip(WELLP, WELL):  # 채광 도랑: 낮은 턱과 난간
     a, b, c, d = (np.array(v) for v in ((x0, z0), (x0 + n_[0] * w_, z0 + n_[1] * w_), (x1 + n_[0] * w_, z1 + n_[1] * w_), (x1, z1))); o_ = np.array(n_) * .18; L_ = LineString([a, b, c, d]); m_ = [L_.interpolate(v) for v in np.linspace(0, L_.length, int(L_.length / 1.5) + 2)]; m_ = sorted({*np.linspace(0, L_.length, int(L_.length / 1.5) + 2).tolist(), math.dist(a, b), math.dist(a, b) + math.dist(b, c)}); pp = np.array([L_.interpolate(v).coords[0] for v in m_]); hh = [max(gf(*(v + o_)), gf(*(v + o_ * 3))) for v in pp]
@@ -212,6 +253,7 @@ for w in cars:
             o_ = [v for v in cars if v is not w and LineString(v['c']).distance(Point(c_)) < v['w'] / 2 + 4]
             if o_ or NOBAY.intersects(F_) or LANES.intersects(F_) or free2.intersection(F_).area > .3 or any(math.dist(c_, e) < 9 for e in BUSP): continue
             nc += car(c_, d if sg > 0 else -d, rc.integers(5))
+nc += sum(car((-72.6, z), (1 if i_ % 3 else -1, 0), rc.integers(5)) for i_, z in enumerate(np.arange(1225.3, 1253, 2.6)) if rc.random() < .6)
 log('street cars', nc); nl_ = lotcars(); nc += nl_; log('lot cars', nl_)
 # 테니스 코트: 선, 그물, 둘레 철망(OSM 코트 자리에 규격 23.77 x 10.97m을 나눠 놓는다)
 nt = 0; TLINE = []
