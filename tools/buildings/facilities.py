@@ -3,7 +3,7 @@
 from math import sin
 
 import shapely as geo
-from landmarks import GLASS, IVORY, ROOF, column, portal, stairs
+from landmarks import GLASS, IVORY, ROOF, portal, stairs
 from mesh import edges
 
 
@@ -268,10 +268,7 @@ finishes = {
     "21": ("pier", "b4aea1", "d9d6cb"),
     "23": ("brick", "736054", "bfb9a9"),
     "24": ("ribbon", "875748", "d6cfbf"),
-    "43-1": ("ribbon", "745750", "b7b3a8"),
     "49": ("pier", "d7d8d4", "bfbfba"),
-    "140": ("ribbon", "cfc9bd", "aaa9a6"),
-    "142": ("brick", "bf836a", "a97565"),
     "924": ("pier", "795244", "95634d"),
 }
 
@@ -316,13 +313,6 @@ def accents(m):
                     if abs(j - e.w / 2) < 4.58:
                         continue
                     e.box(m, j, 7.4, 0.66, 0.73, 14.8, 1.62, "d3c9b9")
-    elif n == "43-1":
-        m.slab(0, 11, 0, 50, 7.3, 12, "59585a")
-        for e in edges(m.p):
-            if e.w < 8:
-                continue
-            e.box(m, e.w / 2, 12.6, 0.49, e.w, 4.3, 1.12, "535256")
-            e.box(m, e.w / 2, 12.1, 1.1, e.w * 0.82, 1.84, 0.16, "506872")
     elif n == "65":
         m.slab(38, 4.4, 0, 2.4, 4.9, 18, "425154")
         m.slab(40, 6.1, 0, 8, 0.7, 24, "333739")
@@ -331,23 +321,10 @@ def accents(m):
         for z in (-10, 10):
             m.slab(41.2, 2.5, z, 4.8, 1.4, 1.32, "8b8271")
             m.slab(41.2, 3.25, z, 4.65, 0.27, 1.21, "79835b")
-    elif n == "140":
-        m.block(geo.Point(m.axis.xy(21.9, 6.8)).buffer(5.42, quad_segs=7), 3.38, 3.9, "c5c7c2")
-        for e in edges(m.p):
-            if e.w > 14 and e.xy(e.w / 2)[1] < -4:
-                for j in range(2, int(e.w), 6):
-                    e.box(m, j, 10, 0.43, 0.22, 17, 0.73, "52738d")
-                for y in (4, 11.1, 18.35):
-                    e.box(m, e.w / 2, y, 0.46, e.w, 0.17, 0.78, "4d7593")
-        for x in (16, 26):
-            column(m, x, 8.7, 3.71, 0.28, IVORY)
-    if n in ("16", "25-1"):
-        if n == "16":
-            wing = m.p.intersection(m.rect(61, 0, 66, 100))
-            for p, y in ((wing, 16.3), (m.p.difference(wing), 20.2)):
-                m.cap(p, y + 0.055, "798d76")
-        else:
-            m.cap(m.p, h + 0.325, "758d78")
+    if n == "16":
+        wing = m.p.intersection(m.rect(61, 0, 66, 100))
+        for p, y in ((wing, 16.3), (m.p.difference(wing), 20.2)):
+            m.cap(p, y + 0.055, "798d76")
 
 
 def roadside_science(m):

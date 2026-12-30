@@ -212,7 +212,19 @@ class Mesh:
 
         tris = 0
         for m, tr, rot, sc in [(self, None, None, None), *self.instances.values()]:
-            p = np.array(m.vertices)
+            # Walls repeat their corners. Shading is flat, so equal vertices can be shared.
+            p = np.rint(np.array(m.vertices) * 200).astype("<i4") if not tr else np.array(m.vertices)
+            rgba = np.array(m.colors, "u1")
+            _, first, shared = np.unique(
+                np.column_stack((p, rgba)), axis=0, return_index=True, return_inverse=True
+            )
+            order = np.argsort(first)
+            rank = np.empty_like(order)
+            rank[order] = np.arange(len(order))
+            p, rgba = p[first[order]], rgba[first[order]]
+            corners = rank[shared.reshape(-1)][np.array(m.indices).reshape(-1, 3)]
+            a, b, c = corners.T
+            corners = corners[(a != b) & (b != c) & (c != a)].reshape(-1)
             node = {"mesh": len(meshes)}
             if tr:
                 attrs = {
@@ -226,13 +238,13 @@ class Mesh:
                 node["extensions"] = {"EXT_mesh_gpu_instancing": {"attributes": attrs}}
                 pos = add(p.astype("<f4"), "VEC3", 5126)
             else:
-                assert np.abs(p).max() < 163.83, path
+                assert np.abs(p).max() < 32766, path
                 node["scale"] = [0.005] * 3
-                pos = add(np.pad(np.rint(p * 200).astype("<i2"), ((0, 0), (0, 1))), "VEC3", 5122)
+                pos = add(np.pad(p.astype("<i2"), ((0, 0), (0, 1))), "VEC3", 5122)
             nodes.append(node)
-            colors = add(np.array(m.colors, "u1"), "VEC4", 5121, True)
+            colors = add(rgba, "VEC4", 5121, True)
             small = len(p) < 65535
-            idx = add(np.array(m.indices, "<u2" if small else "<u4"), "SCALAR", 5123 if small else 5125)
+            idx = add(corners.astype("<u2" if small else "<u4"), "SCALAR", 5123 if small else 5125)
             meshes.append(
                 {
                     "primitives": [
@@ -240,7 +252,7 @@ class Mesh:
                     ]
                 }
             )
-            tris += len(m.indices) // 3 * (len(tr) if tr else 1)
+            tris += len(corners) // 3 * (len(tr) if tr else 1)
         ext = ["KHR_mesh_quantization"] + (["EXT_mesh_gpu_instancing"] if self.instances else [])
         data = {
             "asset": {

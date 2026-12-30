@@ -1772,6 +1772,7 @@ def halls(m):
 
 def build(m):
     import precincts
+    import punched
 
     n = m.n
     if n == "gate":
@@ -1790,7 +1791,7 @@ def build(m):
         museum(m)
     elif m.b["id"] == "329398248":
         roadside_science(m)
-    elif precincts.refit(m) or elevations.refine(m):
+    elif punched.fit(m) or precincts.refit(m) or elevations.refine(m):
         pass
     elif n in special:
         special[n](m)

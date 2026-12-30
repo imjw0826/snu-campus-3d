@@ -1,5 +1,7 @@
 """Local X/Z coordinates refer to the survey box of each hall, in metres."""
 
+import itertools
+
 import shapely as geo
 from mesh import Mesh, edges
 
@@ -705,7 +707,7 @@ def history(m):
     face(m, short, 4, 20.6, 4.25, 5.35, 0.03, "7393a6")
     south = Wall(*a.xy(-23, 11.2), a.c, a.s)
     outline = ((0, 2.95), (26.5, 2.95), (38.5, 0.3))
-    for (l, hl), (r, hr) in zip(outline, outline[1:]):
+    for (l, hl), (r, hr) in itertools.pairwise(outline):
         m.quad(south.pt(l, floor - 0.3, 0.1), south.pt(r, floor - 0.3, 0.1), south.pt(r, hr, 0.1), south.pt(l, hl, 0.1), "64828f")
         m.quad(south.pt(l, hl, 0.12), south.pt(r, hr, 0.12), south.pt(r, base, 0.12), south.pt(l, base, 0.12), "d3d8d8")
         m.beam(south.pt(l, hl, 0.3), south.pt(r, hr, 0.3), 0.62, 0.7, "cbc8c0")
