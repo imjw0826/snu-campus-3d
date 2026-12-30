@@ -1,0 +1,532 @@
+"""Photo elevations fitted to the survey. Internal divisions and depths are estimates."""
+
+from math import cos, pi, sin
+
+import shapely as geo
+from detail import lettering
+from elevations import face, recess
+from landmarks import IVORY, ROOF, portal
+from mesh import Mesh, Wall, edges
+
+
+def frontage(m, x, z, width=4, p=None):
+    """Choose a straight run near a world coordinate, clear of the corner."""
+    pts = []
+    for e in edges(m.p if p is None else p):
+        if e.w < width:
+            continue
+        u = max(width / 2, min(e.w - width / 2, (x - m.x - e.x) * e.c + (z - m.z - e.z) * e.s))
+        f = Wall(*e.xy(u), e.c, e.s)
+        pts.append(((m.x + f.x - x) ** 2 + (m.z + f.z - z) ** 2, f))
+    return min(pts, key=lambda pair: pair[0])[1]
+
+
+def entry(m, f, width=4, rise=0, depth=0, verified=False, sign=True, *, grade=0):
+    if m.lod:
+        return
+    # Local approach grade can differ from the fixed survey anchor by a full floor.
+    floor = grade + rise
+    a = m.axis
+    x, z = f.xy(0, -depth)
+    x, z = x - a.x, z - a.z
+    portal(
+        m, x * a.c + z * a.s, z * a.c - x * a.s, (a.s * f.c - a.c * f.s, a.c * f.c + a.s * f.s), floor, width
+    )
+    if verified:
+        m.doors.append(f.pt(0, floor, -depth))
+    if rise:
+        steps = round(rise / 0.17)
+        f.box(
+            m, 0, grade + rise / 2 - 0.1, 0.33 - depth / 2, width + 0.95, rise + 0.2, 0.74 + depth, "b9b7ae"
+        )
+        for i in range(steps):
+            h = rise * (steps - i) / steps
+            f.box(m, 0, grade + h / 2 - 0.12, 0.86 + 0.32 * i, width + 0.95, h + 0.24, 0.33, "c7c5bc")
+        for s in [-1, 1]:
+            u = s * (width / 2 + 0.49)
+            m.beam(
+                f.pt(u, floor + 0.83, 0.64), f.pt(u, grade + 0.84, 0.7 + steps * 0.32), 0.07, 0.09, "696e6c"
+            )
+    if sign and m.n:
+        f.box(m, width / 2 + 0.61, floor + 2.14, max(0.12, 0.12 - depth), 1, 0.91, 0.23, "354855")
+        lettering(m, f, m.n, width / 2 + 0.61, floor + 2.14, max(0.26, 0.26 - depth), 0.34, "eceadf")
+
+
+def light(m, e, w, h, sill=0.26, head=0.8, tint="66828c", trim="cecbc1"):
+    # Thin cast shadows behind sill and lintel, two different reflection gradients.
+    face(m, e, -w, w, sill - 0.04, head + 0.035, 0.024, "494844")
+    face(m, e, -w + 0.018, -0.012, sill, head, 0.047, tint, (0.67, 0.88, 1.15, 0.94))
+    face(m, e, 0.012, w - 0.018, sill, head, 0.047, tint, (0.8, 0.95, 1.06, 0.7))
+    face(m, e, -0.012, 0.012, sill, head, 0.051, trim)
+    for s in (-1, 1):
+        u = s * w
+        m.quad(e.pt(u, sill, 0.026), e.pt(u, head, 0.026), e.pt(u, head, h), e.pt(u, sill, h), "83796e")
+    e.box(m, 0, sill - 0.015, h / 2, 2 * w + 0.026, 0.03, h, trim)
+
+
+def unit(style):
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    if style == "brick":
+        face(m, e, -0.22, 0.22, 0.01, 0.99, 0.01, "463b35")
+        face(m, e, -0.185, 0.185, 0.01, 0.29, 0.03, "ddd8cd")
+        light(m, e, 0.19, 0.25, 0.31, 0.92, "52626a", "aaa698")
+        face(m, e, -0.18, 0.18, 0.68, 0.705, 0.076, "d1cbbf")
+    elif style == "ribbon":
+        light(m, e, 0.496, 0.19, 0.29, 0.78, "687e82", "a6a6a0")
+        face(m, e, -0.5, 0.5, 0.93, 0.95, 0.022, "8c8079")
+    elif style == "glass":
+        light(m, e, 0.499, 0.16, 0.03, 0.985, "6499ae", "bdc7c6")
+        face(m, e, -0.5, 0.5, 0.015, 0.21, 0.06, "52737c")
+        face(m, e, -0.5, 0.5, 0.66, 0.679, 0.06, "b7c6c5")
+    elif style == "lab":
+        light(m, e, 0.18, 0.11, 0.38, 0.72, "69787b", "a4aaa9")
+        face(m, e, -0.5, -0.497, 0, 1, 0.016, "939694")
+        face(m, e, -0.5, 0.5, 0, 0.009, 0.016, "919591")
+    else:
+        light(m, e, 0.28 if style == "sand" else 0.345, 0.18, 0.28, 0.79, "63777a", "c5b59f")
+        face(m, e, -0.26, 0.26, 0.61, 0.634, 0.062, "c8c2b3")
+    return m
+
+
+def skin(m, p, lo, hi, count, wall, style, pitch=3.3, short=2.6):
+    m.block(p, lo, hi, wall, ROOF)
+    dy = (hi - lo) / count
+    for e in edges(p):
+        if e.w < short:
+            continue
+        bays = max(1, round(e.w / pitch))
+        w = e.w / bays
+        for j in range(count):
+            y = lo + j * dy
+            if m.lod:
+                if e.w > 8 and (j % 2 == 0 or count <= 4):
+                    face(
+                        m,
+                        e,
+                        0.38,
+                        e.w - 0.38,
+                        y + 0.29 * dy,
+                        y + 0.75 * dy,
+                        0.05,
+                        "536d74" if style == "glass" else "726f68",
+                    )
+                continue
+            for k in range(bays):
+                m.instance(style, lambda: unit(style), e, (k + 0.5) * w, y, 0, w, dy)
+
+
+def labs(m):
+    if m.n == "139-1":
+        # 139/rv-kakao. The pink tiled facade in 139-1/rv-naver is signed G132.
+        skin(m, m.p, -0.1, 11.4, 3, "c3c8c8", "lab", 4.1)
+        m.block(m.p.difference(m.cut), -9, -0.1, "868782")
+        f = frontage(m, 216, 530, 15)
+        f.box(m, 0, 5.96, 1.26, 16, 0.37, 2.9, "343939")
+        f.box(m, 0, 4.06, 0.14, 13.7, 3.3, 0.34, "627277")
+        entry(m, f, 4, depth=-0.42, grade=2.48)
+        return
+    m.base(m.p, 4, 1.55)
+    skin(m, m.p, 4, 16, 3, "b28e81", "ribbon")
+    for e in edges(m.p):
+        if e.w < 14:
+            continue
+        for i in range(2, int(e.w), 6):
+            m.block(geo.Point(e.xy(i, -0.54)).buffer(0.44, quad_segs=3), -7, 4, "dddbd2")
+        for y in (4.2, 8.2, 12.2):
+            e.box(m, e.w / 2, y, 0.4, e.w, 0.36, 1.13, "a08076")
+    m.entry()
+
+
+def institute(m):
+    # Three parts of the 105 union. Fit the cafe and front stairs to the
+    # west opening. Neither end of the annex is visible in the same photo.
+    west = m.rect(6.4, 7.58, 23.6, 11.04)
+    old = m.rect(-16.25, 0, 21.7, 25.6)
+    annex = m.rect(10.9, -5.4, 32.6, 15.1)
+    for p in (west, old, annex):
+        m.block(p.difference(m.cut), -8, 0, "9b9a93")
+    skin(m, annex, 0, 12.6, 3, "d9dbd7", "ribbon")
+    m.slab(10.7, 6.6, -12.8, 4.2, 13.2, 1, "9c9e9d")
+    skin(m, old, 0, 16.45, 4, "cfd2cb", "ribbon")
+    drum = geo.Point(m.axis.xy(-16, -12)).buffer(2.34, quad_segs=4)
+    m.block(drum, -7, 17.2, "92a6aa", "c4c6c5")
+    for h in (4, 8, 12, 16):
+        m.block(drum.buffer(0.08), h, h + 0.18, "c7cbca")
+    f = Wall(*m.axis.xy(6.4, 13.1), m.axis.c, m.axis.s)
+    m.block(west.difference(recess(m, f, 7.6, 1.45)).difference(m.cut), 0, 5.2, "809ca0")
+    skin(m, west, 5.2, 25.5, 5, "bcc8c6", "glass", 2.35)
+    f.box(m, 7, 15.3, 0.2, 8.9, 20.3, 0.59, "d7d7ce")
+    for i in range(5):
+        f.box(m, -10.5 + i * 1.9, 14.8, 0.53, 0.77, 22.7, 1.74, "626665")
+        if not m.lod:
+            for k in range(5):
+                f.box(m, 3.2 + i * 1.66, 7.5 + 4 * k, 0.52, 0.63, 2.3, 0.11, "9ba8a9")
+    f.box(m, 0, 4.98, 1.04, 13, 0.48, 4.45, "cdcfc9")
+    f.box(m, -7.8, 0.61, 1.15, 7.4, 1.22, 2.41, "aaa89c")
+    entry(m, f, 6.5, 1.19, 1.16, True, False)
+    if not m.lod:
+        lettering(m, f, "105-2", 6.54, 23.44, 0.56, 0.83, "525754")
+
+
+def museum83(m):
+    m.base(m.p, 4.6, 1.7)
+    skin(m, m.p, 4.6, 20.2, 4, "646963", "glass", 2.45)
+    for e in edges(m.p):
+        if e.w < 6:
+            continue
+        if m.lod:
+            continue
+        for h in (4.6, 8.5, 12.4, 16.3, 20.2):
+            e.box(m, e.w / 2, h, 0.57, e.w + 0.17, 0.56, 1.55, IVORY)
+        bays = max(1, round(e.w / 4.2))
+        for j in range(bays):
+            u = (j + 0.5) * e.w / bays
+            m.beam(e.pt(u - 0.58, 4.52, 0.71), e.pt(u + 0.58, 20.4, 0.71), 0.4, 1.47, "dfded6")
+    f = frontage(m, -12, -390, 6)
+    entry(m, f, 4, depth=1.24)
+    f.box(m, 0, 3.45, 0.31, 7.1, 0.32, 4.33, IVORY)
+    for u in [-3, 3]:
+        f.box(m, u, 0.55, 1.75, 0.17, 1.1, 3.9, "b5b6b0")
+
+
+def student(m):
+    n = m.n
+    if n in ("921", "922", "923", "924", "925"):
+        rise = {"921": 0.34, "922": 0.68, "923": 1.19, "924": 1.36, "925": 0.17}[n]
+        x, z = m.door
+        f = frontage(m, x + m.x, z + m.z, 6)
+        if n == "923":
+            f = frontage(m, 646, -366, 7)
+        # At the service lanes the flight and canopy fit *inside* the
+        # footprint. A narrow strip beneath the steps remains solid.
+        inset = {"922": 3.47, "924": 3.53}.get(n, 0)
+        cut = recess(m, f, 5.66, 1.14 + inset)
+        lower = m.p.difference(cut).difference(m.cut)
+        soffit = 5.77 if n == "924" else 5.04
+        m.block(lower, -9, soffit, "69483e")
+        if inset:
+            m.block(m.p.intersection(cut), -8, 0, "aca598")
+            f = Wall(*f.xy(0, -inset), f.c, f.s)
+        skin(m, m.p, soffit, 4.85 + 3.25 * (m.count - 1), m.count - 1, "69493f", "brick", 3.35)
+        entry(m, f, 3.56, rise, 0.86, n != "925")
+        if not m.lod:
+            for side in [-1, 1]:
+                run = 1.15 + round(rise / 0.17) * 0.32
+                f.box(m, side * 2.46, rise / 2 + 0.27, run / 2, 0.3, rise + 1.19, run, "deddd6")
+                f.box(m, side * 2.21, 1.76 + rise, 2.14, 0.14, 3.51, 0.14, "dadacb")
+            if n in ("921", "922", "924"):
+                for j in range(10):
+                    a, b = j * pi / 10, (j + 1) * pi / 10
+
+                    def pt(t, d):
+                        return f.pt(2.41 * cos(t), rise + 3.34 + 0.83 * sin(t), d)
+
+                    m.quad(pt(a, -0.45), pt(a, 2.77), pt(b, 2.77), pt(b, -0.45), "428a80")
+                    m.beam(pt(a, 2.77), pt(b, 2.77), 0.085, 0.11, "285451")
+            else:
+                f.box(m, 0, rise + 3.48, 1.5, 5.3, 0.31, 3.85, "373736")
+        return
+    family = n in ("915", "916", "917")
+    arcade = n in ("904", "906")
+    ground = 4.28 if arcade or n == "901" else 3.55
+    height = ground + (m.count - 1) * 3.14
+    base = m.p.buffer(-1.68 if arcade else -0.33, join_style=2).difference(m.cut)
+    m.block(base, -10, 0, "91897e")
+    skin(m, base, 0, ground, 1, "81796c" if arcade else "b7a088", "glass" if arcade else "sand")
+    if arcade:
+        for e in edges(m.p):
+            for i in range(2, int(e.w), 5):
+                if not m.cut.intersects(geo.Point(e.xy(i)).buffer(0.7)):
+                    e.box(m, i, (ground - 6) / 2, -0.46, 0.64, ground + 6, 0.64, IVORY)
+    wall = "c4ad98" if family else "b99a75"
+    p = m.p
+    if family:
+        p = m.p.intersection(m.rect(0, 0, m.w, m.d + 1))
+        upper = p.intersection(m.rect(-4, 0, m.w - 8, m.d + 1))
+        skin(m, p, ground, height - 6.28, m.count - 3, wall, "sand")
+        skin(m, upper, height - 6.28, height, 2, wall, "sand")
+        for s in (-1, 1):
+            f = Wall(*m.axis.xy(-2.8, s * (m.d / 2 - 0.24)), s * m.axis.c, s * m.axis.s)
+            f.box(m, 0, height / 2, 0, 6.6, height, 2, "454e53")
+            for i in range(m.count):
+                f.box(m, 0, i * 3.14 + 0.38, 1.14, 7, 0.29, 1.74, "e4ded4")
+                face(m, f, -3.35, 3.35, i * 3.14 + 0.56, i * 3.14 + 1.47, 1.98, "83a6ac")
+            for x in (-3.48, 3.48):
+                f.box(m, x, height / 2, 1, 0.36, height, 2.04, IVORY)
+    else:
+        if n == "901":
+            f = frontage(m, 529, -214, 10)
+            mid = p.difference(recess(m, f, 10, 2.7))
+            skin(m, mid, ground, height - 6.28, m.count - 3, wall, "sand")
+            skin(m, p, height - 6.28, height, 2, wall, "sand")
+            hall = geo.Polygon([f.xy(u, d) for u, d in [(-13, -1), (-13, 3.6), (9, 3.6), (9, -1)]])
+            m.block(hall, -8, 0.2, "796657")
+            skin(m, hall, 0.2, 4.16, 1, "547681", "glass", 2)
+            f.box(m, -2, 4.28, 1.45, 23, 0.38, 5.71, "d4d3c8")
+            f.box(m, 3, 3.77, 3.85, 7, 0.69, 0.44, "6c483b")
+            for u in (0, 6):
+                f.box(m, u, 1.86, 3.82, 0.75, 3.8, 0.53, "704a39")
+            entry(m, Wall(*f.xy(3, 3.71), f.c, f.s), 4.2, 1.36, 0, True, grade=-1.19)
+            f.box(m, 3, 0.04, 4.33, 6, 0.25, 1.13, "b2ac9d")
+            m.beam(f.pt(0, 0.03, 4.6), f.pt(-13, -1.31, 4.6), 0.26, 1.75, "afa99e")
+            m.beam(f.pt(0, 1.03, 5.46), f.pt(-13, -0.31, 5.46), 0.09, 0.09, "777675")
+            for j in range(7):
+                f.box(m, -2 * j, 0.55 - 0.206 * j, 5.46, 0.07, 1, 0.07, "737374")
+            lettering(m, f, "SNU CAFETERIA", -6, 4.28, 4.36, 0.29, "373930")
+            return
+        skin(m, p, ground, height, m.count - 1, wall, "sand", 3.02)
+        if arcade or n in ("900", "902", "903", "905"):
+            f = frontage(m, m.x + m.door[0], m.z + m.door[1], 6)
+            f.box(m, 0, (height + ground) / 2, 0.17, 5.8, height - ground, 0.45, "79583e")
+            for i in range(m.count - 1):
+                y = ground + i * 3.14
+                f.box(m, 0, y, 0.76, 6.11, 0.26, 1.7, IVORY)
+                face(m, f, -3, 3, y + 0.12, y + 1.07, 1.57, "aebdb7")
+                f.box(m, 0, y + 1.1, 1.58, 6.1, 0.09, 0.11, IVORY)
+    f = frontage(m, m.x + m.door[0], m.z + m.door[1], 5)
+    grade = {"916": 0.26, "917": 0.58}.get(n, 0)
+    if arcade:
+        f.box(m, 0, 1.67, -0.81, 4.46, 3.44, 1.77, "516066")
+    entry(m, f, 3.25, depth=-0.17 if arcade else 0.07, grade=grade)
+    f.box(m, 0, 3.32 + grade, 0.69, 5.12, 0.31, 1.98, IVORY)
+
+
+def education(m):
+    # Round the street corner only, retaining the bent east wing of way 238936704.
+    p = m.p.simplify(0.38).buffer(-2.35, quad_segs=3).buffer(2.35, quad_segs=3)
+    core = p.buffer(-1.54, join_style=2).difference(m.cut)
+    m.block(core, -9, 0, "928e87")
+    skin(m, core, 0, 4.12, 1, "6d8182", "glass", 2.25)
+    m.block(p, 4.12, 4.54, "bcb9ae", "86906e")
+    m.block(p.buffer(-6.5), 4.54, 9.65, "6d716b")
+    for e in edges(m.p.simplify(1)):
+        for i in range(3, int(e.w), 7):
+            m.block(geo.Point(e.xy(i, -2.11)).buffer(0.43, quad_segs=3), 4.52, 9.81, "cecfc8")
+    for j in range(3):
+        m.block(p.buffer(-1.4 + 0.71 * j, join_style=2), 9.54 + j * 0.42, 9.96 + j * 0.42, "babcb6")
+    m.block(p, 10.8, 17.8, "56656a", ROOF)
+    for e in edges(p):
+        if m.lod:
+            continue
+        for h in (10.96, 14.3, 17.8):
+            e.box(m, e.w / 2, h, 0.41, e.w + 0.17, 0.54, 1.19, IVORY)
+        if e.w > 1.22:
+            count = max(1, round(e.w / 3.13))
+            for i in range(count):
+                e.box(m, i * e.w / count, 14.4, 0.45, 0.35, 6.87, 1.44, IVORY)
+    f = frontage(m, 234, 38.2, 5, core)
+    entry(m, f, 4.1, 0, -0.23, True)
+    f.box(m, 0, 3.72, 1.43, 7.6, 0.31, 3.75, "c2c7c2")
+
+
+def engineering28(m):
+    m.base(m.p, 4.75, 2.52)
+    for x, z in [(-14, 5), (-7, 10), (4, 6), (11, 5), (19, -1)]:
+        m.span((x, -1, z), (x + 2.3, 5.12, z), 0.78, 0.78, "e1e0d7")
+    low = m.p.buffer(0.19, join_style=2)
+    m.block(low, 4.75, 8.9, "cecec9", "9ea29d")
+    upper = m.p.intersection(m.rect(1, -4.2, 45, 20.5))
+    skin(m, upper, 8.9, 17.9, 2, "dcddd7", "ribbon", 2.68)
+    m.slab(-8, 14, 4.2, 17, 11, 7, "dddcd6")
+    for i in range(11):
+        for y in [11.44, 16.71]:
+            m.slab(-15 + i * 1.38, y, 7.76, 0.61, 3.83, 0.2, "46545c")
+    for e in edges(low):
+        if e.w > 9:
+            for i in range(2, int(e.w * 0.47)):
+                e.box(m, i * 1.09, 6.94, 0.084, 0.42, 2.94, 0.22, "424d54")
+    m.slab(7, 18, 0, 22, 0.4, 13.5, "e1e1dd")
+    m.entry()
+
+
+def hospital(m):
+    # The relation spans the new hall and the brick return up to annex 80.
+    hall = m.p.intersection(m.rect(17, 0, 36, m.d + 2))
+    back = m.p.difference(hall)
+    for p in [hall, back]:
+        m.block(p, -9, 0, "817f7c")
+    skin(m, back, 0, 14.5, 4, "985744", "ribbon")
+    skin(m, hall, 0, 17.6, 4, "7295a1", "glass", 2.35)
+    for e in edges(hall):
+        if e.w < 5:
+            continue
+        for i in range(1, int(e.w), 4 if m.lod else 1):
+            e.box(m, i, 9.75, 0.48, 0.14, 14, 0.78, "cfceca")
+        e.box(m, e.w / 2, 17.2, 0.55, e.w + 0.23, 1.1, 1.56, IVORY)
+        e.box(m, e.w / 2, 19, 1.61, e.w + 0.5, 0.27, 0.24, "ecece5")
+        if not m.lod:
+            for i in range(int(e.w)):
+                m.beam(e.pt(i, 17.74, -0.4), e.pt(i, 19, 1.61), 0.12, 0.12, IVORY)
+    entry(m, frontage(m, 29, -920, 6, hall), 5, depth=-0.24, sign=False)
+
+
+def refit(m):
+    n = m.n
+    if n == "48-1":
+        m.ordinary()
+        e = max(edges(m.p), key=lambda e: e.w)
+        lettering(m, e, "48-1", e.w * 0.74, 2.85, 0.6, 0.49, "53514a")
+    elif m.b["id"] == "r9741477":
+        hospital(m)
+    elif n == "80":
+        m.base(m.p, 4, 1)
+        skin(m, m.p, 4, 18.4, 4, "8e5142", "ribbon")
+        m.entry()
+    elif n == "919" and m.b["number"] != "919":
+        p = m.p.difference(m.cut)
+        m.block(p, -9, 0, "837e76")
+        skin(m, p, 0, 4, 1, "769290", "glass")
+        skin(m, m.p, 4, 30.4, 8, "d4d1c9", "sand", 3.23)
+        for e in edges(m.p):
+            if e.w < 14:
+                continue
+            for i in range(5, int(e.w), 14):
+                e.box(m, i, 18, 0.11, 3.31, 29, 1.15, "dbd9d1")
+                e.box(m, i, 17, 0.82, 1.69, 25.91, 0.35, "546e74")
+                if not m.lod:
+                    for j in range(8):
+                        e.box(m, i, 4.18 + j * 3.31, 1, 1.7, 0.23, 0.19, "acaaa2")
+        if m.b["name"] != "919D":
+            m.entry()
+    elif n in ("139-1", "132"):
+        labs(m)
+    elif n == "105":
+        institute(m)
+    elif n == "83":
+        museum83(m)
+    elif n in ("49", "101", "201", "69", "57-1", "113", "943", "946", "950"):
+        research(m)
+    elif n == "12":
+        education(m)
+    elif n == "28":
+        engineering28(m)
+    elif n in [
+        "900",
+        "901",
+        "902",
+        "903",
+        "904",
+        "905",
+        "906",
+        "915",
+        "916",
+        "917",
+        "921",
+        "922",
+        "923",
+        "924",
+        "925",
+    ]:
+        student(m)
+    else:
+        return False
+    return True
+
+
+def research(m):
+    n = m.n
+    if n == "49":
+        # Cut all floors at the narrow reentrant corner. The old mitred
+        # parapet spanned the gap by the stage, above the exposed stair.
+        throat = geo.LineString([(193 - m.x, -378 - m.z), (206 - m.x, -367 - m.z)]).buffer(2.55, cap_style=3)
+        p = m.p.difference(throat)
+        m.base(p, 4, 1.22, True)
+        skin(m, p, 4, 11.7, 2, "d2cfc6", "sand", 4.05)
+        skin(m, p, 11.7, 18.6, 2, "bfc5c4", "glass", 2.17)
+        m.block(p.buffer(0.22, join_style=3), 18.6, 19.1, "d6d5cf", "82947e")
+        entry(m, frontage(m, 194, -392, 5, p), 4, depth=0.8)
+    elif n == "101":
+        tower = m.rect(-18, 10, 8.5, 13.5)
+        body = m.p.difference(m.rect(-18, 9, 15, 19))
+        m.base(body, 4.5, 1.5)
+        skin(m, body, 4.5, 22.9, 5, "927260", "ribbon")
+        m.block(tower, -9, 26.4, "a3765c", ROOF)
+        lettering(m, Wall(*m.axis.xy(-18, 16.92), m.axis.c, m.axis.s), "101", 0, 24.42, 0.23, 1.16, IVORY)
+        m.slab(-18, 13, 16.85, 1.25, 26.2, 0.25, "555f63")
+        for i in range(5):
+            y = 4.5 + i * 3.68
+            m.slab(-12, y + 1.52, 12, 5, 3, 5, "63848e")
+            m.slab(-12, y, 12, 5, 0.32, 5.34, IVORY)
+        m.slab(5, 2.14, 17.6, 30, 4.3, 3.7, "7e9ca1")
+        m.slab(5, 4.35, 17.6, 31, 0.51, 4.1, IVORY)
+        portal(m, 1, 19.67, (0, 1))
+    elif n == "201":
+        low = m.p.intersection(m.rect(16, 7, 18, 28))
+        main = m.p.difference(low)
+        m.block(m.p.difference(m.cut), -10, 0, "827e78")
+        skin(m, main, 0, 21, 5, "5e8899", "glass", 2.32)
+        skin(m, low, 0, 7.5, 2, "c5bfb2", "sand", 4.8)
+        m.block(low.buffer(0.48, join_style=2), 7.5, 8.11, "aaa99e", ROOF)
+        entry(m, frontage(m, -289, 346, 5), 4.34, depth=-0.32)
+    elif n == "69":
+        m.block(m.p.difference(m.cut), -8, 4, "915940")
+        skin(m, m.p, 4, 24.8, 5, "a45e41", "ribbon")
+        for i in range(6):
+            m.slab(0, 4 + i * 4.16, 0, 42.47, 0.37, 24.94, "d3b394")
+        skin(m, m.rect(-16, 9.7, 9, 6), 4.2, 25.2, 5, "68929a", "glass", 2)
+        m.entry()
+    elif n == "57-1":
+        # No separate reference photo. Follow the earlier campus survey for
+        # the north gallery only, retaining both mapped routes and grade.
+        m.base(m.p, 4, 0.4)
+        skin(m, m.p, 4, 18.4, 4, "9b624b", "ribbon")
+        for e in edges(m.p):
+            if e.c > -0.65 or e.w < 14:
+                continue
+            for i in range(4):
+                e.box(m, e.w / 2, 4.18 + i * 3.6, 0.49, e.w, 0.37, 1.4, IVORY)
+                if not m.lod:
+                    for j in range(4):
+                        e.box(m, e.w / 2, 4.56 + i * 3.6 + j * 0.21, 1.14, e.w, 0.112, 0.17, "dcd8cd")
+        entry(m, frontage(m, m.x + m.door[0], m.z + m.door[1], 5), 4, depth=0.06)
+    elif n == "113":
+        m.base(m.p, 4.2, 1.5, True)
+        skin(m, m.p, 4.2, 17.6, 3, "bcb8ac", "ribbon")
+        f = frontage(m, -10, -555, 14)
+        f.box(m, 0, 4.03, 1.82, 16, 0.48, 4.7, "bebbb2")
+        for u in (-7, 0, 7):
+            f.box(m, u, -1.96, 3.18, 0.51, 12, 0.51, "aca79c")
+        f.box(m, -1.92, 5.29, 4.09, 12, 0.15, 0.18, "838788")
+        for j in range(-8, 5, 2):
+            f.box(m, j, 4.75, 4.09, 0.09, 1, 0.11, "787d7d")
+        if not m.lod:
+            f.box(m, 0, 5.9, 0.23, 4, 3.24, 0.51, "405b63")
+            for u in (-2, 0, 2):
+                f.box(m, u, 5.9, 0.55, 0.11, 3.24, 0.17, IVORY)
+        m.entry()
+    elif n == "943":
+        m.base(m.p, 4.4, 1.42)
+        skin(m, m.p, 4.4, 25, 5, "638497", "glass", 2.54)
+        for x in (-31, -9, 25):
+            m.slab(x, 13, -9, 4.85, 26.5, 17.9, "dcdcd6")
+        m.slab(11, 12.4, -17, 19, 24.9, 4.53, "4b85a3")
+        for i in range(6):
+            m.slab(11, i * 4.1 + 0.17, -19.33, 19, 0.14, 0.18, "c8d0ca")
+        m.slab(11, 4, -19.16, 13, 0.53, 6.6, IVORY)
+        portal(m, 11, -19.59, (0, -1), 0, 6.36)
+    elif n == "946":
+        m.base(m.p, 4.2, 1.7, True)
+        skin(m, m.p, 4.2, 43.8, 12, "b68574", "ribbon", 3.33)
+        for z in (-35, 32):
+            m.slab(-16, 22, z, 8, 45, 16.2, "d6d6d0")
+            m.slab(-20.1, 22, z, 1, 41, 4.26, "698991")
+        m.entry()
+    elif n == "950":
+        m.block(m.p, -10, 0, "a09f99")
+        skin(m, m.p, 0, 21.4, 5, "d7d6ce", "sand", 3.73)
+        m.cap(m.p, 21.44, "79907b")
+        for x, z, w, d in ((9, 14, 19, 6), (41, 10, 13.6, 11)):
+            p = m.rect(x, z, w, d)
+            skin(m, p, 0, 21.13, 5, "63869a", "glass", 2.45)
+            m.slab(x, 21.29, z, w + 0.53, 0.42, d + 0.46, IVORY)
+            if not m.lod:
+                for j in range(20):
+                    m.slab(x, 1 + j * 1.02, z + d / 2 + 0.31, w, 0.127, 0.61, "a1afaf")
+        m.slab(30, 2.55, 16, 13, 5.11, 7, IVORY)
+        m.slab(30, 2.05, 19.56, 9.3, 4.11, 0.16, "727675")
+        for j in range(14):
+            m.slab(30, 0.25 + j * 0.28, 19.7, 9.27, 0.244, 0.17, "c7c8c1")
+        for x in (16, 19, 22):
+            m.slab(x, 5, 20, 0.11, 10, 0.11, "b5b7b7")
+        portal(m, 9, 17.36, (0, 1), 0, 5.5)

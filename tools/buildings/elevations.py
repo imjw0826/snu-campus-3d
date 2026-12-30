@@ -169,13 +169,10 @@ FRONTS = {
     "54": (2, 25.4, 8.7, 1.26, 2.65),
     "66": (15, 19.2, 4.6, 1.08, 2.53),
     "68-1": (27.25, 0, 6.4, 0.31, 3.08),
-    "105": (6.4, 13.1, 5.2, 1.05, 2.28),
     "135": (-14.4, 9.6, 4.65, 1.01, 2.1),
     "142": (3, 2.9, 3.5, 0.72, 1.56),
     "920": (-8.6, 9, 5.4, 0.69, 0),
 }
-# 105-2 is a child of 105. Its position within the union is unconfirmed.
-UNLOCATED = {"105"}
 
 
 def entrance_axis(m):
@@ -209,11 +206,10 @@ def lobby(m, f, depth):
         0.72
         if n in ("135", "142", "66")
         else 0.36
-        if n in ("21", "22", "30", "35", "4", "105", "10-1", "68-1", "30-2", "16-1")
+        if n in ("21", "22", "30", "35", "4", "10-1", "68-1", "30-2", "16-1")
         else 0.08
     ) - depth
-    if n not in UNLOCATED:
-        m.doors.append(f.pt(0, rise, door))
+    m.doors.append(f.pt(0, rise, door))
     lintel = rise + 3.01
     # Glazed fanlight and the shadow of the return behind the outer frame.
     f.box(m, 0, rise + 1.52, door - 0.16, width + 0.22, 3.14, 0.26, "28373c")
@@ -224,7 +220,7 @@ def lobby(m, f, depth):
         face(m, f, l + 0.047, r - 0.047, rise + 0.11, lintel - 0.5, door, "567985", (0.35, 0.69, 1.01, 0.52))
         f.box(m, l, rise + 1.46, door + 0.075, 0.09, 2.94, 0.145, "a5aaa6")
         f.box(m, (l + r) / 2, rise + 0.13, door + 0.044, r - l, 0.19, 0.082, STEEL)
-        if n in ("4", "21", "54", "35", "10-1", "105", "30-2"):
+        if n in ("4", "21", "54", "35", "10-1", "30-2"):
             f.box(m, (l + r) / 2, rise + 1.11, door + 0.018, r - l, 0.074, 0.018, "99a293")
         elif n in ("50", "135", "142"):
             f.box(m, (l + r) / 2, rise + 0.53, door + 0.035, r - l - 0.1, 1, 0.052, "515755")
@@ -236,6 +232,9 @@ def lobby(m, f, depth):
         f.box(m, 0, y, door + 0.065, width + 0.15, 0.12, 0.18, "b0b1a7")
     if rise:
         steps = max(1, round(rise / 0.16))
+        shift = 2.03 if n == "16-1" else 0.39 if n == "66" else 0
+        f = Wall(*f.xy(0, -shift), f.c, f.s)
+        door += shift
         for i in range(steps):
             top = rise * (1 - i / steps)
             f.box(m, 0, top / 2 - 0.06, 0.59 + i * 0.338, width + 0.68, top + 0.12, 0.36, "c0bdb4")
@@ -247,6 +246,9 @@ def lobby(m, f, depth):
                 for j in (0, steps):
                     f.box(m, x, rise * (1 - j / steps) + 0.54, 0.48 + j * 0.338, 0.06, 1, 0.06, STEEL)
     f.box(m, 0, rise - 0.09, (door + 0.53) / 2, width + 0.4, 0.22, 0.64 - door, "aca89e")
+    if rise:
+        f = Wall(*f.xy(0, shift), f.c, f.s)
+        door -= shift
     if n in ("5", "9", "8"):
         # Soffit and side reveals of the shaded, double-height approach.
         ceiling = 7.22 if n == "8" else 3.5
@@ -333,7 +335,7 @@ def lobby(m, f, depth):
             for y in range(4, int(height) + 1, 3):
                 f.box(m, 0, y, 0.62, width + 0.16, 0.18, 0.26, metal)
     if n == "16-1":
-        f.box(m, 0, rise - 0.23, -0.5, width + 3, 0.42, 2.2, LIME)
+        f.box(m, 0, rise - 0.23, -1.97, width + 0.55, 0.42, 0.78, LIME)
 
 
 def humanities(m):
@@ -436,8 +438,13 @@ def narrow(m):
     # 8. Two-storey opening, spandrel strips and paired projecting lights.
     f = entrance_axis(m)
     p = m.p.difference(recess(m, f, 6.22, 7.45))
-    m.block(p, -8, 7.32, "a57352")
-    m.block(m.p, 7.32, 21.76, "ab7958", ROOF)
+    m.block(p, -8, 7.32, "7a513d")
+    m.block(m.p, 7.32, 21.76, "855a44", ROOF)
+    for e in edges(m.p.simplify(0.3)):
+        if e.w > 7:
+            for i in range(1, int(e.w), 3):
+                e.box(m, i, 22.94, 0, 0.68, 2.42, 0.65, "82533b")
+            e.box(m, e.w / 2, 24.14, 0, e.w + 0.29, 0.34, 0.69, "694e43")
     lobby(m, f, 7.45)
     f.box(m, 0, 7.14, 0.32, 7.08, 0.42, 1.04, "2f3034")
     for e in edges(m.p.simplify(0.2)):
@@ -480,6 +487,12 @@ def pharmacy29(m):
             f.box(m, u, 2.02, 0.31, 0.74, 4.11, 1.24, "dacdb6")
         face(m, f, -2.58, 2.58, 0.38, 4, 0.05, "383e41")
         if s == 1:
+            from precincts import entry
+
+            entry(m, f, 4, 0.51, -0.32, True, False, grade=-2.49)
+            f.box(m, 0, 2.61, 0.17, 4.72, 2.88, 0.25, "617476")
+            for x in (-2, 0, 2):
+                f.box(m, x, 2.57, 0.36, 0.12, 2.94, 0.21, LIME)
             lettering(m, f, "29", 0, 9.24, 0.09, 0.62, STEEL)
 
 
@@ -495,7 +508,6 @@ def stepped(m):
         "920": 2.35,
         "135": 0.81,
         "142": 0.55,
-        "105": 1.25,
         "68-1": 0.77,
         "66": 1.06,
     }.get(n, 0.73)
@@ -519,7 +531,7 @@ def stepped(m):
     dy = max(3.8, FRONTS[n][3] + 3.24)
     m.block(base, -8, 0, "968d82")
     if n == "30-2":
-        m.facade(base, 0, 4.12, 1, "shop", "719092", "ede7db")
+        m.block(base, 0, 4.12, "719092")
         m.block(m.p.buffer(0.42, join_style=2), 4.12, 4.63, LIME, ROOF)
         lobby(m, f, depth)
         return
@@ -532,13 +544,39 @@ def stepped(m):
                 if geo.Point(e.xy(i)).distance(geo.Point(f.xy(0))) > 4.3:
                     e.box(m, i, 2.65, -0.45, 0.5, 5.68, 0.52, LIME)
         dy = 5.58
+    elif n == "66":
+        m.block(base, 0, dy, "c4b8a1")
+        for e in edges(base):
+            if e.w > 8:
+                for j in range(2, int(e.w) - 1, 3):
+                    face(m, e, j - 1, j + 1, 1.3, 3, 0.08, "52636a")
     elif n == "920":
-        m.block(base, 0, dy, "905744")
+        m.block(base, 0, dy, "603c31")
         f.box(m, 0, 5.72, 0.03, 7, 3.7, 0.49, "4e756f")
     else:
-        m.facade(base, 0, dy, 1, "shop" if n in ("10-1", "35", "68-1", "105") else m.kind)
-    m.facade(m.p, dy, h, m.count - 1)
-    m.block(m.p.buffer(0.47 if n != "21" else 1.24, join_style=2), h, h + 0.37, m.trim, ROOF)
+        m.facade(base, 0, dy, 1, "shop" if n in ("10-1", "35", "68-1") else m.kind)
+    if n == "10-1":
+        from precincts import skin
+
+        low = m.p.intersection(m.rect(18, 0, 22, 51)).buffer(-2.7).buffer(2.7, quad_segs=4)
+        high = m.p.difference(m.rect(18, 0, 22, 51))
+        skin(m, low, dy, 10.85, 2, "c0c7c3", "ribbon")
+        skin(m, high, dy, 18.28, 4, "dbddd5", "ribbon")
+        m.slab(-5, 11, 11.63, 4.48, 15.1, 1.24, "e2e1d9")
+        f.box(m, 0, 7.2, 0.18, 5.69, 6.3, 0.52, "688c95")
+    elif n == "920":
+        m.block(m.p, dy, 8.17, "684438", ROOF)
+        f.box(m, 0, 5.63, 0.45, 7.91, 3.4, 0.32, "436967")
+        f.box(m, 0, 7.72, 0.42, 8.2, 0.92, 0.54, "563f37")
+        lettering(m, f, "AGORIUM", 0, 7.73, 0.74, 0.53, LIME)
+        for side in (-1, 1):
+            f.box(m, side * 5.66, 4.34, 0.48, 3.52, 9, 2.77, "704939")
+            f.box(m, side * 5.66, 4.37, 1.89, 1.09, 7.55, 0.18, "303b40")
+            for i in range(4):
+                f.box(m, side * 5.66, 1.64 + i * 1.74, 2, 0.99, 0.095, 0.12, "947464")
+    else:
+        m.facade(m.p, dy, h, m.count - 1)
+        m.block(m.p.buffer(0.47 if n != "21" else 1.24, join_style=2), h, h + 0.37, m.trim, ROOF)
     if n in ("21", "22"):
         for e in edges(m.p):
             if e.w > 25:
@@ -560,11 +598,6 @@ def stepped(m):
             m.slab(u - 5, 3.38, -11.4, 7, 0.36, 3.31, LIME)
     elif n == "35":
         m.slab(23, h + 1.49, 8, 6, 3.1, 12, "a2a49e")
-    elif n == "105":
-        m.slab(-14, h / 2, 0, 13, h + 3, 27, "dcdad1")
-        m.block(geo.Point(m.axis.xy(20, -8)).buffer(4.7), 0, h + 2, "c2c6c6")
-        for i in range(-19, -10, 2):
-            m.slab(i, h / 2, 13.74, 0.94, h + 3, 0.63, "52616a")
     elif n == "68-1":
         for s in (-1, 1):
             f.box(m, s * 7.3, h / 2, 0.47, 2.7, h, 1.68, "d8cbbb")
@@ -583,13 +616,13 @@ def studios(m):
     n = m.n
     h = m.count * 3.88
     wall = {
-        "50": "896558",
-        "51": "846354",
-        "52": "865e52",
-        "52-1": "835f55",
-        "53": "9a7456",
-        "54": "907463",
-        "55": "72574d",
+        "50": "624438",
+        "51": "64473b",
+        "52": "5d4036",
+        "52-1": "65483c",
+        "53": "74533e",
+        "54": "715045",
+        "55": "52392f",
     }[n]
     p = m.p
     base = p.difference(m.cut)
@@ -603,6 +636,16 @@ def studios(m):
             if e.w > 6:
                 e.box(m, 1.74, 2, -0.32, 0.69, 4.6, 0.66, wall)
     m.block(base, -8, 4.56, wall)
+    if n in ("52", "52-1") and not m.lod:
+        for e in edges(base):
+            if e.w < 12:
+                continue
+            face(m, e, 1, 5, 0.05, 3.57, 0.07, "797977")
+            for j in range(15):
+                face(m, e, 1, 5, 0.12 + j * 0.219, 0.15 + j * 0.219, 0.1, "514d49")
+            for i in range(7, int(e.w) - 1, 4):
+                face(m, e, i - 1.3, i + 1.3, 1.11, 3.34, 0.07, "5b696c")
+                e.box(m, i, 2.18, 0.11, 0.14, 2.31, 0.16, "c2b4a0")
     m.block(p, 4.56, h, wall, "807d73")
     for index, e in enumerate(edges(p.simplify(0.23))):
         if e.w < 8 or index % 3 == 1:
@@ -640,11 +683,14 @@ def studios(m):
 def utilities(m):
     n = m.n
     if n == "40":
-        m.block(m.p, -8, 4.9, "926450")
+        m.block(m.p, -8, 4.9, "614637")
         m.block(m.p, 4.9, 6.43, "cececa", ROOF)
         for e in edges(m.p):
             if e.w < 12:
                 continue
+            for i in (0.04, 0.48, 0.93):
+                e.box(m, e.w * i, 2.53, 0.23, 0.72, 5.07, 0.63, LIME)
+            e.box(m, e.w / 2, 4.91, 0.27, e.w + 0.31, 0.57, 0.77, LIME)
             e.box(m, e.w * 0.27, 2.13, 0.04, 5.7, 4.26, 0.13, "636b6a")
             if not m.lod:
                 for i in range(1, 22):
@@ -770,6 +816,14 @@ def institutes(m):
         m.slab(-13, h + 2.1, 10.05, 21, 1.23, 0.15, "578a8f")
         m.slab(-13, h + 3.09, 4, 23, 0.26, 13, LIME)
     if n == "57":
+        arc = geo.Polygon(
+            [m.axis.xy(x, 8.8 + 4.24 * (1 - (x / 18) ** 2)) for x in range(-18, 19, 3)]
+            + [m.axis.xy(18, 7), m.axis.xy(-18, 7)]
+        )
+        m.block(arc, 3.84, 10.2, "d8d9d1", "b3b4b2")
+        for e in edges(arc):
+            if e.w < 4:
+                face(m, e, 0, e.w, 6.69, 7.99, 0.054, "68868f")
         m.block(p.buffer(1.25, join_style=2, mitre_limit=1.3), h, h + 0.49, LIME, "939d9c")
     m.entry()
 
@@ -778,7 +832,7 @@ def annex(m):
     n = m.n
     if n == "125-2":
         m.block(m.p, -8, 0, "827765")
-        m.facade(m.p, 0, 14.6, 4, "brick", "8d5744", "754e43")
+        m.facade(m.p, 0, 7.73, 2, "brick", "8d5744", "754e43")
         m.slab(15.9, 3.65, -7.25, 8.3, 0.55, 9.3, "413932")
         m.slab(17.34, 1.85, -7.34, 0.61, 3.64, 6.32, "415a5e")
         for z in (-10.73, -3.88):

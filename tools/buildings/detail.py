@@ -6,6 +6,15 @@ from mesh import Mesh, Wall, color, edges
 
 # Strokes on a 4 by 6 grid. Characters are extruded, not slices from photographs.
 STROKES = {
+    "-": "0343",
+    "S": "400003434606",
+    "U": "00064640",
+    "C": "40000646",
+    "A": "06004046 0343",
+    "F": "060040 0333",
+    "T": "0040 2026",
+    "O": "0040460600",
+    "M": "0600234046",
     "0": "0040460600",
     "1": "112026 0636",
     "2": "004043030646",
@@ -72,7 +81,7 @@ def unitized(raised, first):
     for i, (lo, hi) in enumerate(((0, 0.27), (0.27, 0.635), (0.635, 1))):
         tint = ("526a7b" if raised else "384d5b") if not i else "829bae"
         if first:
-            tint = ("849aa9" if raised else "687f8f") if not i else "91a3ae"
+            tint = ("bac5c8" if raised else "a3b3b9") if not i else "93aebb"
         m.quad((-0.5, lo, 0.025), (0.5, lo, 0.025), (0.5, hi, 0.025), (-0.5, hi, 0.025), tint)
         for j, factor in enumerate((0.88, 0.93, 0.74, 0.67)):
             m.colors[-4 + j] = tuple(round(c * factor) for c in color(tint)[:3]) + (255,)
@@ -81,7 +90,7 @@ def unitized(raised, first):
             bevel_box(m, frame, 0, lo + 0.012, 0.082, 1, 0.026, 0.146, 0.005, "26323c")
         else:
             m.box(0, lo, 0.071, 1, 0.014, 0.12, "303943")
-    m.box(-0.478, 0.5, 0.087, 0.044, 1, 0.17, "263039")
+    m.box(-0.478, 0.5, 0.087, 0.044, 1, 0.17, "65737b" if first else "263039")
     return m
 
 
@@ -146,7 +155,7 @@ def engineering_entrance(m):
             e.box(m, u, y + 1.38, 0.68, 1.84, 0.18, 1.15, "88979e")
             e.box(m, u, y + 1.25, 1.22, 1.84, 0.15, 0.14, "36434a")
     # Sloping glass canopy and fascia. No copy of the default door awning.
-    m.span((-44, 4.48, -27.48), (-44, 8.41, -19.88), 0.16, 21, "719ba3")
+    m.span((-44, 4.48, -27.48), (-44, 8.41, -19.88), 0.16, 21, "9dc6bd")
     for i in range(11):
         x = -54.5 + i * 2.1
         m.span((x, 4.59, -27.48), (x, 8.52, -19.88), 0.16, 0.11, "33444b")

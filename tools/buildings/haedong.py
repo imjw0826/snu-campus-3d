@@ -104,9 +104,11 @@ def haedong(m):
     tip = north
     m.slab(-15, 3.7, 1061, 2.1, 0.45, 21, "bbbcb8")
     panel_wall(m, tip, 3.89, 4)
-    m.facade(center, 3.89, 21.95, 5, "glass", "457896", "323f4d")
+    from precincts import skin
+
+    skin(m, center, 3.89, 21.95, 5, "558698", "glass", 2.15)
     for e in edges(center):
-        for y in (4, 7.6, 11.2, 14.8, 18.4, 22):
+        for y in (4, 7.6, 11.2, 14.8, 18.4, 22.13):
             e.box(m, e.w / 2, y, 0.19, e.w + 0.12, 0.16, 0.51, "40596c")
     for j in range(4):
         for i in range(6):
