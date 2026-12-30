@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FIELD, GLSL } from './field.js';
+import { busText } from './signs.js';
 // 세워 둔 차: 옆모습 다섯 가지를 매끈하게 이어 만들고, 창·문 틈·등화·번호판·휠은 셰이더에서 그린다
 // [길이, 폭, 높이, 창 아랫선, 지붕선 (앞→뒤, 길이 비율 -.5~.5, 높이), 기둥 자리(x), 바퀴 자리(x), 바퀴 반지름]
 const KIND = [
@@ -22,34 +23,45 @@ function body(K) {
   for (const x of K.wh) for (const s of [1, -1]) { const z1 = s * (K.w / 2 + .004), z0 = s * (K.w / 2 - .2), n = 24, b = P.length / 3; // 바퀴: 접지면 둘레와 바깥 판
     for (let i = 0; i <= n; i++) { const a = i / n * 6.28319, c = Math.cos(a), t = Math.sin(a); for (const [z, r, nz] of [[z0, 1, 0], [z1 - s * .03, 1, 0], [z1, .93, s], [z1 - s * .012, 0, s]]) { P.push(x + c * r * K.r, K.r + t * r * K.r, z); N.push(nz ? 0 : c, nz ? 0 : t, nz); M.push(1, c * r, t * r); } }
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const a = b + i * 4 + k, c = a + 4; if (s > 0) I.push(a, a + 1, c, c, a + 1, c + 1); else I.push(a, c, a + 1, c, c + 1, a + 1); } }
+  const lump = (cx, cy, cz, a, b, c, f) => { const o = P.length / 3; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 6; j++) { const t = i / 4 * Math.PI, u = j / 6 * 6.28319, q = v => Math.sign(v) * Math.pow(Math.abs(v), .55), n = [Math.sin(t) * Math.cos(u), Math.cos(t), Math.sin(t) * Math.sin(u)]; P.push(cx + a * q(n[0]), cy + b * q(n[1]), cz + c * q(n[2])); N.push(...n); M.push(f, 0, 0); if (i < 4 && j < 6) { const k = o + i * 7 + j; I.push(k, k + 1, k + 7, k + 7, k + 1, k + 8); } } };
+  if (!K.bus) for (const s of [1, -1]) { lump(K.pil[0] - .02, K.belt + .10, s * (K.w / 2 + .075), .055, .072, .105, .3); lump(K.pil[0] - .01, K.belt + .035, s * (K.w / 2 - .02), .035, .02, .07, .4); if (K.belt > 1 && K.belt < 1.1) lump(-.55, K.top[7][1] + .025, s * (K.w / 2 - .34), 1.0, .018, .02, .4); } // 옆거울과 지붕 막대
+  else for (const s of [1, -1]) lump(K.l / 2 + .12, 2.25, s * (K.w / 2 + .04), .07, .20, .11, .4);
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('part', new THREE.Float32BufferAttribute(M, 3)); o.setIndex(I); return o;
 }
 export function cars(scene, list, far) {
   const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YZX'), one = new THREE.Vector3(1, 1, 1), out = [];
   KIND.forEach((K, k) => {
     const L = list.filter(c => c[5] === k); if (!L.length) return; const m = new THREE.MeshStandardMaterial({ roughness: .3, metalness: 0, side: THREE.DoubleSide }), f = v => v.toFixed(3);
-    m.onBeforeCompile = s => { Object.assign(s.uniforms, FIELD);
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, FIELD, { tBus: { value: K.bus ? busText() : null } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 part; varying vec3 vP, vM, vNo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vM = part; vNo = normal;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL + 'varying vec3 vP, vM, vNo; float gR, gMe;').replace('#include <color_fragment>', `#include <color_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL + 'uniform sampler2D tBus; varying vec3 vP, vM, vNo; float gR, gMe; ' + `float da_( vec3 p ) { return min( length( p.xy - vec2( ${f(K.wh[0])}, ${f(K.r)} ) ), length( p.xy - vec2( ${f(K.wh[1])}, ${f(K.r)} ) ) ); }\n`).replace('#include <color_fragment>', `#include <color_fragment>
 vec3 paint = diffuseColor.rgb, n0 = normalize( vNo ); gR = .24; gMe = .15; float az = abs( vP.z ), y = vP.y, x = vP.x, hl = ${f(K.l / 2)}, hw = ${f(K.w / 2)}, bl = ${f(K.belt)}, aa = fwidth( x ) + fwidth( y ) + .002; vec3 col = paint;
 if ( vM.x > .5 ) { float r = length( vM.yz ), a = atan( vM.z, vM.y ), sp = abs( fract( a / 6.28319 * 5. ) - .5 ) * 2.; bool face = abs( n0.z ) > .5; col = vec3( .018 ); gR = .92; gMe = 0.; if ( face && r < .70 ) { float spoke = smoothstep( .42, .56, sp + .24 * ( .7 - r ) ); col = mix( vec3( .02 ), vec3( .42, .43, .44 ), max( max( spoke * step( .1, r ), step( .62, r ) ), step( r, .16 ) ) ); gR = .34; gMe = .8; } }
+else if ( vM.x > .2 ) { col = vM.x > .35 ? vec3( .025 ) : paint; if ( vM.x < .35 && n0.x < -.75 ) { col = vec3( .30, .34, .37 ); gR = .06; gMe = .7; } else if ( vM.x > .35 ) gR = .6; }
 else {
   bool bus = ${K.bus ? 'true' : 'false'}; float glass = 0., side = step( .52, abs( n0.z ) ); float top = ${f(Math.max(...K.top.map(t => t[1])))};
   if ( y > bl + .025 && y < top - .085 ) { float pil = min( min( abs( x - ( ${f(K.pil[0])} - ( y - bl ) * .55 ) ), abs( x - ${f(K.pil[1])} ) ), abs( x - ( ${f(K.pil[2])} + ( y - bl ) * .35 ) ) ); glass = side > .5 ? smoothstep( .028, .028 + aa, pil ) : step( abs( n0.y ), .93 ) * smoothstep( .05, .05 + aa, hw * .93 - ( y - bl ) * .42 - az ); }
   if ( bus ) { // 버스: 옆창 여섯 칸, 큰 앞창, 앞뒤 행선판, 앞문과 뒷문(오른쪽)
     float px_ = abs( fract( x / 1.46 + .2 ) - .5 ) * 1.46; glass = side > .5 ? step( 1.42, y ) * step( y, 2.52 ) * smoothstep( .03, .03 + aa, .73 - px_ ) * step( abs( x ), hl - .35 ) : step( x > 0. ? 1.05 : 1.55, y ) * step( y, 2.45 ) * step( az, hw - .12 );
     bool door = vP.z > 0. && ( abs( x - 4.45 ) < .55 || abs( x + .55 ) < .62 ) && side > .5; if ( door ) { float dx_ = min( abs( x - 4.45 ), abs( x + .55 ) ); glass = step( .55, y ) * step( y, 2.55 ) * smoothstep( .02, .02 + aa, dx_ ) * smoothstep( .02, .02 + aa, abs( dx_ - .57 ) ); }
-    if ( side < .5 && y > 2.5 && y < 2.86 && az < .92 && abs( n0.y ) < .8 ) { vec2 g_ = floor( vec2( vP.z * 26., y * 26. ) ); glass = 0.; paint = vec3( .012 ) + vec3( 1.1, .52, .08 ) * step( .55, fract( sin( dot( floor( g_ * .5 ), vec2( 12.9, 78.2 ) ) ) * 437.5 ) ) * step( abs( y - 2.68 ), .10 ) * step( az, .62 ); }
+    if ( side < .5 && y > 2.5 && y < 2.86 && az < .92 && abs( n0.y ) < .8 ) { glass = 0.; float row = paint.g > paint.b * 1.4 ? 0. : paint.b > paint.r * 1.5 ? 2. : 1.; vec2 u_ = vec2( .5 - vP.z * sign( x ) / 1.5, ( y - 2.53 ) / .30 ); paint = vec3( .012 ) + vec3( 1.15, .60, .10 ) * step( abs( u_.x - .5 ), .5 ) * step( abs( u_.y - .5 ), .5 ) * texture2D( tBus, vec2( u_.x, 1. - ( row * 80. + ( 1. - u_.y ) * 80. ) / 256. ) ).r; }
+    else if ( side > .5 && abs( x - 3.0 * ( vP.z > 0. ? 1. : 1. ) ) < .62 && abs( y - 2.68 ) < .13 ) { glass = 0.; float row = paint.g > paint.b * 1.4 ? 0. : paint.b > paint.r * 1.5 ? 2. : 1.; vec2 u_ = vec2( .5 + ( x - 3.0 ) * sign( vP.z ) / 1.24, ( y - 2.55 ) / .26 ); paint = vec3( .012 ) + vec3( 1.15, .60, .10 ) * texture2D( tBus, vec2( u_.x, 1. - ( row * 80. + ( 1. - u_.y ) * 80. ) / 256. ) ).r; }
     else if ( y > .30 && y < .95 && glass < .5 ) paint = mix( paint, vec3( .74 ), step( .84, y ) ); col = paint; }
-  if ( glass > .5 ) { col = vec3( .012, .015, .017 ); gR = .05; gMe = 0.; }
+  if ( glass > .5 ) { col = bus ? vec3( .012, .015, .017 ) : vec3( .13, .15, .16 ) * ( .7 + .5 * smoothstep( bl, top, y ) ); gR = .06; gMe = bus ? 0. : .62; }
   else {
     float seam = 0.; if ( !bus && side > .5 && y > .30 && y < bl + .02 ) { float d = min( min( abs( x - ${f(K.pil[0] + .12)} ), abs( x - ${f(K.pil[1])} ) ), abs( x - ${f(K.pil[2] + .06)} ) ); seam = 1. - smoothstep( .002, .002 + aa, d ) * .9; float hd = min( abs( x - ${f(K.pil[1] + .15)} ), abs( x - ${f(K.pil[2] + .24)} ) ); if ( hd < .085 && abs( y - bl + .13 ) < .016 ) col = paint * .55 + .05; }
     if ( abs( n0.y ) > .7 && x > 0. ) seam = max( seam, 1. - smoothstep( .005, .005 + aa, abs( az - hw * .80 ) ) ); col *= 1. - .55 * seam;
     float da = min( length( vec2( x - ${f(K.wh[0])}, y - ${f(K.r)} ) ), length( vec2( x - ${f(K.wh[1])}, y - ${f(K.r)} ) ) ); if ( da < ${f(K.r + .03)} && az > hw * .6 ) { col = vec3( .012 ); gR = 1.; gMe = 0.; }
+    if ( ! bus ) { // 창 둘레 고무, 뒷문 틈, 범퍼 이음, 아래 검은 띠, 뒷범퍼 반사판, 앰블럼
+      if ( side > .5 && y > bl - .012 && y < bl + .034 && x > ${f(K.pil[2] - .1)} && x < ${f(K.pil[0] + .3)} ) { col = vec3( .02 ); gR = .4; }
+      float back = step( .45, - n0.x ) * step( x, -hl + .5 ), front = step( .45, n0.x ) * step( hl - .5, x ), e_ = aa * .8 + .003;
+      if ( back > .5 ) { float d_ = min( abs( y - .56 ) + step( hw * .74, az ), abs( az - hw * .74 - ( y - .56 ) * .02 ) + step( bl, y ) + step( y, .56 ) ); col *= 1. - .7 * ( 1. - smoothstep( .003, .003 + e_, d_ ) ); if ( y < .42 ) { col = vec3( .028 ); gR = .7; } if ( abs( y - .47 ) < .022 && az > hw * .55 && az < hw * .85 ) { col = vec3( .28, .015, .012 ); gR = .2; } if ( length( vec2( vP.z * .75, y - bl + .09 ) ) < .038 ) { col = vec3( .55 ); gMe = .8; gR = .25; } }
+      if ( front > .5 ) { if ( y < .34 ) { col = vec3( .028 ); gR = .7; } if ( abs( y - .40 ) < .05 && az > hw * .62 && az < hw * .84 ) { col = vec3( .03 ); gR = .5; if ( length( vec2( az - hw * .73, y - .40 ) ) < .034 ) { col = vec3( .6 ); gR = .1; } } }
+      ${K.belt > 1 && K.belt < 1.1 ? `if ( y < .42 || da_( vP ) < ${f(K.r + .075)} && az > hw * .6 ) { col = vec3( .035 ); gR = .75; gMe = 0.; }` : ''} }
     if ( y < .30 ) { col = mix( col, vec3( .03 ), .85 ); gR = .8; }
     if ( x > hl - .34 && y > ( bus ? .52 : .60 ) && y < ( bus ? .74 : .715 ) && az > hw * .60 ) { col = vec3( .62, .65, .67 ); gR = .08; }
     if ( x > hl - .16 && y > .36 && y < .60 && az < hw * .56 ) { col = vec3( .022 ) + .03 * step( .5, fract( y * 22. ) ); gR = .4; }
-    if ( x < -hl + .30 && y > bl - .24 && y < bl - .06 && az > hw * .52 ) { col = vec3( .30, .012, .010 ); gR = .12; }
+    if ( x < -hl + .30 && y > bl - .24 && y < bl - .06 && az > hw * .52 ) { col = vec3( .34, .012, .010 ); gR = .1; if ( abs( y - bl + .15 ) < .018 ) col = vec3( .55, .5, .48 ); if ( abs( fract( az * 26. ) - .5 ) < .06 ) col *= .6; }
     if ( abs( x ) > hl - .30 && az < .26 && abs( y - ( x > 0. ? .43 : ${f(K.belt - .32)} ) ) < .055 ) { col = vec3( .74 ) - .5 * step( .55, fract( vP.z * 11. ) ) * step( abs( y - ( x > 0. ? .43 : ${f(K.belt - .32)} ) ), .032 ); gR = .5; gMe = 0.; }
   }
 }

@@ -43,7 +43,7 @@ for s, e in zip(np.r_[0, cut_], np.r_[cut_, len(k_)]):  # 막대: 시작점 u16�
 ent = {}; c, f, _ = campus()
 for x, z, main, i in c['features']['entrance']: ent.setdefault(str(i), []).append((-main, *f((x, z))))
 man = OUT + 'buildings/manifest.json'; nid = lambda i: i.replace('way-', '').replace('relation-', 'r'); man = {nid(m['id']): m for m in json.load(open(man))} if os.path.exists(man) else {}
-cor = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved')]); PT, CT_, NT, AT, KT = [], [], [], [], []; nskirt = 0
+cor = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved', 'lot')]); PT, CT_, NT, AT, KT = [], [], [], [], []; nskirt = 0
 from shapely.ops import nearest_points
 PADY = {n_: y_ + .02 for _, y_, n_ in net['pads']}
 for n, b in enumerate(net['buildings']):
@@ -81,7 +81,7 @@ for n, b in enumerate(net['buildings']):
                 y1 = cutw[-1][1]; top = g1 + .4 if y1 - g1 > 1.35 else y1 + .12; of = min(1.0, max(0., float(di[near].max())) + .3) if di[near].max() > -.5 else float(di[near].max()) + .3; A, B = u + un * s0 + nn_ * of, u + un * s1 + nn_ * of; A0, B0 = A - nn_ * .5, B - nn_ * .5; lo_ = g0 - .6; nskirt += 1
                 for q_, n3 in (((A, B, lo_, top), (nn_[0], 0, nn_[1])), ((A0, A, lo_, top), (-un[0], 0, -un[1])), ((B, B0, lo_, top), (un[0], 0, un[1]))): f, g_, l0, t0 = q_; PT += [(f[0], l0, f[1]), (g_[0], l0, g_[1]), (g_[0], t0, g_[1]), (f[0], l0, f[1]), (g_[0], t0, g_[1]), (f[0], t0, f[1])]; NT += [n3] * 6; CT_ += [code['deck']] * 6; AT += [.9] * 6; KT += [n] * 6
                 PT += [(A0[0], top, A0[1]), (A[0], top, A[1]), (B[0], top, B[1]), (A0[0], top, A0[1]), (B[0], top, B[1]), (B0[0], top, B0[1])]; NT += [(0, 1, 0)] * 6; CT_ += [code['deck']] * 6; AT += [1.] * 6; KT += [n] * 6
-    if gy.min() < y - 2.3 and (b['id'] not in LEVEL or b['number'] == '220') and str(b['number']) not in ('30', '55', '57-1', '221', '85', '502', '37', '300', '301', '149', '67', '303') and (b['number'] == '220' or b['id'] not in {q[1] for q in LD['passages']}):  # 한 층 가까이 드러난 기단에는 창을 낸다(추정). 모형에 아래층이 있는 동은 뺀다
+    if b['number'] == '220' and gy.min() < y - 2.3:  # 220동만 아래층 창을 낸다(추정). 사진이 없는 다른 기단은 빈 벽으로 둔다
         a = np.array(shapely.geometry.polygon.orient(p, 1).exterior.coords)
         for u, v in zip(a, a[1:]):
             l = np.hypot(*(v - u))
@@ -90,7 +90,7 @@ for n, b in enumerate(net['buildings']):
             for s_ in np.arange(2.0, l - 1.9, 3.4):
                 c_ = u + un * s_; o_ = c_ + nm_ * 1.3; g_ = float(gf(o_[0], o_[1])[0])
                 for y1 in np.arange(y - .55, g_ + 1.75, -3.5):
-                    for hw_, t_, b_, off_, cc in ((1.05, y1 + .08, y1 - 1.38, .16, 'deck'), (.95, y1, y1 - 1.3, .19, 'dark')): A, B = c_ - un * hw_ + nm_ * off_, c_ + un * hw_ + nm_ * off_; a_, b2, c2, d2 = (A[0], b_, A[1]), (B[0], b_, B[1]), (B[0], t_, B[1]), (A[0], t_, A[1]); PT += [a_, b2, c2, a_, c2, d2]; NT += [q_] * 6; CT_ += [code[cc]] * 6; AT += [.95] * 6; KT += [n] * 6
+                    for hw_, t_, b_, off_, cc in ((1.05, y1 + .08, y1 - 1.38, .16, 'deck'), (.95, y1, y1 - 1.3, .19, 'glass')): A, B = c_ - un * hw_ + nm_ * off_, c_ + un * hw_ + nm_ * off_; a_, b2, c2, d2 = (A[0], b_, A[1]), (B[0], b_, B[1]), (B[0], t_, B[1]), (A[0], t_, A[1]); PT += [a_, b2, c2, a_, c2, d2]; NT += [q_] * 6; CT_ += [code[cc]] * 6; AT += [.95] * 6; KT += [n] * 6
     if gy.min() - foot > .5: continue
     # 비탈이 모형 바닥보다 깊으면 콘크리트 기단을 덧댄다(추정)
     lo, hi = float(gy.min()) - 1.5, foot + 1.0; r = shapely.geometry.polygon.orient(p.buffer(.06, join_style='mitre'), 1); a = np.array(r.exterior.coords); head.setdefault('plinth', {})[m['id']] = lo
@@ -142,7 +142,7 @@ for wid, bid, l_, w_, t_ in LD['passages']:
     for p_, o_ in ((a_, -d_), (b_, d_)):  # 문틀
         for lo, hi, y0_, y1_ in ((-1, -.86, 0, 1), (.86, 1, 0, 1), (-1, 1, .93, 1)):
             f_ = p_ + o_ * .06; u0, u1 = f_ + n_ * lo * 1.06, f_ + n_ * hi * 1.06; yb0 = min(ya, yb_) - .3; h0, h1 = yb0 + (hc - yb0) * y0_, hc + .12; q4_([(u0[0], h0, u0[1]), (u1[0], h0, u1[1]), (u1[0], h1, u1[1]), (u0[0], h1, u0[1])], (o_[0], 0, o_[1]), 'metal')
-print('cuts', head['cuts']); print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
+_y = next(t['y'] for t in head['models'] if t['id'] == CBRIDGE['id']); head['cuts'].append(dict(id=CBRIDGE['id'], a=list(CBRIDGE['a']), b=list(CBRIDGE['b']), w=CBRIDGE['cut'], y=[round(_y - .4, 2), round(_y + 1.6, 2)])); print('cuts', head['cuts']); print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
 [man.pop(i, None) for i in OPEN | UNDER | GONE]; print('not placed yet', list(man)); PT = PT or None
 for i, m in list(man.items()): y = float(np.median(gf(m['origin']['x'] + np.arange(-8, 9, 4.), np.full(5, m['origin']['z'])))); t = model(m, y); t['ry'] = 180 if i == 'gate' else 0; head['models'].append(t)  # 정문 기둥은 찻길(서쪽) 쪽이다
 if PT: P, N = orient(np.array(PT, 'f4'), np.array(NT, 'f4')); q = P[::3]; K_ = 1000 + np.floor((q[:, 0] + 1000) / 200).astype(int) * 100 + np.floor((q[:, 2] + 1600) / 200).astype(int); o_ = np.argsort(K_, kind='stable'); i_ = (o_[:, None] * 3 + [0, 1, 2]).ravel(); P, N, CT_, AT, KT = P[i_], N[i_], np.array(CT_)[i_], np.array(AT)[i_], np.repeat(K_[o_], 3)
@@ -194,7 +194,7 @@ for h_ in head['buildings']:
     if h_['number'] in ENTRY: h_['e'] = [round(float(v), 2) for v in ENTRY[h_['number']][0]]
 print('nav cells', len(NAV), 'levels', np.bincount([len(v) for v in NAV.values()]), 'inside m²', sorted(stat)[::-1][:40])
 # 걷기 시작점: 문이 보이고, 찻길이 아니고, 사이에 건물이나 나무가 없는 자리를 고른다
-LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; T = np.load(R + 'trees.npz')['T']; tall = T[~np.isin(T[:, 4], (4, 5))]; tree_ = cKDTree(tall[:, [0, 2]]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)
+LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park', 'lot')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; T = np.load(R + 'trees.npz')['T']; tall = T[~np.isin(T[:, 4], (4, 5))]; tree_ = cKDTree(tall[:, [0, 2]]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)
 for b_, h_ in zip(net['buildings'], head['buildings']):
     if b_['id'] in OPEN or not b_['number']: continue
     if b_['number'] in START: h_['w'] = [float(v) for q in START[b_['number']] for v in q]; continue
@@ -209,7 +209,7 @@ for b_, h_ in zip(net['buildings'], head['buildings']):
             for a in np.radians(As):
                 d = np.array([nrm[0] * np.cos(a) - nrm[1] * np.sin(a), nrm[0] * np.sin(a) + nrm[1] * np.cos(a)]); p = ff + nrm * .6 + d * R_
                 if not clear_(p) or shapely.contains_xy(solid_, *p) or shapely.intersects(sol_, shapely.LineString([p, ff + nrm * 1.6])): continue
-                near = tree_.query_ball_point((p + ff) / 2, R_ / 2 + 4); c = abs(R_ - 13) * .25 + abs(a) * 2.2 + abs(float(gf(*p)[0]) - gy0) * 1.6 + 14 * shapely.contains_xy(road_, *p) + 20 * (float(np.ptp(gf(p[0] + np.array([0, 1.2, -1.2, 0, 0]), p[1] + np.array([0, 0, 0, 1.2, -1.2])))) > .9) + 2.5 * (not shapely.contains_xy(pave_, *p)) + 2 * shapely.contains_xy(stair_, *p)
+                near = tree_.query_ball_point((p + ff) / 2, R_ / 2 + 4); c = max(0, 8 - R_, R_ - 12) * .45 + abs(a) * 3.2 + abs(float(gf(*p)[0]) - gy0) * 1.6 + 14 * shapely.contains_xy(road_, *p) + 20 * (float(np.ptp(gf(p[0] + np.array([0, 1.2, -1.2, 0, 0]), p[1] + np.array([0, 0, 0, 1.2, -1.2])))) > .9) + 9 * (not shapely.contains_xy(pave_, *p)) + 2 * shapely.contains_xy(stair_, *p)
                 for i in near:
                     g = tall[i, [0, 2]]; s_ = np.clip((g - p) @ (ff - p) / R_**2, 0, 1); w_ = np.hypot(*(p + (ff - p) * s_ - g)); r_ = tall[i, 3] * .33 + .5; c += 9 * max(0, 1 - w_ / r_) + (8 if np.hypot(*(p - g)) < r_ + .6 else 0)
                 if best is None or c < best[0]: best = (c, p)
@@ -225,7 +225,14 @@ ra, ca, ha = np.array(runs, '<u2'), np.array(cnt, 'u1'), np.array(hs_, '<i2'); n
 for a in (ra.T, ca, ha): at_ += [blob.tell(), int(a.size)]; blob.write(np.ascontiguousarray(a).tobytes()); blob.write(b'\0' * (-blob.tell() % 4))
 head['nav'] = dict(cs=CS, x=X0, z=Z0, runs=at_[:2], cnt=at_[2:4], h=at_[4:])
 head['solid'] = [[np.round(np.array(g.coords), 2).tolist() for g in [q.exterior] + list(q.interiors)] for q in getattr(LD['solid'], 'geoms', [LD['solid']])]
-head['solid'] += [[[[round(v, 2) for v in q] for q in k[:4]]] for k in pickle.load(open(W + 'cars.pkl', 'rb'))]; head['cars'] = pickle.load(open(W + 'card.pkl', 'rb')); head.update(json.load(open(R + 'life.json'))); head['ponds'] = [[round(v, 1) for v in (*a.representative_point().coords[0], l, math.sqrt((a.bounds[2] - a.bounds[0]) ** 2 + (a.bounds[3] - a.bounds[1]) ** 2) / 2)] for a, l in LD['water']]
+head['solid'] += [[[[round(v, 2) for v in q] for q in k[:4]]] for k in pickle.load(open(W + 'cars.pkl', 'rb'))]; head['cars'] = pickle.load(open(W + 'card.pkl', 'rb')); head.update(json.load(open(R + 'life.json'))); head['ponds'] = [[round(v, 1) for v in (*a.representative_point().coords[0], l, math.sqrt((a.bounds[2] - a.bounds[0]) ** 2 + (a.bounds[3] - a.bounds[1]) ** 2) / 2)] for a, l in LD['water']] + [[-317.7, -673.5, round(float(gf(-317.7, -673.5)[0]), 1), 14.]]
+_my = {t['id']: t['y'] for t in head['models']}; head['signs'] = [[q['t'], q['x'], round(q['y'] + _my[q['id']], 2), q['z'], q['a'], q['h'], q['c']] for q in json.load(open(W + 'signs.json')) if q['id'] in _my and q['t'] not in ('301', '30-2')] if os.path.exists(W + 'signs.json') else []
+head['signs'] += [[t_, x_, y_, z_, a_, h_, c_] for t_, x_, y_, z_, a_, h_, c_ in pickle.load(open(W + 'stones.pkl', 'rb'))]
+_nm = {str(b['number']): b['name'] for b in net['buildings'] if b['number']}; head['boards'] = [[t_, _nm.get(t_, ''), x_, y_, z_, a_, w_] for t_, x_, y_, z_, a_, w_ in pickle.load(open(W + 'boards.pkl', 'rb'))]
+_st = {}
+for q in osm():
+    if q['type'] == 'node' and q.get('p') and q.get('tags', {}).get('highway') == 'bus_stop' and q['tags'].get('name') and X0 < q['p'][0][0] < X1 and Z0 < q['p'][0][1] < Z1: _st.setdefault(q['tags']['name'], [round(float(v), 1) for v in q['p'][0]])
+head['stops'] = [[k, *v] for k, v in _st.items()]; print('stops', len(_st), list(_st)[:40])
 head['passages'] = [dict(way=a, id=b, line=np.round(np.array(l), 2).tolist(), w=round(w, 2), type=t) for a, b, l, w, t in LD['passages']]
 _s = lambda t: any(t[1] + .35 < h < t[1] + t[3] + .3 for dx in (-.35 * t[3], 0, .35 * t[3]) for dz in (-.35 * t[3], 0, .35 * t[3]) for h in FL.get((int((t[2] + dz - Z0) / .25), int((t[0] + dx - X0) / .25)), ()))  # 계단이나 마루를 뚫고 나온 관목
 KS = np.array(ks); OF = np.r_[0, np.cumsum(ca.astype(int))]; HH = np.cumsum(ha) / 100; FL = {tuple(q): HH[OF[i]:OF[i + 1]] for i, q in enumerate(KS.tolist())}

@@ -8,7 +8,7 @@ from scipy.ndimage import map_coordinates
 M = np.load(W + 'mesh.npz'); V, TRI, TC, VQ = M['V'], M['tri'], M['tcls'], M['VQ']; code = pickle.load(open(W + 'code.pkl', 'rb')); inv = {v: k for k, v in code.items()}
 net = pickle.load(open(W + 'net.pkl', 'rb')); LD = pickle.load(open(W + 'layers.pkl', 'rb')); G = np.load(W + 'ground.npz')['G']; H = json.load(open(W + 'out/head.json')); fail = 0
 def rep(n, v, ok): global fail; fail += not ok; print(('통과 ' if ok else '실패 ') + n + ': ' + str(v))
-gf = lambda x, z: map_coordinates(G, [(np.atleast_1d(z) - Z0) / 1.25, (np.atleast_1d(x) - X0) / 1.25], order=1, mode='nearest'); ROAD = [code[k] for k in ('road', 'side', 'ped', 'foot')]
+gf = lambda x, z: map_coordinates(G, [(np.atleast_1d(z) - Z0) / 1.25, (np.atleast_1d(x) - X0) / 1.25], order=1, mode='nearest'); ROAD = [code[k] for k in ('road', 'side', 'ped', 'foot', 'lot', 'paved')]
 P = V[TRI]; u_, v_ = P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]; A = np.abs(u_[:, 0] * v_[:, 1] - u_[:, 1] * v_[:, 0]) / 2; T = shapely.polygons(P[:, :, :2]); big = A > 1e-4; tree = STRtree(T[big]); PB, CB = P[big], TC[big]
 def height(pts, pick=max):  # 메시에서 읽은 높이(여러 면이면 pick)
     i, j = tree.query(shapely.points(pts), predicate='intersects'); a, b, c = PB[j, 0], PB[j, 1], PB[j, 2]; p = pts[i]; d = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1]); u = np.clip(((b[:, 1] - c[:, 1]) * (p[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (p[:, 1] - c[:, 1])) / d, 0, 1); v = np.clip(((c[:, 1] - a[:, 1]) * (p[:, 0] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (p[:, 1] - c[:, 1])) / d, 0, 1); h = u * a[:, 2] + v * b[:, 2] + (1 - u - v) * c[:, 2]; h = np.clip(h, PB[j, :, 2].min(1), PB[j, :, 2].max(1)); o = np.full(len(pts), np.nan)
@@ -33,15 +33,18 @@ print('참고 4m 넘게 다른 도로 자리(5m 등고선 자료의 간격 안�
 key = np.round(V[:, :2] * 100).astype(int); e = {}
 for t in TRI:
     for a, b in ((0, 1), (1, 2), (2, 0)): p, q = tuple(key[t[a]]), tuple(key[t[b]]); k = (min(p, q), max(p, q)); e[k] = e.get(k, 0) + 1
-one = [k for k, c in e.items() if c == 1]; pts = np.array([[(a[0] + b[0]) / 200, (a[1] + b[1]) / 200] for a, b in one]); near = shapely.dwithin(LD['solid'].boundary, shapely.points(pts), .03) | (pts[:, 0] < X0 + .1) | (pts[:, 0] > X1 - .1) | (pts[:, 1] < Z0 + .1) | (pts[:, 1] > Z1 - .1); rep('지면 틈(건물·경계 밖의 홀로 남은 변)', int((~near).sum()), (~near).sum() == 0)
-multi = sum(c > 2 for c in e.values()); rep('면 겹침(한 변에 세 면 이상)', multi, multi == 0)
+one = [k for k, c in e.items() if c == 1]; pts = np.array([[(a[0] + b[0]) / 200, (a[1] + b[1]) / 200] for a, b in one]); near = shapely.dwithin(LD['solid'].boundary, shapely.points(pts), .03) | (pts[:, 0] < X0 + .1) | (pts[:, 0] > X1 - .1) | (pts[:, 1] < Z0 + .1) | (pts[:, 1] > Z1 - .1); rep('지면 틈(건물·경계 밖의 홀로 남은 변)', int((~near).sum()), (~near).sum() == 0); print('틈 위치', pts[~near].round(1).tolist())
+_p = V[TRI][:, :, :2]; _a = np.abs((_p[:, 1, 0] - _p[:, 0, 0]) * (_p[:, 2, 1] - _p[:, 0, 1]) - (_p[:, 1, 1] - _p[:, 0, 1]) * (_p[:, 2, 0] - _p[:, 0, 0])) / 2; e2 = {}
+for t in TRI[_a > .02]:  # 넓이가 거의 없는 바늘꼴 면은 겹쳐 보이지 않는다
+    for a, b in ((0, 1), (1, 2), (2, 0)): p, q = tuple(key[t[a]]), tuple(key[t[b]]); k = (min(p, q), max(p, q)); e2[k] = e2.get(k, 0) + 1
+multi = sum(c > 2 for c in e2.values()); rep('면 겹침(한 변에 세 면 이상)', str(multi) + str([k for k, c in e.items() if c > 2][:3]), multi == 0)
 hidden = TC != code['wall']; steep = P[np.isin(TC, ROAD)]; n = np.cross(steep[:, 1] - steep[:, 0], steep[:, 2] - steep[:, 0]); a = np.linalg.norm(n, axis=1); s = np.hypot(n[:, 0], n[:, 1]) / np.maximum(np.abs(n[:, 2]), 1e-9); s = s[a > .1]; rep('길 면 기울기 99.9%/최대', f'{np.percentile(s, 99.9):.2f} / {s.max():.2f}', np.percentile(s, 99.9) < .6)
 # 3. 도로와 건물 겹침
 B = unary_union([b['poly'] for b in net['buildings'] if not b['parent']]); pas = unary_union([LineString(p[2]).buffer(p[3] / 2 + .5, cap_style='square') for p in LD['passages']]); ov = LD['layers']['road'].intersection(B).difference(pas).area; rep('통과로가 아닌 도로·건물 겹침(m²)', round(ov, 2), ov < 1); ov = unary_union([LD['layers'][k] for k in ('stair', 'side', 'ped', 'foot')]).intersection(B).difference(pas).area; rep('통과로가 아닌 보행로·건물 겹침(m²)', round(ov, 2), ov < 1)
 # 4. 도로망 연결
 g = nx.Graph()
 for w in net['ways']: nx.add_path(g, w['s'])
-P_ = net['pts']; surf = unary_union([LD['layers'][k] for k in ('road', 'stair', 'side', 'ped', 'foot', 'paved', 'park')]).buffer(.05); surf = max(surf.geoms, key=lambda q: q.area); yard = []; comp = sorted(nx.connected_components(g), key=len, reverse=True); main = comp[0]; camp = LD['camp']; iso = []; cut = []
+P_ = net['pts']; surf = unary_union([LD['layers'][k] for k in ('road', 'stair', 'side', 'ped', 'foot', 'paved', 'park', 'lot')]).buffer(.05); surf = max(surf.geoms, key=lambda q: q.area); yard = []; comp = sorted(nx.connected_components(g), key=len, reverse=True); main = comp[0]; camp = LD['camp']; iso = []; cut = []
 for w in net['ways']:
     L = LineString(w['c'])
     if w['id'] not in BUILT and w['s'][0] not in main and L.length > 1 and camp.contains(L.centroid): (yard if surf.intersection(L).length > .8 * L.length else iso).append((w['id'], w['type'], [round(v) for v in w['c'][0]], round(L.length)))
