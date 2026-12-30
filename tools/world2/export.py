@@ -123,7 +123,7 @@ for n, p in enumerate(sorted(getattr(LD['solid'], 'geoms', [LD['solid']]), key=c
         hv[k_] = min(hv[k_], (fy_[0] if fy_ else HB[HT.nearest(Point(k_))][1]) - .02)
     for pts in rings:
         for A, B in zip(pts, pts[1:] + pts[:1]):
-            if max(hm[A] - hv[A], hm[B] - hv[B]) < .06: continue
+            if max(hm[A] - hv[A], hm[B] - hv[B]) < .004: continue  # 몇 cm 틈도 하늘이 비친다
             l = math.dist(A, B) + 1e-9; n3 = ((B[1] - A[1]) / l, 0, -(B[0] - A[0]) / l); PT += [(A[0], hv[A] - .05, A[1]), (B[0], hv[B] - .05, B[1]), (B[0], hm[B], B[1]), (A[0], hv[A] - .05, A[1]), (B[0], hm[B], B[1]), (A[0], hm[A], A[1])]; NT += [n3] * 6; CT_ += [code['retain']] * 6; AT += [.7] * 6; KT += [cell(p)] * 6
     q = Polygon(rings[0], [r for r in rings[1:] if len(r) > 2]); q = q if q.is_valid else shapely.make_valid(q); hk = np.array(list(hv)); hz = np.array(list(hv.values()))
     for t in shapely.constrained_delaunay_triangles(q).geoms:

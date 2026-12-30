@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FIELD, GLSL } from './field.js';
 // 가까이 보이는 사람: Microsoft Rocketbox(MIT, people/LICENSE.txt)의 몸 열둘과 걷기·서기·대화 동작. 첫 화면이 뜬 뒤에 받는다.
 // 동작의 모든 자세를 몸마다 작은 그림 한 장에 미리 셈해 두고, 같은 몸은 한 번에 그린다.
-const BONES = 23, CLIPS = [['walkM', 24, 1.2, 1.214], ['walkF', 24, 1.2, 1.456], ['run', 18, .7333, 2.111], ['idleM', 70, 11.667, 0], ['idleF', 67, 11.233, 0], ['talkM', 285, 35.567, 0], ['talkF', 219, 27.333, 0]], CLIP = {}; let TOTAL = 0; for (const [n, frames, time, travel] of CLIPS) { CLIP[n] = { at: TOTAL, frames, time, travel }; TOTAL += frames; }
+const BONES = 23, CLIPS = [['walkM', 24, 1.2, 1.214], ['walkF', 24, 1.2, 1.456], ['run', 18, .7333, 2.111], ['idleM', 70, 11.667, 0], ['idleF', 67, 11.233, 0], ['talkM', 143, 35.567, 0], ['talkF', 110, 27.333, 0]], RAW = { talkM: 285, talkF: 219 }, CLIP = {}; let TOTAL = 0; for (const [n, frames, time, travel] of CLIPS) { CLIP[n] = { at: TOTAL, frames, time, travel }; TOTAL += frames; }
 // 멀리서 쓰는 가벼운 몸이 같은 옷 색으로 보이게 하는 표: [윗옷, 바지, 머리] sRGB, 켤 옷차림
 export const LOOK = [[[70, 90, 150], [40, 52, 60], [23, 23, 20], 2 | 16], [[205, 150, 145], [56, 83, 105], [18, 14, 11], 1 | 2 | 64], [[57, 46, 36], [41, 44, 47], [60, 37, 28], 16], [[45, 45, 45], [50, 62, 80], [37, 23, 16], 1 | 2 | 4 | 16], [[123, 45, 45], [36, 36, 36], [12, 8, 3], 2], [[120, 120, 118], [56, 78, 100], [40, 28, 20], 1 | 16 | 64], [[165, 38, 40], [36, 48, 52], [46, 34, 25], 16], [[125, 118, 104], [28, 38, 44], [55, 42, 30], 1 | 64], [[48, 47, 53], [97, 107, 109], [23, 20, 17], 0], [[185, 189, 181], [55, 47, 44], [33, 22, 16], 1 | 4], [[176, 156, 134], [33, 29, 24], [20, 14, 11], 2], [[70, 40, 35], [78, 84, 85], [57, 38, 26], 1 | 2 | 64]];
 const SKIN = `
@@ -14,7 +14,7 @@ export class Folk {
   async load(renderer, camera) {
     const r = await fetch('people/people.bin.gz'), raw = await r.arrayBuffer(), h = new Uint8Array(raw, 0, 2), buf = h[0] === 31 && h[1] === 139 ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
     const dv = new DataView(buf), n = dv.getUint32(0, true), len = Array.from({ length: n }, (_, i) => dv.getUint32(4 + i * 4, true)); let at = 4 * (n + 1), a = at; at += len[0];
-    const clips = CLIPS.map(([, f]) => { const q = new Int16Array(buf.slice(a, a += f * BONES * 8)), p = new Float32Array(buf.slice(a, a += f * 12)); return { q, p, f }; });
+    const clips = CLIPS.map(([k, f]) => { const n = RAW[k] || f, q = new Int16Array(buf.slice(a, a += n * BONES * 8)), p = new Float32Array(buf.slice(a, a += n * 12)); if (n > f) for (let i = 1; i < f; i++) { q.copyWithin(i * BONES * 4, i * 2 * BONES * 4, (i * 2 + 1) * BONES * 4); p.copyWithin(i * 3, i * 6, i * 6 + 3); } return { q, p, f }; }); // 느린 대화 동작은 한 장씩 건너뛴다
     for (let i = 0; i < n - 1; i++) { const b = await this.body(buf, at, clips, i); renderer.initTexture(b.mesh.material.map); this.bodies.push(b); at += len[i + 1]; await new Promise(q => setTimeout(q, 30)); }
     await renderer.compileAsync?.(this.bodies[0].mesh, camera, this.scene); for (const b of this.bodies) this.scene.add(b.mesh); this.ready = true;
   }

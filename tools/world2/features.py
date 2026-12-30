@@ -397,7 +397,7 @@ for w in ways:
     BR.append((w['id'], round(LL.length, 1), [round(float(a), 1) for a in (h[0], h[-1])], [round(float(a - b), 1) for a, b in zip(h, gf(p[:, 0], p[:, 1]))][:: max(1, len(p) // 4)]))
 log('bridges', len(BR)); print(*BR, sep='\n')
 # ---- 가로등 ----
-rng = np.random.default_rng(7); man = json.load(open(OUT + 'buildings/manifest.json')); doors = unary_union([Point(m['origin']['x'] + m['entrance']['x'], m['origin']['z'] + m['entrance']['z']).buffer(7) for m in man] + [Point(m['origin']['x'] + d['x'], m['origin']['z'] + d['z']).buffer(5) for m in man for d in m.get('doors', [])]); occ = unary_union([doors, LY['road'], LY['stair'], LD['solid'].buffer(1.2), LY['water'], LY['park'], LY['lot'], DOORV]); shapely.prepare(occ); lamps = []
+TSEED = 94; rng = np.random.default_rng(7); man = json.load(open(OUT + 'buildings/manifest.json')); doors = unary_union([Point(m['origin']['x'] + m['entrance']['x'], m['origin']['z'] + m['entrance']['z']).buffer(7) for m in man] + [Point(m['origin']['x'] + d['x'], m['origin']['z'] + d['z']).buffer(5) for m in man for d in m.get('doors', [])]); occ = unary_union([doors, LY['road'], LY['stair'], LD['solid'].buffer(1.2), LY['water'], LY['park'], LY['lot'], DOORV]); shapely.prepare(occ); lamps = []
 mainr = [w for w in cars if ln(w['t']) >= 2 or w['type'] in ('secondary', 'primary')]
 for w in mainr + [w for w in ways if w['type'] in ('pedestrian',) and not w['bridge']]:
     L = LineString(w['c']); s = 12
@@ -421,8 +421,8 @@ step = 5.2; gx, gz = np.meshgrid(np.arange(X0, X1, step), np.arange(Z0, Z1, step
 c_, n_ = sm(ch, x, z), sm(nd, x, z); W1 = LY['wood']; shapely.prepare(W1); inw = shapely.contains_xy(W1, x, z); prob = np.where(inw, .93, np.where(n_ > .6, .75, np.where(n_ > .48, .62, np.where(n_ > .36, .42, np.where(n_ > .28, .2, 0))))); lawn = unary_union([p_.buffer(3) for p_ in [Polygon(q_[0]) for q_ in LAWNS]] + [Polygon(e['p']).buffer(0) for e in osm() if e['type'] == 'way' and len(e.get('p', [])) > 3 and (e['id'] in LAWN or e.get('tags', {}).get('landuse') in ('grass', 'meadow'))]); prob = np.where(inw, prob, prob * .72); prob = np.where(shapely.contains_xy(lawn.buffer(-2.5), x, z), .035, prob); 
 for q_, k_ in THIN: prob = np.where(shapely.contains_xy(Polygon(q_), x, z), prob * k_, prob)
 clear = unary_union([DOORC, DOORV.buffer(.9)] + [Point(p).buffer(3.6) for p in _dp] + [Polygon(q_) for q_ in CLEAR] + [Polygon(LAWNS[0][0]), ST_APRON]); prob = np.where(shapely.contains_xy(clear, x, z), 0, prob)
-ok = (rng.random(len(x)) < prob) & ~shapely.contains_xy(hardb, x, z); x, z, c_, inw = x[ok], z[ok], c_[ok], inw[ok]
-hgt = np.where(inw, np.clip(c_ * .95 + 3.2, 6, 17), np.clip(c_ * .9 + 6, 6.5, 13)) * rng.uniform(.82, 1.18, len(x)); wv = winter(x, z); pine = rng.random(len(x)) < np.clip((wv - .30) / .25, .08, .92); sp_ = np.where(pine, 2, np.where(rng.random(len(x)) < .55, 0, 3)); u_ = rng.random(len(x)); gv = lambda s, o: vnoise(x / s + o, z / s - o); sp_ = np.where(~inw & (u_ < .13), 7, np.where(~inw & (gv(46, 3.) > .74), 1, np.where(~inw & (gv(38, 91.) > .80), 6, sp_))); hgt = np.where(sp_ == 7, hgt * .68, np.where(sp_ == 6, np.clip(hgt * 1.7, 12, 19), hgt)); T = [np.c_[x, z, hgt, sp_]]
+ok = (rng.random(len(x)) < prob) & ~shapely.contains_xy(hardb, x, z); RT = np.random.default_rng(TSEED).random((4, len(x)))[:, ok]; x, z, c_, inw = x[ok], z[ok], c_[ok], inw[ok]  # 키와 나무 종류는 자리마다 정해, 월드를 다시 뽑아도 바뀌지 않는다
+hgt = np.where(inw, np.clip(c_ * .95 + 3.2, 6, 17), np.clip(c_ * .9 + 6, 6.5, 13)) * (.82 + .36 * RT[0]); wv = winter(x, z); pine = RT[1] < np.clip((wv - .30) / .25, .08, .92); sp_ = np.where(pine, 2, np.where(RT[2] < .55, 0, 3)); u_ = RT[3]; gv = lambda s, o: vnoise(x / s + o, z / s - o); sp_ = np.where(~inw & (u_ < .13), 7, np.where(~inw & (gv(46, 3.) > .74), 1, np.where(~inw & (gv(38, 91.) > .80), 6, sp_))); hgt = np.where(sp_ == 7, hgt * .68, np.where(sp_ == 6, np.clip(hgt * 1.7, 12, 19), hgt)); T = [np.c_[x, z, hgt, sp_]]
 # 가로수: 차도 바깥 2~3m, 8m 간격
 st = []; walk_ = unary_union([LY[k] for k in ('side', 'foot', 'ped', 'paved', 'lot')]).buffer(.45); shapely.prepare(walk_)
 for w in mainr:
@@ -430,7 +430,7 @@ for w in mainr:
     for sd in (-1, 1):
         for s in np.arange(4, L.length, 8.0):
             a, b = L.interpolate(s), L.interpolate(min(L.length, s + .5)); d = np.array([b.x - a.x, b.y - a.y]); d /= np.hypot(*d) + 1e-9; p = next((q_ for o_ in (.95, 1.6, 2.4, 3.2, 4.0, 4.8, 5.6) for q_ in [np.array([a.x, a.y]) + np.array([-d[1], d[0]]) * sd * (w['w'] / 2 + o_)] if not shapely.contains_xy(walk_, *q_)), (-1e9, 0))  # 보도를 비켜 화단 쪽에 심는다
-            if X0 < p[0] < X1 and Z0 < p[1] < Z1 and not shapely.contains_xy(occ, *p) and sm(nd, *p) > .27: st.append((*p, rng.uniform(8.5, 11), 1 if '낙성대로' in str(w['t'].get('name')) or (int(p[0] // 160) + int(p[1] // 200)) % 3 else 0))  # 낙성대로 은행나무는 122-3동 사진으로 확인
+            if X0 < p[0] < X1 and Z0 < p[1] < Z1 and not shapely.contains_xy(occ, *p) and sm(nd, *p) > .27: st.append((*p, 8.5 + 2.5 * (math.sin(p[0] * 12.9898 + p[1] * 78.233) * 43758.5 % 1), 1 if '낙성대로' in str(w['t'].get('name')) or (int(p[0] // 160) + int(p[1] // 200)) % 3 else 0))  # 낙성대로 은행나무는 122-3동 사진으로 확인
 from scipy.spatial import cKDTree
 if st:
     st = np.array(st); keep = []; tr = cKDTree(st[:, :2]); dead = set(); XB = XA.buffer(2)
