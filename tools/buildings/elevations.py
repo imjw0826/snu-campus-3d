@@ -167,6 +167,22 @@ def panel(n, variant):
     return m
 
 
+def bars(n, count=16):
+    """02 and 03-official: bars over a ground-floor light, in the same bay units
+    as panel() so that they fill its opening and miss its mullions."""
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    _, lo, hi, jamb = BAYS[n][:4]
+    r = 0.5 - jamb
+    for i in range(count):
+        x = -r + 2 * r * (i + 0.5) / count
+        face(m, e, x - 0.003, x + 0.003, lo, hi, 0.2, "e4e1d6")
+    for t in (0.16, 0.77):
+        y = lo + t * (hi - lo)
+        face(m, e, -r, r, y, y + 0.021, 0.205, "e4e1d6")
+    return m
+
+
 def courses(m, p, lo, hi, count):
     n = m.n
     pitch, _, _, _, brick, trim, _glass = BAYS[n]
@@ -209,6 +225,17 @@ def courses(m, p, lo, hi, count):
                 ):
                     continue
                 m.instance(("course", v), lambda v=v: panel(n, v), e, (j + 0.5) * w, y, 0.007, w, dy)
+                # The short returns beside a recessed door stay clear.
+                if lo == 0 and k == 0 and e.w > 8 and n in ("1", "2", "3", "6", "7"):
+                    m.instance("bars", lambda: bars(n), e, (j + 0.5) * w, y, 0.007, w, dy)
+        if n in ("1", "2", "3", "5", "6", "7") and e.w > 8 and not end:
+            # 03-official: downpipes in the pier corners.
+            foot, top = lo - 0.4 if lo == 0 else lo, hi - 0.2 if lo else hi
+            for j in range(1, bays, 3):
+                if m.cut.distance(geo.Point(e.xy(j * w + 0.56))) > 0.8:
+                    m.beam(
+                        e.pt(j * w + 0.56, foot, 0.26), e.pt(j * w + 0.56, top, 0.26), 0.11, 0.11, "cfccc0"
+                    )
         for x in (0, e.w):
             e.box(m, x, (hi + lo) / 2, 0.22, 0.36, hi - lo, 0.57, trim)
 
@@ -528,7 +555,8 @@ def humanities(m):
         width = FRONTS[n][2] + 0.25 if n in FRONTS else 4.3
         # Stacked landings are about 2.5 m wide in 05, 06 and 07-official,
         # narrower than the lobby below them.
-        slot = 2.5 if n in ("2", "3", "5", "6", "7") else width
+        # In 2 the door is in the long side, where the piers run straight up.
+        slot = 2.5 if n in ("3", "5", "6", "7") else width
         g = Wall(*f.xy(5.4 if n == "5" else 0), f.c, f.s)
         ground = p.difference(recess(m, f, width, depth))
         p = p.difference(recess(m, g, slot, depth))
@@ -545,7 +573,8 @@ def humanities(m):
                 LIME,
             )
             out = 1.1 if n in ("3", "6") else 0.32
-            g.box(m, 0, y + 0.02, out / 2, slot + 0.3, 0.2, out, LIME)
+            if slot < width:
+                g.box(m, 0, y + 0.02, out / 2, slot + 0.3, 0.2, out, LIME)
             g.box(m, 0, y + 0.5, out, slot + 0.3, 0.92, 0.16, "e3e0d5")
             for side in (-1, 1) if out > 1 else ():
                 g.box(m, side * (slot / 2 + 0.07), y + 0.5, out / 2, 0.16, 0.92, out, "e3e0d5")
