@@ -152,6 +152,9 @@ class Mesh:
         for k in range(4):
             j = (k + 1) % 4
             self.quad(corners[k], corners[j], corners[j + 4], corners[k + 4], col)
+        if n > 0.4 and max(w, t) < 0.26:
+            # The ends of a slender rail or mullion are never seen.
+            return
         self.quad(*corners[:4], col)
         self.quad(*corners[4:], col)
 

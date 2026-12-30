@@ -274,7 +274,10 @@ def lecture43(m):
             y = lo + 0.75 + j * 3.9
             g = Wall(*e.xy(0, -1.05), e.c, e.s, e.w)
             row(m, g, y + 1.2, 1.9, [((i + 0.5) * e.w / n, e.w / n * 0.72) for i in range(n)], "strip")
-    entry(m, frontage(m, m.x + m.door[0], m.z + m.door[1], 4, body), 3.6)
+    f = frontage(m, m.x + m.door[0], m.z + m.door[1], 4, body)
+    entry(m, f, 3.6)
+    if not m.lod:
+        m.doors.append(f.pt(0, -0.2, 0.2))
 
 
 def haedong32(m):
@@ -379,7 +382,13 @@ def substation(m):
                 if e.w > 5 and k * 1.55 < 18:
                     face(m, e, 0, e.w, k * 1.55, k * 1.55 + 0.025, 0.012, "a4998a")
     f = local(m, 27.2, 0, "x", 1)
-    portal(m, 26.8, 0, (1, 0), 0.31, 4)
+    # web-google-01: shaded doorway between two short stone piers.
+    f.box(m, 0, 1.75, 0.03, 5.4, 3.1, 0.12, "4a4742")
+    for u in (-2.75, 2.75):
+        f.box(m, u, 1.6, 0.5, 0.7, 3.5, 0.95, stone)
+    portal(m, 27.42, 0, (1, 0), 0.31, 4)
+    if not m.lod:
+        m.doors.append(m.axis.pt(27.6, 0.31, 0))
     # Up-curved canopy.
     pts = [(-0.2, 3.5), (0.9, 3.35), (1.9, 3.5), (2.8, 3.95)]
     for (d0, y0), (d1, y1) in itertools.pairwise(pts):
@@ -392,7 +401,6 @@ def substation(m):
             "a9ada8",
         )
     f.box(m, 0, 4.05, 2.82, 8, 0.24, 0.1, "b5b8b2")
-    m.doors.append(f.pt(0, 0.31))
 
 
 def energy(m):
@@ -608,7 +616,14 @@ def vaccine(m):
             row(m, e, 1.2, 2.6, evenly(e.w, 7.2, 5.4), "strip")
         if not m.lod:
             for k in range(1, 14):
-                face(m, e, 0, e.w, 1.2 * k, 1.2 * k + 0.02, 0.014, "aaaba6")
+                # Panel joints stop at the jambs of the open porch.
+                runs = [(0, e.w)]
+                if z < -20 and 1.2 * k < 4.4:
+                    s = sorted((g - x) * (e.c * a.c + e.s * a.s) + e.w / 2 for g in (-29.5, 1.5))
+                    runs = [(0, s[0]), (s[1], e.w)]
+                for l, r in runs:
+                    if min(r, e.w) - max(l, 0) > 0.1:
+                        face(m, e, max(l, 0), min(r, e.w), 1.2 * k, 1.2 * k + 0.02, 0.014, "aaaba6")
     if not m.lod:
         for e in edges(attic):
             for k in range(1, 7):
@@ -634,7 +649,12 @@ def vaccine(m):
     if not m.lod:
         for i in range(16):
             inner.box(m, -15 + 2 * i, 2.2, 0.13, 0.09, 4.3, 0.1, "dfe2df")
+    # Three broad steps lift the porch floor to the threshold.
+    for i in range(3):
+        m.block(porch.difference(m.rect(-14, -24.6, 40, 1.4 + 0.7 * i)), 0.15 * i, 0.15 * (i + 1), "c4c3bb")
     portal(m, -3, -19.6, (0, -1), 0.45, 5)
+    if not m.lod:
+        m.doors.append(m.axis.pt(-3, 0.45, -19.8))
     louvred(local(m, -37.45, -20.2, "x", -1), 0.4, 7.6, 5, 15.8)
     # Tower wall: boxed bay window with the terrace and its garage below.
     west = local(m, -45.6, 9, "x", -1)
@@ -861,7 +881,7 @@ def corps(m):
 def living(m):
     # 222: six storeys stand above the inner court, whose ground is about nine
     # metres over the lower road door. Brick wing at the left, grey at the right.
-    brick, grey, court = "b48a6b", "b5b3ad", 8.9
+    brick, grey, court = "a9775d", "b5b3ad", 8.9
     top = court + 21.7
     left = m.p.intersection(m.rect(-11.6, -20, 24, 40))
     right = m.p.difference(m.rect(-11.6, -20, 24.02, 40))
@@ -905,7 +925,7 @@ def living(m):
     m.entry(5.5)
 
 
-STYLES["teal"] = ("4f9aa3", "cfd5d2", (0.34, 0.67), 0.4, None, "c6c0b4", None, 0)
+STYLES["teal"] = ("7599a0", "cfd5d2", (0.34, 0.67), 0.4, None, "c6c0b4", None, 0)
 STYLES["ribbon25"] = ("7f9ba1", "c3c8c8", (0.25, 0.5, 0.75), 0.34, None, "c3c8c8", None, 0)
 
 MODELS = {
