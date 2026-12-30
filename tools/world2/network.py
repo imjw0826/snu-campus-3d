@@ -274,7 +274,7 @@ for m_ in _js.load(open(OUT + 'buildings/manifest.json')):
     if _bu.contains(Point(*(f0 + n_ * .4))): n_ = -n_
     P_ = Polygon([f0 + t * u + n_ * v for u, v in ((-2.6, -.2), (2.6, -.2), (2.6, 4.6 + run_), (-2.6, 4.6 + run_))]).difference(_bu)
     if P_.intersects(_flat) or P_.intersects(_stp) or P_.intersection(_car).area > 1.5 or P_.area < 12 or P_.geom_type != 'Polygon': continue
-    c2 = f0 + n_ * (3 + run_); o_ = inside(P_.buffer(1)); y = float(np.median(hb[o_])) if o_ else float(base(c2)[0]); pads.append((list(P_.exterior.coords), round(y, 2), b['number'])); q = inside(P_.buffer(.2)); room = [r_ for r_ in room if r_[0] not in q] + [(a, y, y) for a in q]
+    c2 = f0 + n_ * (3 + run_); o_ = inside(P_.buffer(1)); y = BASE[b['number']] - .02 if b['number'] in BASE else float(np.median(hb[o_])) if o_ else float(base(c2)[0]); pads.append((list(P_.exterior.coords), round(y, 2), b['number'])); q = inside(P_.buffer(.2)); room = [r_ for r_ in room if r_[0] not in q] + [(a, y, y) for a in q]
     for a in q: eq([(a, 1)], y, 8)
 # --- 문 앞 참: 모형에서 찾은 문마다 문턱 높이의 평평한 바닥을 둔다. 한 층 위의 문, 모형 계단이 있는 문, 이미 정한 마당은 뺀다
 import doorway

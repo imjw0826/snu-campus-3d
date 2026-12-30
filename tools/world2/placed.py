@@ -354,7 +354,7 @@ def _gates():
     return out
 GATES = _gates(); nb_ = 0
 for f0, n, y, num in GATES:
-    if num not in ('900', '901', '902', '903', '904', '905', '906', '919', '917', '931', '302', '301', '83', '220', '500', '7', '71-2', '921'): continue
+    if num not in ('900', '901', '902', '903', '904', '905', '906', '919', '917', '931', '302', '83', '220', '500', '7', '71-2', '921'): continue
     f_ = Point(f0); t = np.array([-n[1], n[0]])
     for sd, o in [(s * k, o) for s_ in [((-1, 1) if num == '900' else (1, -1))] for o in (1.6, 2.4, 4, 6) for k in (6, 7.5, 9, 11, 13, 16) for s in s_]:  # 문 옆 벽에 붙여 길에서 문을 가리지 않게
          # 900동은 사진대로 현관 오른쪽
@@ -523,7 +523,7 @@ def scooter(p, a, c):
 for p, y, num in net['pads']:
     if num not in ('920', '900'): continue
     c_ = Polygon(p).centroid; f_ = shapely.ops.nearest_points(LD['solid'], c_)[0]; n = np.array([c_.x - f_.x, c_.y - f_.y]); n /= np.hypot(*n) + 1e-9; t = np.array([-n[1], n[0]]); f_ = np.array([f_.x, f_.y])
-    if num == '920': [scooter(f_ - t * u + n * 4.6, math.atan2(-n[1], -n[0]) + e, c) for u, e, c in ((5.2, .15, 'dark'), (6.6, -.1, 'redpave'), (7.9, .25, 'white')) if busy_.disjoint(Point(f_ - t * u + n * 4.6).buffer(.8))]
+    if num == '920': continue  # 현관 오른쪽은 난간 딸린 평탄로가 내려온다
     else:
         q = [f_ + t * 2.6 + n * .5, f_ + t * 2.6 + n * 3.4, f_ + t * 9.5 + n * 3.4]
         if solidp.distance(LineString(q[1:])) > .5 and not LY['road'].intersects(LineString(q)): railing(q, [gf(*v) for v in q], 1.05, 'dark', gap=1.3, bars=2); CARS.append(LineString(q).buffer(.08)); wall(LineString([f_ + t * 3.2 + n * 4.1, f_ + t * 9.5 + n * 4.1]), .5, .5, .35, 'redpave')

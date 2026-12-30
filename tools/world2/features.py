@@ -358,12 +358,14 @@ for x, z in LD['bollard'] + POSTS:
     if DOORB.contains(Point(x, z)): continue
     y = gf(x, z); tube((x, y - .2, z), (x, y + .82, z), .075, .075, code['dark'], 10); tube((x, y + .6, z), (x, y + .72, z), .08, .08, code['white'], 10); tube((x, y + .82, z), (x, y + .84, z), .075, .02, code['dark'], 10)
 free_ = unary_union([LY[k].buffer(.3) for k in ('road', 'stair', 'side', 'ped', 'foot')] + [LD['solid'].buffer(.4)])
+FENCE = []  # 울타리 판도 걷기 격자와 도착 시선에 넣는다
 for q in getattr(LY['site'], 'geoms', [LY['site']]):
     if q.area < 300: continue
     g = q.buffer(-.35).boundary.difference(free_)
     for l_ in getattr(g, 'geoms', [g]):
         k = max(1, int(l_.length / 2.4)); P_ = [l_.interpolate(i / k, normalized=True) for i in range(k + 1)]
-        for a, b in zip(P_, P_[1:]): ya, yb = gf(a.x, a.y), gf(b.x, b.y); quad((a.x, ya - .3, a.y), (b.x, yb - .3, b.y), (b.x, yb + 3, b.y), (a.x, ya + 3, a.y), code['guard']); beam((a.x, ya + 3.02, a.y), (b.x, yb + 3.02, b.y), .1, .07, code['dark']); beam((a.x, ya - .3, a.y), (a.x, ya + 3.05, a.y), .09, .09, code['dark'], (1, 0, 0))
+        for a, b in zip(P_, P_[1:]): ya, yb = gf(a.x, a.y), gf(b.x, b.y); quad((a.x, ya - .3, a.y), (b.x, yb - .3, b.y), (b.x, yb + 3, b.y), (a.x, ya + 3, a.y), code['guard']); f_ = [(a.x, ya - .3, a.y), (b.x, yb - .3, b.y), (b.x, yb + 3, b.y), (a.x, ya + 3, a.y)]; FENCE += [f_[i] for i in (0, 1, 2, 0, 2, 3)]; beam((a.x, ya + 3.02, a.y), (b.x, yb + 3.02, b.y), .1, .07, code['dark']); beam((a.x, ya - .3, a.y), (a.x, ya + 3.05, a.y), .09, .09, code['dark'], (1, 0, 0))
+np.save(W + 'navx.npy', np.array(NAVX + FENCE, float).reshape(-1, 3))
 CP, FA, FB = np.array([302, 174.]), np.array([293.5, 190.]), np.array([321, 168.5]); NU, NV = 26, 8; surf_ = np.zeros((NU + 1, NV + 1, 3))
 for i in range(NU + 1):  # 초승달 모양 막 지붕: 뒤는 땅 가까이, 앞은 무대 위로 높다(치수 추정)
     u = i / NU; th = math.radians(108 + (296 - 108) * u); b_ = CP + 21.5 * np.array([math.cos(th), math.sin(th)]); f_ = FA + (FB - FA) * u + np.array([-.52, -.854]) * 9.5 * math.sin(math.pi * u); yb = gf(*b_) + .9; yf = 137.6 + 2.4 * math.sin(math.pi * u)
