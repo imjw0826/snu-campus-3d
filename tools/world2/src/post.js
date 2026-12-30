@@ -5,9 +5,10 @@ const pass = (uniforms, fragmentShader, defines = {}) => new THREE.ShaderMateria
 export class Post {
   constructor(r, tier) {
     this.r = r; this.ao = true; this.bloom = !!tier.bloom; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.quad);
+    const hdr = tier.small && r.extensions.has('EXT_color_buffer_float'); // 태블릿은 한 점에 4바이트(R11G11B10)로 담아 여러 겹 그림판을 반으로 줄인다
     const H = THREE.HalfFloatType, o = { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-    this.main = new THREE.WebGLRenderTarget(4, 4, { type: H, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
-    this.a = new THREE.WebGLRenderTarget(4, 4, { ...o, type: H }); this.b = this.a.clone(); this.c = new THREE.WebGLRenderTarget(4, 4, { ...o, type: H }); this.d = this.c.clone();
+    this.main = new THREE.WebGLRenderTarget(4, 4, { ...(hdr ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: H }), samples: tier.samples || 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+    this.a = new THREE.WebGLRenderTarget(4, 4, { ...o, type: H, format: THREE.RGFormat }); this.b = this.a.clone(); this.c = new THREE.WebGLRenderTarget(4, 4, { ...o, type: H }); this.d = this.c.clone();
     const P = { value: new THREE.Matrix4() }, I = { value: new THREE.Matrix4() }, px = this.px = { value: new THREE.Vector2() }; this.P = P; this.I = I; this.qx = { value: new THREE.Vector2() };
     const near = 'uniform vec2 nf; float lin( float d ) { return nf.x * nf.y / ( nf.y - d * ( nf.y - nf.x ) ); }'; this.nf = { value: new THREE.Vector2(.25, 9000) };
     this.mAO = pass({ d: { value: this.main.depthTexture }, P, I, px, nf: this.nf }, `uniform highp sampler2D d; uniform mat4 P, I; uniform vec2 px; varying vec2 v; ${near}
