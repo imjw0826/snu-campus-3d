@@ -47,7 +47,7 @@ for s, e in zip(np.r_[0, cut_], np.r_[cut_, len(k_)]):  # 막대: 시작점 u16�
 ent = {}; c, f, _ = campus()
 for x, z, main, i in c['features']['entrance']: ent.setdefault(str(i), []).append((-main, *f((x, z))))
 man = OUT + 'buildings/manifest.json'; nid = lambda i: i.replace('way-', '').replace('relation-', 'r'); man = {nid(m['id']): m for m in json.load(open(man))} if os.path.exists(man) else {}
-cor = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved', 'lot')]); PT, CT_, NT, AT, KT = [], [], [], [], []; nskirt = 0
+cor = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved', 'lot')]); PT, CT_, NT, AT, KT = [], [], [], [], []; nskirt = ndoor = 0
 from shapely.ops import nearest_points
 for n, b in enumerate(net['buildings']):
     p = b['poly']; 
@@ -81,7 +81,9 @@ for n, b in enumerate(net['buildings']):
                     else: iv.append([a0_, a1_])
                 cutw = [w_ for w_ in iv if w_[0] < g1 + .03 and w_[1] > g0 + .03]
                 if not cutw: continue
-                y1 = cutw[-1][1]; top = g1 + .4 if y1 - g1 > 1.35 else y1 + .12; of = min(1.0, max(0., float(di[near].max())) + .3) if di[near].max() > -.5 else float(di[near].max()) + .3; A, B = u + un * s0 + nn_ * of, u + un * s1 + nn_ * of; A0, B0 = A - nn_ * .5, B - nn_ * .5; lo_ = g0 - .6; nskirt += 1
+                y1 = cutw[-1][1]; top = g1 + .4 if y1 - g1 > 1.35 else y1 + .12; of = min(1.0, max(0., float(di[near].max())) + .3) if di[near].max() > -.5 else float(di[near].max()) + .3; A, B = u + un * s0 + nn_ * of, u + un * s1 + nn_ * of; A0, B0 = A - nn_ * .5, B - nn_ * .5
+                if any(LineString([d_ - np.array([-dn[1], dn[0]]) * 2.1, d_ + np.array([-dn[1], dn[0]]) * 2.1]).buffer(.2).union(LineString([d_, d_ + dn * 3.4]).buffer(1.9, cap_style='flat')).intersects(LineString([A, B])) for d_, dn, _ in net['doors'].get(b['id'], [])): ndoor += 1; continue  # 문짝과 그 앞은 비운다
+                lo_ = g0 - .6; nskirt += 1
                 for q_, n3 in (((A, B, lo_, top), (nn_[0], 0, nn_[1])), ((A0, A, lo_, top), (-un[0], 0, -un[1])), ((B, B0, lo_, top), (un[0], 0, un[1]))): f, g_, l0, t0 = q_; PT += [(f[0], l0, f[1]), (g_[0], l0, g_[1]), (g_[0], t0, g_[1]), (f[0], l0, f[1]), (g_[0], t0, g_[1]), (f[0], t0, f[1])]; NT += [n3] * 6; CT_ += [code['deck']] * 6; AT += [.9] * 6; KT += [n] * 6
                 PT += [(A0[0], top, A0[1]), (A[0], top, A[1]), (B[0], top, B[1]), (A0[0], top, A0[1]), (B[0], top, B[1]), (B0[0], top, B0[1])]; NT += [(0, 1, 0)] * 6; CT_ += [code['deck']] * 6; AT += [1.] * 6; KT += [n] * 6
     if b['number'] == '220' and gy.min() < y - 2.3:  # 220동만 아래층 창을 낸다(추정). 사진이 없는 다른 기단은 빈 벽으로 둔다
@@ -106,7 +108,7 @@ def orient(P, N):  # 감는 방향을 법선에 맞춘다
 # 건물 밑 바닥: 땅 메시는 건물 자리가 뚫려 있어 필로티나 다리 밑으로 하늘이 비친다. 둘레 땅 높이를 이은 바닥으로 막는다
 MS = np.load(W + 'mesh.npz'); MV, MT = MS['V'], MS['tri']; E = np.sort(np.concatenate([MT[:, [0, 1]], MT[:, [1, 2]], MT[:, [2, 0]]]), 1); E, cn = np.unique(E, axis=0, return_counts=True); E = E[cn == 1]
 VT = shapely.STRtree(shapely.points(MV[:, :2])); on = np.unique(E); isb = np.zeros(len(MV), bool); isb[on] = 1; nf = 0; fl = {}
-HB = [(b_['poly'], h_['y']) for b_, h_ in zip([b for b in net['buildings']], head['buildings'])]; HT = shapely.STRtree([q for q, _ in HB]); print('window skirts', nskirt)
+HB = [(b_['poly'], h_['y']) for b_, h_ in zip([b for b in net['buildings']], head['buildings'])]; HT = shapely.STRtree([q for q, _ in HB]); print('window skirts', nskirt, '문 앞이라 뺀 칸', ndoor)
 NOFLOOR = next(b_['poly'] for b_ in net['buildings'] if b_['number'] == '149').representative_point()  # 관람석 밑은 모형이 막는다
 cell = lambda p: 1000 + int((p.centroid.x + 1000) // 200) * 100 + int((p.centroid.y + 1600) // 200)
 _bo = shapely.unary_union([b['poly'] for b in net['buildings']]).boundary; shapely.prepare(_bo); napr = 0

@@ -116,7 +116,7 @@ for p0_, p1_, ya_, yb_, w_, _ in STEPBR:
     for (s0, s1, y), nx_ in zip(prof_, prof_[1:] + [None]):
         q = [P3_(s0, r, y), P3_(s1, r, y), P3_(s1, -r, y), P3_(s0, -r, y)]; tri = np.array([[q[0], q[1], q[2]], [q[0], q[2], q[3]]]); tri = tri if np.cross(tri[0, 1] - tri[0, 0], tri[0, 2] - tri[0, 0])[1] > 0 else tri[:, [0, 2, 1]]; tri3(tri, code['ped'])
         if nx_: u, v = P3_(s1, r, y), P3_(s1, -r, y); quad(u, v, (v[0], nx_[2], v[2]), (u[0], nx_[2], u[2]), code['deck']); quad(v, u, (u[0], nx_[2], u[2]), (v[0], nx_[2], v[2]), code['deck'])
-    for o in (-r, r): beam(P3_(l0, o, ya_ - .2), P3_(L_ - l0, o, yb_ - .2), .2, .5, code['fin']); beam(P3_(L_ - l0, o, yb_ - .2), P3_(L_, o, yb_ - .2), .2, .5, code['fin'])
+    for o in (-r, r): beam(P3_(l0, o, ya_ - .2), P3_(L_ - l0, o, yb_ - .2), .2, .5, code['deck' if yb_ == Y12 else 'fin']); beam(P3_(L_ - l0, o, yb_ - .2), P3_(L_, o, yb_ - .2), .2, .5, code['deck' if yb_ == Y12 else 'fin'])
     lo_ = [P3_(l0, r, ya_ - .45), P3_(L_ - l0, r, yb_ - .45), P3_(L_ - l0, -r, yb_ - .45), P3_(l0, -r, ya_ - .45)]; quad(*lo_, code['dark']); quad(*lo_[::-1], code['dark'])
     ss_ = np.r_[l0 - .25, l0, np.linspace(l0, L_ - l0, 12)[1:-1], L_ - l0, L_]
     for o in (-r + .08, r - .08): pp = [P3_(s, o, 0) for s in ss_]; railing([(q[0], q[2]) for q in pp], np.interp(ss_, [q[0] for q in prof_] + [L_], [q[2] for q in prof_] + [yb_]), 1.1, 'metal', 1.6, 4)
@@ -124,7 +124,7 @@ for p0_, p1_, ya_, yb_, w_, _ in STEPBR:
     for s in np.arange(5, L_ - 3, 6.5):
         for o in (-r + .35, r - .35):
             q = P3_(s, o, 0); g_ = gf(q[0], q[2]); yy = float(np.interp(s, [l0, L_ - l0], [ya_, yb_])) - .4
-            if yy - g_ > 1.2 and road.distance(Point(q[0], q[2])) > .3: tube((q[0], g_ - .5, q[2]), (q[0], yy, q[2]), .14, .14, code['fin'], 10)
+            if yy - g_ > 1.2 and road.distance(Point(q[0], q[2])) > .3: tube((q[0], g_ - .5, q[2]), (q[0], yy, q[2]), .14, .14, code['deck' if yb_ == Y12 else 'fin'], 10)
 # 콘크리트 다리: 상자보, 난간벽, 찻길 양옆 네모 기둥 짝
 a, b = np.array(CBRIDGE['a']), np.array(CBRIDGE['b']); L_ = math.dist(a, b); t = (b - a) / L_; n = np.array([-t[1], t[0]]); r_ = next(w for w in ways if w['id'] == CBRIDGE['road']); X_ = LineString([a, b]).intersection(LineString(r_['c'])); sx = LineString([a, b]).project(X_); yb = CBRIDGE.get('y') or float(gf(X_.x, X_.y)) + CBRIDGE['clear']; hw = CBRIDGE['w'] / 2; at = lambda s, o, y: (a[0] + t[0] * s + n[0] * o, y, a[1] + t[1] * s + n[1] * o)
 beam(at(0, 0, yb + .25), at(L_, 0, yb + .25), CBRIDGE['w'], .5, code['deck']); [beam(at(0, o, yb + CBRIDGE['h'] / 2 - .15), at(L_, o, yb + CBRIDGE['h'] / 2 - .15), .2, CBRIDGE['h'] + .3, code['deck']) for o in (-hw + .1, hw - .1)]; [beam(at(0, o, yb + CBRIDGE['h'] + .04), at(L_, o, yb + CBRIDGE['h'] + .04), .3, .09, code['deck']) for o in (-hw + .1, hw - .1)]
@@ -145,6 +145,8 @@ for w in ways:
     on(st_s, 'redpave' if w['t']['stripe'] == 1 else 'greystone')
 # 데크 밑을 막는 벽, 세로살 띠, 높은 마당의 난간, 줄바닥
 def hold(p, y): RAILS.append(LineString(p)); RAIL3.append(np.c_[np.asarray(p, float), np.broadcast_to(y, len(p))])
+for p_, y0_, y1_ in CUT62:
+    for a, b in zip(p_, p_[1:]): beam((a[0], (y0_ + y1_) / 2 - .1, a[1]), (b[0], (y0_ + y1_) / 2 - .1, b[1]), .3, y1_ - y0_ - .2, code['deck'])
 for p_, yt in UNDERW:
     for a, b in zip(p_, p_[1:]):
         m = max(1, int(math.dist(a, b) / 1.5)); q = [np.array(a) + (np.array(b) - a) * i / m for i in range(m + 1)]; hold(q, [gf(*v) for v in q])
@@ -401,7 +403,7 @@ GATES = _gates(); nb_ = 0
 for f0, n, y, num in GATES:
     if num not in ('900', '901', '902', '903', '904', '905', '906', '919', '917', '931', '302', '83', '220', '500', '7', '71-2', '921'): continue
     f_ = Point(f0); t = np.array([-n[1], n[0]])
-    for sd, o in [(s * k, o) for s_ in [((-1, 1) if num == '900' else (1, -1))] for o in (1.6, 2.4, 4, 6) for k in (6, 7.5, 9, 11, 13, 16) for s in s_]:  # 문 옆 벽에 붙여 길에서 문을 가리지 않게
+    for sd, o in [(s * k, o) for s_ in [((-1, 1) if num in ('900', '902') else (1, -1))] for o in (1.6, 2.4, 4, 6) for k in (6, 7.5, 9, 11, 13, 16) for s in s_]:  # 문 옆 벽에 붙여 길에서 문을 가리지 않게
          # 900동은 사진대로 현관 오른쪽
         q = np.array([f_.x, f_.y]) + t * sd + n * o; F_ = LineString([q - t * 3, q + t * 3]).buffer(1.15, cap_style='flat'); ys = [gf(*k) for k in list(F_.exterior.coords)[:4]]
         if solidp.distance(F_) < .3 or DOORV.intersects(F_) or LY['road'].distance(F_) < .5 or LY['stair'].intersects(F_) or any(LineString(w['c']).distance(F_) < w['w'] / 2 for w in ways if w['walk'] and abs(w['c'][0][0] - q[0]) < 200) or any(k.distance(F_) < .6 for k in CARS) or max(ys) - min(ys) > .5: continue
