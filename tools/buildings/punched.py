@@ -589,7 +589,6 @@ def towing(m):
             row(m, e, y, 1.75, items, "tank")
         row(m, e, 1.0, 1.95, [((i + 0.5) * pitch, pitch - 1.1) for i in range(n) if i != bay], "tankbar")
     entry(m, door, 2.7)
-    lettering(m, f, "42", 6.4, 12.55, 0.16, 0.95, "d5d2c8")
 
 
 def gsis(m):
