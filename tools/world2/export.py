@@ -153,7 +153,7 @@ for i in (0, 1):
 # 걷기 격자
 import nav
 from shapely.prepared import prep
-MC = MS['tcls']; ns = {code[k_] for k_ in ('wall', 'water')}; TT = MV[MT[~np.isin(MC, list(ns))]][:, :, [0, 2, 1]].astype(float); tb = shapely.STRtree(shapely.box(*TT[:, :, 0].min(1)[None], *TT[:, :, 2].min(1)[None], *TT[:, :, 0].max(1)[None], *TT[:, :, 2].max(1)[None]).ravel()); XT = (P if PT else np.zeros((0, 3))).reshape(-1, 3, 3).astype(float); xb = shapely.STRtree(shapely.box(XT[:, :, 0].min(1), XT[:, :, 2].min(1), XT[:, :, 0].max(1), XT[:, :, 2].max(1)))
+MC = MS['tcls']; ns = {code[k_] for k_ in ('wall', 'water')}; TT = MV[MT[~np.isin(MC, list(ns))]][:, :, [0, 2, 1]].astype(float); tb = shapely.STRtree(shapely.box(*TT[:, :, 0].min(1)[None], *TT[:, :, 2].min(1)[None], *TT[:, :, 0].max(1)[None], *TT[:, :, 2].max(1)[None]).ravel()); XT = np.concatenate([P if PT else np.zeros((0, 3)), np.load(W + 'navx.npy')]).reshape(-1, 3, 3).astype(float); XT = np.where((np.cross(XT[:, 1] - XT[:, 0], XT[:, 2] - XT[:, 0])[:, 1] < 0)[:, None, None], XT[:, ::-1], XT); xb = shapely.STRtree(shapely.box(XT[:, :, 0].min(1), XT[:, :, 2].min(1), XT[:, :, 0].max(1), XT[:, :, 2].max(1)))
 MT3 = []
 for t in head['models']:
     q = nav.triangles(OUT + 'buildings/' + t['file'])
@@ -194,7 +194,7 @@ for h_ in head['buildings']:
     if h_['number'] in ENTRY: h_['e'] = [round(float(v), 2) for v in ENTRY[h_['number']][0]]
 print('nav cells', len(NAV), 'levels', np.bincount([len(v) for v in NAV.values()]), 'inside m²', sorted(stat)[::-1][:40])
 # 걷기 시작점: 문이 보이고, 찻길이 아니고, 사이에 건물이나 나무가 없는 자리를 고른다
-LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park', 'lot')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; T = np.load(R + 'trees.npz')['T']; tall = T[~np.isin(T[:, 4], (4, 5))]; tree_ = cKDTree(tall[:, [0, 2]]); rail_ = shapely.STRtree([shapely.LineString(r_) for r_ in pickle.load(open(W + 'rails.pkl', 'rb'))]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)
+LY = LD['layers']; road_ = LY['road'].buffer(.5); pave_ = shapely.unary_union([LY[c_] for c_ in ('side', 'ped', 'foot', 'paved', 'park', 'lot')]); solid_ = LD['solid'].buffer(.9); shapely.prepare(road_); shapely.prepare(pave_); shapely.prepare(solid_); from scipy.spatial import cKDTree; T = np.load(R + 'trees.npz')['T']; tall = T[~np.isin(T[:, 4], (4, 5))]; tree_ = cKDTree(tall[:, [0, 2]]); rail_ = shapely.STRtree([shapely.LineString(r_) for r_ in pickle.load(open(W + 'rails.pkl', 'rb'))]); car_ = shapely.STRtree([q for q in map(shapely.Polygon, pickle.load(open(W + 'cars.pkl', 'rb'))) if q.area > 5]); stair_ = LY['stair'].buffer(.4); shapely.prepare(stair_)
 for b_, h_ in zip(net['buildings'], head['buildings']):
     if b_['id'] in OPEN or not b_['number']: continue
     if b_['number'] in START: h_['w'] = [float(v) for q in START[b_['number']] for v in q]; continue
@@ -209,7 +209,7 @@ for b_, h_ in zip(net['buildings'], head['buildings']):
             for a in np.radians(As):
                 d = np.array([nrm[0] * np.cos(a) - nrm[1] * np.sin(a), nrm[0] * np.sin(a) + nrm[1] * np.cos(a)]); p = ff + nrm * .6 + d * R_
                 if not clear_(p) or shapely.contains_xy(solid_, *p) or shapely.intersects(sol_, shapely.LineString([p, ff + nrm * 1.6])): continue
-                near = tree_.query_ball_point((p + ff) / 2, R_ / 2 + 4); c = max(0, 8 - R_, R_ - 12) * .45 + abs(a) * 3.2 + abs(float(gf(*p)[0]) - gy0) * 1.6 + 14 * shapely.contains_xy(road_, *p) + 20 * (float(np.ptp(gf(p[0] + np.array([0, 1.2, -1.2, 0, 0]), p[1] + np.array([0, 0, 0, 1.2, -1.2])))) > .9) + 9 * (not shapely.contains_xy(pave_, *p)) + 2 * shapely.contains_xy(stair_, *p) + 7 * bool(len(rail_.query(shapely.LineString([p - d * .0, ff + nrm * .8]).buffer(.35), predicate='intersects')))
+                near = tree_.query_ball_point((p + ff) / 2, R_ / 2 + 4); c = max(0, 8 - R_, R_ - 12) * .45 + abs(a) * 3.2 + abs(float(gf(*p)[0]) - gy0) * 1.6 + 14 * shapely.contains_xy(road_, *p) + 20 * (float(np.ptp(gf(p[0] + np.array([0, 1.2, -1.2, 0, 0]), p[1] + np.array([0, 0, 0, 1.2, -1.2])))) > .9) + 9 * (not shapely.contains_xy(pave_, *p)) + 2 * shapely.contains_xy(stair_, *p) + 9 * bool(len(car_.query(shapely.LineString([p, ff + nrm * .8]).buffer(.7), predicate='intersects'))) + 7 * bool(len(rail_.query(shapely.LineString([p - d * .0, ff + nrm * .8]).buffer(.35), predicate='intersects')))
                 for i in near:
                     g = tall[i, [0, 2]]; s_ = np.clip((g - p) @ (ff - p) / R_**2, 0, 1); w_ = np.hypot(*(p + (ff - p) * s_ - g)); r_ = tall[i, 3] * .33 + .5; c += 9 * max(0, 1 - w_ / r_) + (8 if np.hypot(*(p - g)) < r_ + .6 else 0)
                 if best is None or c < best[0]: best = (c, p)
