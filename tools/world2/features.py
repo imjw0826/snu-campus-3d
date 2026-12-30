@@ -107,7 +107,7 @@ for wi, w in enumerate(cars):
     lw = (w['w'] - .7) / n
     if bay:  # 차로 바깥은 주차·정차 칸
         for s in (-1, 1):
-            g_ = off(s * (w['w'] / 2 - 2.2)).difference(cut); lines['white'] += [q.buffer(.055, cap_style='flat') for q in getattr(g_, 'geoms', [g_]) if q.length > 1]
+            g_ = off(s * (w['w'] / 2 - 2.2)).difference(cut).difference(NOBAY); lines['white'] += [q.buffer(.055, cap_style='flat') for q in getattr(g_, 'geoms', [g_]) if q.length > 1]
             for q in getattr(g_, 'geoms', [g_]):
                 for t_ in np.arange(.4, q.length, 6.0): a_, b_ = q.interpolate(t_), q.interpolate(min(q.length, t_ + .2)); c_ = np.array([a_.x, a_.y]); e_ = L.interpolate(L.project(a_)); d_ = c_ - (e_.x, e_.y); d_ /= np.hypot(*d_) + 1e-9; lines['white'].append(LineString([c_, c_ + d_ * 2.0]).buffer(.05, cap_style='flat'))
     for i in range(1, n if not bay else 1):
@@ -123,6 +123,9 @@ for a, b, t, d, L in stop:
         lo, hi = (0.4, .5) if sg * (t[0] * d[1] - t[1] * d[0]) > 0 else (.5, .6); m = a + d * L * (.52 if sg * (t[0] * d[1] - t[1] * d[0]) < 0 else .04); e = a + d * L * (.96 if sg * (t[0] * d[1] - t[1] * d[0]) < 0 else .48); o = t * sg * 3.6
         if L > 6: sl.append(Polygon([m + o, e + o, e + o + t * sg * .35, m + o + t * sg * .35]))
 paint(sl, code['white'])
+for a, b, w_ in HUMP:  # 노란색과 흰색 사선을 번갈아 칠한 과속방지턱
+    a, b = np.array(a), np.array(b); l_ = np.hypot(*(b - a)); d = (b - a) / l_; t = np.array([-d[1], d[0]]) * w_ / 2; inr = road.buffer(-.3)
+    for i, s in enumerate(np.arange(-w_ / 2, l_, .75)): paint([Polygon([a + d * s - t, a + d * (s + .75) - t, a + d * (s + .75 + w_ / 2) + t, a + d * (s + w_ / 2) + t]).intersection(inr)], code['yellow' if i % 2 else 'white'])
 # 정문 광장: 문양, V자 연못, 북쪽 소나무 화단, 숲 쪽 낮은 담(사진을 보고 정한 추정 치수)
 on = lambda gs, c, u=.006: paint([t for g in gs for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > .01 for t in (shapely.constrained_delaunay_triangles(q).geoms if len(q.exterior.coords) > 5 or q.interiors else [q])], code[c], ptree, PT_, PP, u); gx0, gz0 = -318.5, -706.5; disc = lambda r: Point(gx0 + 1, gz0 + 15).buffer(r, 32)
 ex, ez = gx0 + 1, gz0 + 14.6; leaf = lambda x, z, a, l, w: Polygon([(x + math.cos(a) * l * math.cos(t) - math.sin(a) * w * math.sin(t), z + math.sin(a) * l * math.cos(t) + math.cos(a) * w * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 13)[:-1]])
@@ -187,6 +190,8 @@ for _r, _c in ((_rs(0, 1.1), 'darkstone'), *((_rs(1.1 + 1.7 * k, 1.1 + 1.7 * (k 
 A58, B58 = np.array((-44.6, -625.2)), np.array((-24., -623.6)); t58 = (B58 - A58) / np.hypot(*(B58 - A58)); n58 = np.array((-t58[1], t58[0])); at58 = lambda t, d: tuple(A58 + t58 * t + n58 * d); rect58 = lambda t0, t1, d0, d1: Polygon([at58(t0, d0), at58(t1, d0), at58(t1, d1), at58(t0, d1)])
 stones = [rect58(t + .16, t + 1.62, d + .14, d + 1.0) for t in np.arange(0, 20.4, 1.8) for d in (-3.42, -2.28, -1.14, 0, 1.14, 2.28)]
 on([rect58(0, 20.6, -3.45, 3.45).difference(unary_union(stones))], 'redpave')
+# 미술관 앞 광장: 돌판 사이에 잔디 칸을 섞는다(사진 151/web-google-04. 칸 크기는 추정)
+mq = Polygon(MUSEUM); mu = np.array((.454, .891)); mv = np.array((-.891, .454)); mr = np.random.default_rng(12); on([q for i in range(-16, 17) for j in range(-14, 15) if (i + j) % 2 == 0 and mr.random() < .9 for c in [np.array(mq.centroid.coords[0]) + mu * i * 1.25 + mv * j * 1.55] for q in [Polygon([c + mu * .6 * a + mv * .75 * b for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])] if mq.contains(q)], 'grass')
 # 운동장 선: 종합운동장 레인과 경기장, 다른 잔디 축구장
 gt_ = np.flatnonzero(np.isin(TC, [code[k] for k in ('turf', 'tartan', 'court', 'sandcourt', 'park', 'lot')])); GP_ = V[TRI[gt_]]; GT_ = shapely.polygons(GP_[:, :, :2]); gtree = STRtree(GT_); line_ = lambda gs: paint([t for g in gs for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' for t in shapely.constrained_delaunay_triangles(q).geoms], code['white'], gtree, GT_, GP_)
 line_([oval(ST_R + .15 + i * ST_W).boundary.buffer(.035) for i in range(7)] + [LineString([STAD(-ST_H, ST_R), STAD(-ST_H, ST_R + 6 * ST_W)]).buffer(.05)])
@@ -287,22 +292,27 @@ for L in LD['walls']:  # 땅과 땅 사이 옹벽: 윗단이 길 가까이면 �
     if len(run) > 1: railing([r[:2] for r in run], [r[2] for r in run], 1.05, 'metal', 2, 2); nr += 1
 RNG = np.random.default_rng(11); PHI = (1 + 5 ** .5) / 2; IV = np.array([(-1, PHI, 0), (1, PHI, 0), (-1, -PHI, 0), (1, -PHI, 0), (0, -1, PHI), (0, 1, PHI), (0, -1, -PHI), (0, 1, -PHI), (PHI, 0, -1), (PHI, 0, 1), (-PHI, 0, -1), (-PHI, 0, 1)], float); IV /= np.linalg.norm(IV[0]); IF = np.array([(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)])
 ST_ = np.concatenate([np.stack([a, (a + b) / 2, (a + c_) / 2, b, (b + c_) / 2, (a + b) / 2, c_, (a + c_) / 2, (b + c_) / 2, (a + b) / 2, (b + c_) / 2, (a + c_) / 2]) for a, b, c_ in IV[IF]]); ST_ /= np.linalg.norm(ST_, axis=1)[:, None]; ROCKS = []
-def rock(x, y, z, r):
+def rock(x, y, z, r, c='rock'):
     """모난 자연석: 구를 몇 개의 평면으로 깎아 납작하게 눕힌다."""
     v = ST_.copy()
     for _ in range(7): n = RNG.normal(size=3); n /= np.linalg.norm(n); d = RNG.uniform(.62, .88); k = v @ n; v -= np.clip(k - d, 0, None)[:, None] * n
     a = RNG.uniform(0, 6.3); v *= [r * RNG.uniform(.9, 1.35), r * RNG.uniform(.55, .8), r * RNG.uniform(.75, 1.05)]; v = np.unique(np.round(np.c_[v[:, 0] * math.cos(a) - v[:, 2] * math.sin(a), v[:, 1], v[:, 0] * math.sin(a) + v[:, 2] * math.cos(a)], 3), axis=0)
     h = ConvexHull(v); t = v[h.simplices]; e = h.equations[:, :3]; bad = (np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]) * e).sum(1) < 0; t[bad] = t[bad][:, [0, 2, 1]]
-    up_ = t[:, :, 1].max(1) > -r * .35; t, e = t[up_], np.round(e[up_], 1); e /= np.linalg.norm(e, axis=1)[:, None]; tri3(t + [x, y, z], code['rock'], np.repeat(e[:, None], 3, 1)); ROCKS.append((x, z, r))
+    up_ = t[:, :, 1].max(1) > -r * .35; t, e = t[up_], np.round(e[up_], 1); e /= np.linalg.norm(e, axis=1)[:, None]; tri3(t + [x, y, z], code[c], np.repeat(e[:, None], 3, 1)); ROCKS.append((x, z, r))
 PONDS = [(a, l) for a, l in LD['water'] if a.centroid.distance(Point(10, -72)) < 40]
 for a, l in PONDS:
     r_ = a.exterior; s_ = 0
-    while s_ < r_.length: q = r_.interpolate(s_); R_ = RNG.uniform(.42, .95); rock(q.x, l + R_ * .18, q.y, R_); s_ += R_ * RNG.uniform(1.25, 1.75)
-    for lo_, hi_, n_ in ((1.0, 2.2, 60), (2.2, 7.5, 70)):  # 둑 위로 흩어진 돌, 남쪽 비탈에 많다
+    while s_ < r_.length:  # 물가 돌: 크기와 잠긴 깊이, 빛깔이 제각각이고 군데군데 흙 둔덕이 끼어든다
+        q = r_.interpolate(s_); f_ = .5 + .5 * math.sin(s_ * .33 + 1.1) * math.cos(s_ * .121)
+        if f_ < .22: s_ += RNG.uniform(1.4, 2.4); continue
+        R_ = RNG.uniform(.26, .5) + RNG.random() ** 2.2 * 1.0 * f_; rock(q.x + RNG.uniform(-.25, .25), l + R_ * RNG.uniform(-.22, .3), q.y + RNG.uniform(-.25, .25), R_, 'darkstone' if RNG.random() < .3 else 'rock')
+        if RNG.random() < .4: n_ = Point(q).buffer(1); w_ = RNG.uniform(.5, 1.0); e_ = r_.interpolate(s_ + w_); c_ = a.centroid; k_ = .7 / max(1, math.dist((c_.x, c_.y), (e_.x, e_.y))); rock(e_.x + (c_.x - e_.x) * k_, l - .10, e_.y + (c_.y - e_.y) * k_, RNG.uniform(.25, .45), 'darkstone')
+        s_ += R_ * RNG.uniform(1.3, 2.3)
+    for lo_, hi_, n_ in ((1.0, 2.2, 46), (2.2, 7.5, 34)):  # 둑 위로 흩어진 돌, 남쪽 비탈에 많다
         out = a.buffer(hi_).difference(a.buffer(lo_)).difference(unary_union([solidp.buffer(.8), road, LY['ped'], LY['side'], LY['foot'].buffer(.4), LY['stair'].buffer(.5), LY['trail'].buffer(.3)])); b_ = out.bounds; n = 0
         while n < n_:
             x, z = RNG.uniform(b_[0], b_[2]), RNG.uniform(b_[1], b_[3])
-            if shapely.contains_xy(out, x, z) and (z > -68 or x > 14 or RNG.random() < .35): R_ = RNG.uniform(.25, .7); rock(x, gf(x, z) + R_ * .1, z, R_); n += 1
+            if shapely.contains_xy(out, x, z) and (z > -68 or x > 14 or RNG.random() < .35): R_ = RNG.uniform(.2, .45) + RNG.random() ** 3 * .6; rock(x, gf(x, z) - R_ * .1, z, R_, 'darkstone' if RNG.random() < .2 else 'rock'); n += 1
 gl_ = unary_union([box(-52, 126, -14, 186)] + [Polygon(q) for q in SOIL]).difference(unary_union([LY[k].buffer(.7) for k in ('ped', 'stair', 'side', 'foot', 'road', 'paved', 'lot')] + [solidp.buffer(1.2)])); n = 0
 while n < 150:
     x, z = RNG.uniform(-84, -14), RNG.uniform(94, 186)
@@ -344,7 +354,7 @@ for ids in MERGED:
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/placed.py').read())
 DECKS = unary_union(DECK)
 # ---- 차단봉, 공사장 울타리, 풍산마당 지붕, 테라스 화단 ----
-for x, z in LD['bollard']:
+for x, z in LD['bollard'] + POSTS:
     if DOORB.contains(Point(x, z)): continue
     y = gf(x, z); tube((x, y - .2, z), (x, y + .82, z), .075, .075, code['dark'], 10); tube((x, y + .6, z), (x, y + .72, z), .08, .08, code['white'], 10); tube((x, y + .82, z), (x, y + .84, z), .075, .02, code['dark'], 10)
 free_ = unary_union([LY[k].buffer(.3) for k in ('road', 'stair', 'side', 'ped', 'foot')] + [LD['solid'].buffer(.4)])
@@ -408,7 +418,7 @@ for w in ways:
     BR.append((w['id'], round(LL.length, 1), [round(float(a), 1) for a in (h[0], h[-1])], [round(float(a - b), 1) for a, b in zip(h, gf(p[:, 0], p[:, 1]))][:: max(1, len(p) // 4)]))
 log('bridges', len(BR)); print(*BR, sep='\n')
 # ---- 가로등 ----
-TSEED = 94; rng = np.random.default_rng(7); man = json.load(open(OUT + 'buildings/manifest.json')); doors = unary_union([Point(m['origin']['x'] + m['entrance']['x'], m['origin']['z'] + m['entrance']['z']).buffer(7) for m in man] + [Point(m['origin']['x'] + d['x'], m['origin']['z'] + d['z']).buffer(5) for m in man for d in m.get('doors', [])]); occ = unary_union([doors, LY['road'], LY['stair'], LD['solid'].buffer(1.2), LY['water'], LY['park'], LY['lot'], DOORV]); shapely.prepare(occ); lamps = []
+TSEED = 94; rng = np.random.default_rng(7); man = json.load(open(OUT + 'buildings/manifest.json')); doors = unary_union([Point(m['origin']['x'] + m['entrance']['x'], m['origin']['z'] + m['entrance']['z']).buffer(7) for m in man] + [Point(m['origin']['x'] + d['x'], m['origin']['z'] + d['z']).buffer(5) for m in man for d in m.get('doors', [])]); occ = unary_union([doors, LY['road'], LY['stair'], LD['solid'].buffer(1.2), LY['water'], LY['park'], LY['lot'], DOORV] + [Point(p).buffer(r) for p, r in NOLAMP]); shapely.prepare(occ); lamps = []
 mainr = [w for w in cars if ln(w['t']) >= 2 or w['type'] in ('secondary', 'primary')]
 for w in mainr + [w for w in ways if w['type'] in ('pedestrian',) and not w['bridge']]:
     L = LineString(w['c']); s = 12
@@ -449,7 +459,9 @@ if st:
         if i in dead or XB.contains(Point(st[i, :2])): continue
         keep.append(i); dead.update(tr.query_ball_point(st[i, :2], 5.5))
     st = st[keep]; d, _ = cKDTree(st[:, :2]).query(T[0][:, :2]); T = [T[0][d > 4.5], st]
-T = [t_[~shapely.contains_xy(clear, t_[:, 0], t_[:, 1])] for t_ in T]; T = np.concatenate(T + [np.array([[-326., -746.5, 6.5, 2]] + [(x_, z_, h_, k_[0] if k_ else 0 if i_ % 3 else 3) for i_, (x_, z_, h_, *k_) in enumerate(TREES + [(*q_, 2) for q_ in PINES]) if not (LY['stair'].buffer(.8).contains(Point(x_, z_)) or LY['ped'].buffer(.5).contains(Point(x_, z_)))])]); T = np.c_[T[:, 0], gf(T[:, 0], T[:, 1]) - .12, T[:, 1], T[:, 2], T[:, 3]]
+T = [t_[~shapely.contains_xy(clear, t_[:, 0], t_[:, 1])] for t_ in T]
+for q_ in YOUNG: T[1][:, 2] *= np.where(shapely.contains_xy(Polygon(q_).buffer(9), T[1][:, 0], T[1][:, 1]), .62, 1)  # 새로 심은 어린 가로수
+T = np.concatenate(T + [np.array([(x_, z_, h_, k_[0] if k_ else 0 if i_ % 3 else 3) for i_, (x_, z_, h_, *k_) in enumerate(TREES + [(*q_, 2) for q_ in PINES]) if not (LY['stair'].buffer(.8).contains(Point(x_, z_)) or LY['ped'].buffer(.5).contains(Point(x_, z_)))])]); T = np.c_[T[:, 0], gf(T[:, 0], T[:, 1]) - .12, T[:, 1], T[:, 2], T[:, 3]]
 # 관목: 길가와 건물 앞 화단
 gx, gz = np.meshgrid(np.arange(X0, X1, 1.7), np.arange(Z0, Z1, 1.7)); x = (gx + rng.uniform(-.4, .4, gx.shape)).ravel(); z = (gz + rng.uniform(-.4, .4, gx.shape)).ravel(); nearc = unary_union([LY[k] for k in ('road', 'side', 'ped', 'foot', 'stair')]).buffer(2.4); nearb = LD['solid'].buffer(3.2); zone = unary_union([nearc, nearb]).difference(unary_union([block.buffer(.55), LY['paved'], LY['trail'].buffer(1), LD['solid'].buffer(.7), unary_union(LD['walls']).buffer(1.6)])); shapely.prepare(zone); SLP = np.hypot(*np.gradient(G, GS))
 from scipy.ndimage import zoom

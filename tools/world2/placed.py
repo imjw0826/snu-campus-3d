@@ -131,7 +131,7 @@ for w in ways:
     if not w['t'].get('stripe'): continue
     L_ = LineString(w['c']); st_s = []
     for s in np.arange(1, L_.length, 2.4): st_s.append(shapely.ops.substring(L_, s, min(L_.length, s + .5)).buffer(w['w'] / 2 - .05, cap_style='flat'))
-    on(st_s, 'redpave')
+    on(st_s, 'redpave' if w['t']['stripe'] == 1 else 'greystone')
 # 세워 둔 차: 주차칸과 길가 칸 일부(위치·대수 임의)
 # 달리는 차와 버스의 길: 도로망에서 잇고 오른쪽 차로로 민다
 import heapq
@@ -206,7 +206,7 @@ for w in cars:
             if rc.random() > (.78 if w['id'] in PACKED else .42): continue
             a, b = L_.interpolate(s - .5), L_.interpolate(s + .5); d = np.array([b.x - a.x, b.y - a.y]); c_ = np.array([(a.x + b.x) / 2, (a.y + b.y) / 2]) + np.array([-d[1], d[0]]) * sg * (w['w'] / 2 - 1.15); F_ = LineString([c_ - d * 2.6, c_ + d * 2.6]).buffer(1.05)
             o_ = [v for v in cars if v is not w and LineString(v['c']).distance(Point(c_)) < v['w'] / 2 + 4]
-            if o_ or LANES.intersects(F_) or free2.intersection(F_).area > .3 or any(math.dist(c_, e) < 9 for e in BUSP): continue
+            if o_ or NOBAY.intersects(F_) or LANES.intersects(F_) or free2.intersection(F_).area > .3 or any(math.dist(c_, e) < 9 for e in BUSP): continue
             nc += car(c_, d if sg > 0 else -d, rc.integers(5))
 log('street cars', nc); nl_ = lotcars(); nc += nl_; log('lot cars', nl_)
 # 테니스 코트: 선, 그물, 둘레 철망(OSM 코트 자리에 규격 23.77 x 10.97m을 나눠 놓는다)
@@ -555,6 +555,7 @@ WALKS = []
 for w in ways:
     if w['type'] not in ('footway', 'pedestrian') or w['bridge'] or w['t'].get('tunnel') == 'yes': continue
     L_ = LineString(np.c_[np.array(w['c']), np.array(w['h'])])
+    if w['t'].get('footway') != 'crossing' and LineString(w['c']).intersection(LY['road'].buffer(-.4)).length > .12 * L_.length + 3: continue  # 보도가 따로 없는 찻길에는 사람을 걸리지 않는다
     if L_.length < 14 or not (X0 < w['c'][0][0] < X1 and -1000 < w['c'][0][1] < Z1): continue
     q = np.array(L_.simplify(.25).coords); WALKS.append([round(w['w'], 1), *(round(float(v), 1) for r in q for v in (r[0], r[2], r[1]))])
 simp = lambda r_: np.array([r_[i] for i in sorted({0, len(r_) - 1, *rdp_(r_, 0, len(r_) - 1, .07)})])
@@ -602,3 +603,12 @@ for i, ch in enumerate('치과병원'):
         for g_ in getattr(P_, 'geoms', [P_]):
             if g_.area > 20: P86 += [Polygon([f86(p) for p in t.exterior.coords]) for t in shapely.constrained_delaunay_triangles(g_).geoms]
 paint(P86, code['white']); print('86 글씨', len(P86))
+HEDGE_T = np.concatenate([HEDGE_T, [(x_, float(gf(x_, z_)) - .1, z_, h_, k_) for x_, z_, h_, k_ in BEDTREES]])
+# 줄기가 굽고 옆으로 퍼진 소나무: 작은 수관 여럿을 가지 끝에 얹는다(정문 화단은 사진 gate/a5, 자하연 물가는 001/n-ed38594d. 모양은 추정)
+def widepine(x_, z_, h, r, lean=(0, 0), n=7, seed=0):
+    R_ = np.random.default_rng(seed); y_ = float(gf(x_, z_)); L_ = np.array(lean, float); P_ = [np.array([x_, y_ - .2, z_]), np.array([x_ + .28 * r * .3 + L_[0] * .25, y_ + h * .24, z_ - .1 * r + L_[1] * .25]), np.array([x_ - .10 * r + L_[0] * .6, y_ + h * .42, z_ + .10 * r + L_[1] * .6])]; add = []
+    for i in range(2): tube(P_[i], P_[i + 1], .19 - .04 * i, .15 - .04 * i, code['darkstone'], 8)
+    for i in range(n):
+        a = i * 2.4 + R_.uniform(-.3, .3); q = r * (0 if i == 0 else .55 + .35 * (i % 2)); e = P_[2] + [math.cos(a) * q + L_[0] * .4, h * (.22 if i == 0 else .10 - .05 * (i % 2)), math.sin(a) * q + L_[1] * .4]; m = (P_[2] + e) / 2 + [0, .12, 0]; tube(P_[2], m, .085, .06, code['darkstone'], 6); tube(m, e, .06, .035, code['darkstone'], 6); add.append((e[0], e[1] - h * .30, e[2], h * R_.uniform(.60, .74), 2))
+    return add
+HEDGE_T = np.concatenate([HEDGE_T, widepine(-326., -746.5, 6.2, 3.0, seed=3), widepine(-8.6, -79.6, 5.6, 1.8, (3.0, 1.2), 5, 5), widepine(21.5, -56.8, 5.8, 1.8, (-.8, -2.8), 5, 8)])

@@ -71,7 +71,7 @@ for n, b in enumerate(net['buildings']):
             if not k.any(): continue
             for i in range(nb):
                 s0, s1 = l * i / nb, l * (i + 1) / nb; sm_ = (s0 + s1) / 2; near = (al.min(1) < s1 - .3) & (al.max(1) > s0 + .3)
-                if not near.any() or any(LineString([u + un * s0, u + un * s1]).distance(d_) < 2.7 for d_ in dr) or any(i_ == b['id'] and shapely.LineString(l_).distance(shapely.LineString([u + un * s0, u + un * s1])) < w_ / 2 + .9 for _, i_, l_, w_, _ in LD['passages']): continue
+                if not near.any() or any(LineString([u + un * s0, u + un * s1]).distance(d_) < (4.0 if b['number'] == '28' else 2.7) for d_ in dr) or any(i_ == b['id'] and shapely.LineString(l_).distance(shapely.LineString([u + un * s0, u + un * s1])) < w_ / 2 + .9 for _, i_, l_, w_, _ in LD['passages']): continue
                 gs = gf(*np.array([u + un * t_ + nn_ * .9 for t_ in np.linspace(s0, s1, 4)]).T); g0, g1 = float(gs.min()), float(gs.max()); iv = []
                 for a0_, a1_ in sorted(zip(yy[near].min(1), yy[near].max(1))):
                     if iv and a0_ < iv[-1][1] + .06: iv[-1][1] = max(iv[-1][1], a1_)
