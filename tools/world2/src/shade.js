@@ -1,3 +1,4 @@
+import { finishFacades } from "../../buildings/finish.js";
 import * as THREE from 'three';
 // 해 방향은 하늘 사진(kloofendal 48d)의 해 높이 48°에 맞춘다. 방위는 남서쪽 오후.
 const el = 48 * Math.PI / 180, az = 218 * Math.PI / 180;
@@ -102,37 +103,10 @@ if ( isWater && uProbeAt.w > 0. && distance( vW.xz, uProbeAt.xz ) < uProbeAt.w )
   return m;
 }
 // 건물: B의 정점색을 읽어 유리·벽돌·콘크리트를 가르고 질감과 반사를 입힌다.
-export function buildingMaterial(tex) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: .8 });
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tA: { value: tex.albedo }, tB: { value: tex.normal } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW, vL; varying float vY;').replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-vec4 wp = vec4( transformed, 1. );
-#ifdef USE_INSTANCING
-wp = instanceMatrix * wp;
-#endif
-vec4 wp0 = wp; wp = modelMatrix * wp; vW = wp.xyz; vL = mat3( modelMatrix ) * ( wp0 ).xyz; vY = wp.y - modelMatrix[ 3 ].y;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-precision highp sampler2DArray; uniform sampler2DArray tA, tB; varying vec3 vW, vL; varying float vY; float bRough; vec3 bN; float isGlass;
-float h21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
-float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( h21( i ), h21( i + vec2( 1, 0 ) ), f.x ), mix( h21( i + vec2( 0, 1 ) ), h21( i + 1. ), f.x ), f.y ); }`)
-      .replace('#include <color_fragment>', `
-vec3 fx = dFdx( vL ), fy = dFdy( vL ); bN = normalize( cross( fx, fy ) ); vec3 c = vColor.rgb; float lum = dot( c, vec3( .33 ) ); isGlass = step( c.r * 1.28, c.b ) * step( lum, .34 ); float brick = step( c.b * 1.75, c.r ) * step( lum, .45 );
-bool up = abs( bN.y ) > .7; vec2 uv = up ? vL.xz : vec2( dot( vL.xz, normalize( vec2( -bN.z, bN.x ) + 1e-5 ) ), vL.y ); float px = length( vec2( length( fx ), length( fy ) ) ) + 1e-5; float dist = length( vW - cameraPosition );
-if ( isGlass > .5 ) { vec2 cell = floor( uv / vec2( 1.5, 1.8 ) ); float r = h21( cell ); c = mix( c, c * .35 + .004, .55 ); c += vec3( .10, .098, .085 ) * step( .72, r ) * ( .35 + .65 * h21( cell + 9. ) ) * ( 1. - smoothstep( 90., 260., dist ) ); bRough = .07; }
-else {
-  vec3 t = texture( tA, vec3( uv / 2.7, 9. ) ).rgb / .32; float g = dot( t, vec3( .333 ) ); c *= mix( 1., g, .55 * ( 1. - smoothstep( 40., 300., dist ) ) ); bRough = .82;
-  if ( brick > .5 && ! up ) { vec2 q = uv / vec2( .225, .073 ); q.x += .5 * mod( floor( q.y ), 2. ); vec2 f = fract( q ), id = floor( q ); float k = 1. - smoothstep( .012, .05, px ); float mort = max( step( f.x, .045 ), step( f.y, .14 ) ); c = mix( c, mix( c * ( .78 + .44 * h21( id ) ), vec3( .36, .33, .29 ), mort * .75 ), k ); }
-  c *= .9 + .2 * vn( uv * vec2( .5, .16 ) );
-  if ( ! up ) c *= .84 + .16 * smoothstep( 0., .5, vn( vec2( uv.x * 1.3, uv.y * .07 ) ) );
-  if ( bN.y > .7 ) c *= .8 + .3 * vn( vW.xz * .4 );
-}
-diffuseColor.rgb = c;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRough;')
-      .replace('#include <aomap_fragment>', `
-float ao = mix( .55, 1., smoothstep( -1.5, 5.5, vY ) ) * ( bN.y < -.5 ? .45 : 1. ); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= mix( .35, 1., smoothstep( 0., 9., vY ) );`);
-  };
-  m.customProgramCacheKey = () => 'bld'; return m;
+export function buildingMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  m.onBeforeCompile = finishFacades;
+  m.customProgramCacheKey = () => 'facades'; return m;
 }
 export function skyMesh(tex) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { t: { value: tex }, env: { value: 0 } },
