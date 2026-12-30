@@ -15,12 +15,15 @@ def color(hexcode):
     return tuple(round(255 * ((n / 255 + 0.055) / 1.055) ** 2.4) for n in bytes.fromhex(hexcode)) + (255,)
 
 
+SIGN_BLUE = "2f4fa3"  # finish.js keeps this one blue opaque
+
+
 @lru_cache(None)
 def metal(hexcode):
     """The shared finish reads blue greys as glass. Keep slender frames opaque."""
     r, g, b = bytes.fromhex(hexcode)
     red, _, blue, _ = color(hexcode)
-    if red * 1.28 > blue or red + color(hexcode)[1] + blue > 268:
+    if hexcode == SIGN_BLUE or red * 1.28 > blue or red + color(hexcode)[1] + blue > 268:
         return hexcode
     mean = round((r + 2 * g + b) / 4)
     return bytes((mean, mean, min(255, mean + 2))).hex()
@@ -57,13 +60,16 @@ class Wall:
         return x, y, z
 
     def box(self, m, u, y, d, w, h, t, col):
+        start = len(m.indices)
         m.box(*self.pt(u, y, d), w, h, t, col, self.c, self.s)
-        if w * h < 0.6 and -0.06 < d - t / 2 < 0.021:
+        if len(m.indices) > start and (m.lod or w * h < 4) and -0.06 < d - t / 2 < 0.021:
             # Small trim fixed to the wall: its back is never seen.
             del m.indices[-24:-18]
 
 
 class Mesh:
+    lod = False
+
     def __init__(self):
         self.vertices = []
         self.colors = []
@@ -80,7 +86,10 @@ class Mesh:
             self.indices.extend((i, i + 2, i + 3))
 
     def box(self, x, y, z, w, h, t, col, c=1, s=0):
-        if sorted((w, h, t))[1] < 0.3:
+        slim = sorted((w, h, t))[1]
+        if self.lod and slim < 0.17:
+            return  # Under a pixel at the distance where this level is shown.
+        if slim < 0.3:
             col = metal(col)
         a, b = c * w / 2, s * w / 2
         e, f = -s * t / 2, c * t / 2
@@ -138,6 +147,8 @@ class Mesh:
         )
 
     def beam(self, a, b, w, t, col):
+        if self.lod and max(w, t) < 0.17:
+            return
         if max(w, t) < 0.3:
             col = metal(col)
         delta = np.subtract(b, a)
@@ -195,7 +206,7 @@ class Mesh:
         meshes = []
         nodes = []
 
-        def add(arr, kind, typ, normalized=False):
+        def add(arr, kind, typ, normalized=False, bounds=True):
             arr = np.ascontiguousarray(arr)
             v = {
                 "buffer": 0,
@@ -211,7 +222,7 @@ class Mesh:
             a = {"bufferView": len(views) - 1, "componentType": typ, "count": len(arr), "type": kind}
             if normalized:
                 a["normalized"] = True
-            if kind == "VEC3":
+            if kind == "VEC3" and bounds:
                 a.update(min=arr.min(axis=0)[:3].tolist(), max=arr.max(axis=0)[:3].tolist())
             acc.append(a)
             return len(acc) - 1
@@ -219,7 +230,9 @@ class Mesh:
         tris = 0
         for m, tr, rot, sc in [(self, None, None, None), *self.instances.values()]:
             # Walls repeat their corners. Shading is flat, so equal vertices can be shared.
-            p = np.rint(np.array(m.vertices) * 200).astype("<i4") if not tr else np.array(m.vertices)
+            # Repeated parts use the full short range; their instance scale undoes it.
+            grid = 200 if not tr else 32000 / np.abs(np.array(m.vertices)).max()
+            p = np.rint(np.array(m.vertices) * grid).astype("<i4")
             rgba = np.array(m.colors, "u1")
             _, first, shared = np.unique(
                 np.column_stack((p, rgba)), axis=0, return_index=True, return_inverse=True
@@ -238,7 +251,9 @@ class Mesh:
             node = {"mesh": len(meshes)}
             if tr:
                 attrs = {
-                    k: add(np.array(a, "<f4"), kind, 5126)
+                    k: add(
+                        (np.array(a) / (grid if k == "SCALE" else 1)).astype("<f4"), kind, 5126, bounds=False
+                    )
                     for k, a, kind in [
                         ("TRANSLATION", tr, "VEC3"),
                         ("ROTATION", rot, "VEC4"),
@@ -246,15 +261,14 @@ class Mesh:
                     ]
                 }
                 node["extensions"] = {"EXT_mesh_gpu_instancing": {"attributes": attrs}}
-                pos = add(p.astype("<f4"), "VEC3", 5126)
             else:
                 assert np.abs(p).max() < 32766, path
                 node["scale"] = [0.005] * 3
-                pos = add(np.pad(p.astype("<i2"), ((0, 0), (0, 1))), "VEC3", 5122)
+            pos = add(np.pad(p.astype("<i2"), ((0, 0), (0, 1))), "VEC3", 5122)
             nodes.append(node)
             colors = add(rgba, "VEC4", 5121, True)
-            small = len(p) < 65535
-            idx = add(corners.astype("<u2" if small else "<u4"), "SCALAR", 5123 if small else 5125)
+            size, typ = ("u1", 5121) if len(p) < 255 else ("<u2", 5123) if len(p) < 65535 else ("<u4", 5125)
+            idx = add(corners.astype(size), "SCALAR", typ)
             meshes.append(
                 {
                     "primitives": [

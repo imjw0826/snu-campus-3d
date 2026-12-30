@@ -28,7 +28,7 @@ STYLES = {
     "blind": ("75898f", "e2e2dc", (0.5,), 0.3, None, "d3cdc0", None, 0),
     "brown": ("6c7f86", "6a5648", (0.5,), None, None, "b0a596", None, 0),
     "dorm": ("4f7b7a", "e2e5e0", (0.5,), 0.3, None, "d8d4c8", None, 0),
-    "tower": ("55707a", "3f484a", (0.62,), None, None, "a89785", None, 0),
+    "tower": ("55707a", "3f484a", (), None, None, "a89785", None, 0),
     "slim": ("6b7f86", "dcdcd8", (), 0.4, None, "bdbdb8", None, 0),
     "balcony": ("5f9290", "dfe2dc", (0.34, 0.67), 0.36, None, None, None, 0),
     "studio": ("5f757c", "4a3b36", (0.5,), 0.68, None, "4a3b36", None, 0),
@@ -47,6 +47,12 @@ def hole(style, shade=0):
     if style == "tower":
         if shade:
             face(m, e, -0.45, 0.45, 0.94 - shade * 0.15, 0.94, 0.049, "89887e", (0.91, 0.88, 0.64, 0.72))
+        # 916/web-naver-01: a black panel fills one side, and the joint between two
+        # wall panels runs up from it. Both change sides from room to room.
+        side = -1 if shade in (1, 2) else 1
+        l, r = sorted((side * 0.14, side * 0.48))
+        face(m, e, l, r, 0.02, 0.98, 0.065, "25282a", (0.9, 0.9, 1.1, 1.1))
+        face(m, e, side * 0.98 - 0.011, side * 0.98 + 0.011, -0.5, 1.4, 0.016, "6d5f55")
         face(m, e, -0.5, 0.5, -0.075, -0.05, 0.021, "7e6755")
         for x in (-0.48, 0.48):
             face(m, e, x - 0.023, x + 0.023, 0, 1, 0.13, "806b5b")
@@ -106,6 +112,23 @@ def evenly(length, pitch, w, group=1, gap=0.5, margin=0.8):
         for i in range(n)
         for k in range(group)
     ]
+
+
+def cellar(m, p, levels=(-3.05, -6.4), col="b3ab9c"):
+    """Break up a retaining storey: barred lights where it stands clear of the slope."""
+    for e in edges(p):
+        if e.w < 4:
+            continue
+        for y in levels:
+            row(m, e, y, 1.35, evenly(e.w, 4.6, 1.9, margin=0.4), "barred")
+        if m.lod:
+            continue
+        for y in (-0.16, -3.5):
+            e.box(m, e.w / 2, y, 0.07, e.w + 0.1, 0.26, 0.14, col)
+        n = max(1, round(e.w / 9.2))
+        for i in range(n + 1):
+            u = min(max(i * e.w / n, 0.3), e.w - 0.3)
+            e.box(m, u, -4, 0.06, 0.5, 8, 0.12, col)
 
 
 def coping(m, p, y, col, h=0.35, out=0.12):
@@ -740,7 +763,7 @@ def a_local(a, x, z):
 def science251(m):
     # Six storeys on tall columns, brick and window bands with pale piers.
     # The round lecture hall reaches only the third floor.
-    brick, pale = "8f5142", "c9ccca"
+    brick, pale = "6b4a43", "c9ccca"
     slab = m.p.intersection(m.rect(0, -7.9, 72, 21.4))
     drum = geo.Point(m.axis.xy(19.6, 5.6)).buffer(12.2, quad_segs=6).intersection(m.p.buffer(0.6))
     core = slab.buffer(-2.6, join_style=2).difference(m.cut)
@@ -758,15 +781,15 @@ def science251(m):
                 if j % 2 == 0 and e.w > 8:
                     face(m, e, 0.3, e.w - 0.3, y + 1.4, y + 3.1, 0.05, "7f9298")
                 continue
-            face(m, e, 0, e.w, y + 1.35, y + 3.1, 0.03, "c3c8c8")
+            face(m, e, 0, e.w, y + 1.35, y + 3.1, 0.03, "9aa1a5")
             row(m, e, y + 1.4, 1.65, [((i + 0.5) * e.w / n, e.w / n - 1.3) for i in range(n)], "ribbon25")
         for i in range(n + 1):
             u = min(max(i * e.w / n, 0.6), e.w - 0.6)
             if not m.cut.intersects(geo.Point(e.xy(u, -0.6)).buffer(0.6)):
                 e.box(m, u, -2.2, -0.6, 0.9, 13.6, 0.9, pale)
     for x in (-27, 9):
-        m.slab(x, 24.6, -9, 9, 3.6, 7, "c3c8c8")
-    m.block(drum.difference(m.cut), -9, 8.4, brick, "a3a49d")
+        m.slab(x, 25.2, -9, 9, 4.8, 7, "b0b1ab")
+    m.block(drum.difference(m.cut), -9, 8.4, "96705c", "a3a49d")
     m.block(drum.buffer(0.25), 8.4, 9, "c9c8c0", "a3a49d")
     for e in edges(drum):
         if e.w < 1:
@@ -779,6 +802,16 @@ def science251(m):
     f = local(m, 20, -18.45, "z", -1)
     lettering(m, f, "25-1", 0, 22, 0.16, 0.9, IVORY)
     entry(m, frontage(m, m.x + m.door[0], m.z + m.door[1], 5, core), 4)
+
+
+def tile_end():
+    m = Mesh()
+    e = Wall(0, 0, 1, 0)
+    face(m, e, -0.16, 0.16, -0.06, 0.2, 0.1, "35312f")
+    m.quad(
+        e.pt(-0.16, 0.2, 0.1), e.pt(0.16, 0.2, 0.1), e.pt(0.1, 0.24, -0.3), e.pt(-0.1, 0.24, -0.3), "35312f"
+    )
+    return m
 
 
 def ridge(m, box, h, rise, tile, wall, eave=IVORY):
@@ -807,6 +840,14 @@ def ridge(m, box, h, rise, tile, wall, eave=IVORY):
                 pt(a, h - lap, edge),
                 eave,
             )
+            if tile == "55504d":
+                # Round tile ends along the eaves (922/web-naver-01).
+                n = round((b - a) / 0.62)
+                for i in range(n):
+                    x = a + (i + 0.5) * (b - a) / n
+                    p, q = pt(x - 0.15, 0, edge)[::2], pt(x + 0.15, 0, edge)[::2]
+                    end = Wall(*pt(x, 0, edge)[::2], (q[0] - p[0]) / 0.3, (q[1] - p[1]) / 0.3)
+                    m.instance("tile", tile_end, end, 0, h - lap - 0.02, 0, 1, 1)
             for t in (a, b):
                 m.beam(pt(t, h - lap - 0.1, edge), pt(t, h + rise - 0.1, c), 0.24, 0.14, eave)
 

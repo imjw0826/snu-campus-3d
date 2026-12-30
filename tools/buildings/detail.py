@@ -6,6 +6,7 @@ from mesh import Mesh, Wall, color, edges
 
 # Strokes on a 4 by 6 grid. Characters are extruded, not slices from photographs.
 STROKES = {
+    "B": "0600303142333303 3344453606",
     "-": "0343",
     "S": "400003434606",
     "U": "00064640",
@@ -117,7 +118,7 @@ def unitized(raised, first):
     for i, (lo, hi) in enumerate(((0, 0.27), (0.27, 0.635), (0.635, 1))):
         tint = ("5a7b95" if raised else "36495a") if not i else "7d9ebb"
         if first:
-            tint = ("a9b5b9" if raised else "3b464e") if not i else "a5b2b7"
+            tint = "98a2a6" if not i else "9aa5aa"
         m.quad((-0.5, lo, 0.025), (0.5, lo, 0.025), (0.5, hi, 0.025), (-0.5, hi, 0.025), tint)
         for j, factor in enumerate((0.88, 0.93, 0.74, 0.67)):
             m.colors[-4 + j] = tuple(round(c * factor) for c in color(tint)[:3]) + (255,)
@@ -151,7 +152,7 @@ def tower_skin(m, tower, h, levels):
                 )
                 continue
             for i in range(n):
-                raised = (i + 3 * k) % 11 > 1
+                raised = first or (i + 3 * k) % 11 > 1
                 m.instance(
                     ("unit", raised),
                     lambda raised=raised: unitized(raised, first),
@@ -195,12 +196,8 @@ def engineering_entrance(m):
             e.box(m, u, y + 0.76, 0.33, 1.6, 1.25, 0.14, "57717f")
             e.box(m, u, y + 1.38, 0.68, 1.84, 0.18, 1.15, "88979e")
             e.box(m, u, y + 1.25, 1.22, 1.84, 0.15, 0.14, "36434a")
-    # 301-reference-1: a dark spandrel course at every floor between the slots.
-    for k in range(1, 14):
-        a, b = ((-10.6, 7.1), (-8.9, 8.9), (-7.2, 10.6), (-8.9, 7.1))[k % 4]
-        e.box(m, (a + b) / 2, 5.45 + k * 3.8, 0.1, b - a, 0.55, 0.12, "39444b")
     # Sloping glass canopy and fascia. No copy of the default door awning.
-    m.span((-44, 4.48, -27.48), (-44, 8.41, -19.88), 0.16, 21, "9ab5a3")
+    m.span((-44, 4.48, -27.48), (-44, 8.41, -19.88), 0.16, 21, "8aa597")
     for i in range(0, 11, 2 if m.lod else 1):
         x = -54.5 + i * 2.1
         m.span((x, 4.59, -27.48), (x, 8.52, -19.88), 0.16, 0.11, "33444b")
@@ -209,11 +206,28 @@ def engineering_entrance(m):
             m.span((x, 4.15, -27.42), (x, 8.26, -20), 0.11, 0.13, "52696b")
     for j in range(1, 5):
         m.slab(-44, 4.61 + 0.786 * j, -27.48 + 1.52 * j, 21, 0.09, 0.11, "364b51")
+    # n-fdcaf4da: the glass folds down over both ends of the porch.
+    for s in (-1, 1):
+        x, X = -44 + s * 10.5, -44 + s * 12.6
+        a, b = m.axis.pt(x, 4.48, -27.48), m.axis.pt(x, 8.41, -19.88)
+        c, d = m.axis.pt(X, 4.3, -19.88), m.axis.pt(X, 4.3, -26.6)
+        m.quad(a, b, c, d, "9ab5a3")
+        for p, q in (
+            (a, b),
+            (b, c),
+            (c, d),
+            (d, a),
+            (
+                tuple((u + v) / 2 for u, v in zip(a, b, strict=True)),
+                tuple((u + v) / 2 for u, v in zip(c, d, strict=True)),
+            ),
+        ):
+            m.beam(p, q, 0.13, 0.13, "33444b")
     bevel_box(m, e, 0, 4.01, 7.17, 21.25, 1.07, 0.39, 0.071, "283639")
     for u in (-9.44, 9.44):
         bevel_box(m, e, u, 1.35, 6.66, 0.62, 5.27, 0.64, 0.066, "242c32")
-    lettering(m, e, "301", -5.2, 4.01, 7.43, 0.62, "e2e2da")
-    lettering(m, e, "ENGINEERING", 0.88, 4.01, 7.43, 0.58, "d89b4a")
+    lettering(m, e, "301", -3.75, 4.01, 7.43, 0.5, "e2e2da")
+    lettering(m, e, "ENGINEERING", 0.85, 4.01, 7.43, 0.46, "d89b4a")
     for i in range(3):
         e.box(m, 0, -0.09 - 0.152 * i, 1.55 + i * 0.51, 12 + i * 0.43, 0.19, 3.17 + i * 0.56, "bab7ad")
 

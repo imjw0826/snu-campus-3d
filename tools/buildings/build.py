@@ -4,15 +4,16 @@ import base64
 import itertools
 import json
 import struct
-from math import atan2, cos, pi, radians, sin
+from math import atan2, cos, hypot, pi, radians, sin
 from pathlib import Path
 
 import crossings
 import elevations
 import haedong
 import shapely as geo
-from detail import engineering_entrance, fascia, glazing, tower_skin
+from detail import engineering_entrance, glazing, tower_skin
 from facilities import accents, finishes, models, roadside_science
+from fittings import fit_out
 from landmarks import special
 from mesh import Mesh, Wall, edges, parts
 from shapely.affinity import translate
@@ -1041,6 +1042,9 @@ def gate(m):
         m.slab(x, y, 0, 0.6, 0.57, 2.35, "c7c8c2")
 
 
+SHEER, BRACE = "747f7c", "939e9a"
+
+
 def museum(m):
     m.door = m.axis.xy(-8, 0)
     # Keep the shared grade anchor, point the lifted end toward the southern plaza.
@@ -1066,61 +1070,77 @@ def museum(m):
         m.quad(pt(x, y, -12), pt(X, Y, -12), pt(X, Y, 12), pt(x, y, 12), "a4a599")
         for s in [-1, 1]:
             z = s * 12
-            m.quad(pt(x, y, z), pt(X, Y, z), pt(X, 20, z), pt(x, 20, z), "a7c0b9")
+            m.quad(pt(x, y, z), pt(X, Y, z), pt(X, 20, z), pt(x, 20, z), SHEER)
             if m.lod:
                 continue
+            # Broad pale braces seen through the channel glass, flush with it.
             k = round((X - x) / 6)
+            w = (X - x) / k
             for i in range(k):
-                a = x + i * (X - x) / k
-                b = x + (i + 1) * (X - x) / k
-                m.span(
-                    (a, 19.7 if i % 2 else 13, z + s * 0.1),
-                    (b, 13 if i % 2 else 19.7, z + s * 0.1),
-                    0.34,
-                    0.17,
-                    "afc3ba",
-                )
-                m.span(
-                    (a, y + (Y - y) * i / k, z + s * 0.1),
-                    (a, 19.7, z + s * 0.1),
-                    0.25,
-                    0.18,
-                    "afc3ba",
-                )
-            for i in range(round((X - x) * 2)):
-                u = x + i * 0.5
-                l = y + (Y - y) * (u - x) / (X - x)
-                m.slab(u, (l + 20) / 2, z + s * 0.21, 0.048, 20 - l, 0.084, "b7c9c5")
-            m.slab((x + X) / 2, 13, z + s * 0.12, X - x, 0.34, 0.22, "d5e1d8")
+                a, b = x + i * w, x + (i + 1) * w
+                under = max(y + (Y - y) * i / k, y + (Y - y) * (i + 1) / k)
+                bands = [(14.6, 19.8)] + ([(under + 0.3, 8.2)] if under < 5.5 else [])
+                for lo, hi in bands:
+                    (p, q) = ((a, lo), (b, hi)) if i % 2 else ((a, hi), (b, lo))
+                    wide = 0.27 * hypot(w, hi - lo) / w
+                    m.quad(
+                        pt(p[0], p[1] - wide, z + s * 0.03),
+                        pt(q[0], q[1] - wide, z + s * 0.03),
+                        pt(q[0], q[1] + wide, z + s * 0.03),
+                        pt(p[0], p[1] + wide, z + s * 0.03),
+                        BRACE,
+                    )
+                foot = y + (Y - y) * i / k
+                m.slab(a, (foot + 19.9) / 2, z + s * 0.02, 0.24, 19.9 - foot, 0.05, BRACE)
+            for h in (4.6, 8.3, 11.4, 14.5, 17.2):
+                l = x if y <= h else x + (y - h) / (y - Y) * (X - x)
+                if l < X - 1:
+                    m.slab((l + X) / 2, h, z + s * 0.03, X - l, 0.13, 0.1, "b9c4bf")
+        # Slanting clear windows cut across the storeys, larger one first.
+        for s in (-1, 1):
+            for corners in (
+                ((8.0, 14.9), (16.6, 9.0), (17.6, 13.0), (15.0, 17.6)),
+                ((1.6, 10.6), (3.7, 10.2), (3.5, 12.6), (2.0, 12.8)),
+            ):
+                if x < -20:
+                    break
+                z = s * 12.08
+                m.quad(*(pt(u, v, z) for u, v in corners), "4c6470")
+                if m.lod:
+                    continue
+                for (u, v), (U, V) in itertools.pairwise((*corners, corners[0])):
+                    m.span((u, v, z), (U, V, z), 0.2, 0.16, "c9d2ce")
+                (a, b), (c, d), (e, f), (g, h) = corners
+                for t in (0.25, 0.5, 0.75) if e - a > 4 else ():
+                    m.span(
+                        (a + (c - a) * t, b + (d - b) * t, z),
+                        (g + (e - g) * t, h + (f - h) * t, z),
+                        0.09,
+                        0.1,
+                        "c9d2ce",
+                    )
     for s in (-1, 1):
         x = s * 30
         h = 8.6 if s == -1 else 0.15
-        m.quad(pt(x, h, -12), pt(x, h, 12), pt(x, 20, 12), pt(x, 20, -12), "728e99")
-        for y in (h + 0.2, 10, 13, 19.75):
-            m.slab(x + s * 0.12, y, 0, 0.26, 0.31, 24, "d0ded6")
-        for j in range(7):
-            z = -12 + j * 4
-            m.slab(x + s * 0.1, (20 + h) / 2, z, 0.21, 20 - h, 0.33, "c6d5ce")
-            if j < 6:
-                for y, Y in ((13, 19.7), (10, 13)):
-                    m.span(
-                        (x + s * 0.16, y if j % 2 == 0 else Y, z),
-                        (x + s * 0.16, Y if j % 2 == 0 else y, z + 4),
-                        0.38,
-                        0.2,
-                        "d4e1d9",
+        m.quad(pt(x, h, -12), pt(x, h, 12), pt(x, 20, 12), pt(x, 20, -12), SHEER)
+        for y in (h + 0.15, 4.6, 8.3, 11.4, 14.5, 17.2, 19.85):
+            if y > h:
+                m.slab(x + s * 0.04, y, 0, 0.1, 0.13 if h + 1 < y < 19 else 0.3, 24, "b9c4bf")
+        for j in range(5):
+            z = -12 + j * 6
+            m.slab(x + s * 0.02, (20 + h) / 2, z, 0.05, 20 - h, 0.24, BRACE)
+            for y, Y in ((14.6, 19.8), (h + 0.4, 8.2)):
+                if j == 4 or Y - y < 2:
+                    continue
+                for a, b in ((0, 3), (3, 6)):
+                    v, V = (Y, y) if a else (y, Y)
+                    m.quad(
+                        pt(x + s * 0.03, v - 0.5, z + a),
+                        pt(x + s * 0.03, V - 0.5, z + b),
+                        pt(x + s * 0.03, V + 0.1, z + b),
+                        pt(x + s * 0.03, v + 0.1, z + a),
+                        BRACE,
                     )
-        if not m.lod:
-            for i in range(60):
-                m.slab(
-                    x + s * 0.27,
-                    (20 + h) / 2,
-                    i * 0.4 - 12,
-                    0.065,
-                    20 - h,
-                    0.046,
-                    "afc4c3",
-                )
     m.slab(-30.36, 14.93, -10.66, 0.8, 1.64, 2.64, "526970")
     m.slab(-30.65, 15.86, -10.66, 0.94, 0.18, 2.94, white)
     for z in (-7, 7):
@@ -1165,15 +1185,18 @@ def kwanjeong(m):
         m.facade(m.rect(x, 6 + length / 2, 5, length), 4.4, 8.55, 1, "glass")
         m.slab(x, 4.4, 6 + length / 2, 5.55, 0.35, length, white)
     if m.lod:
-        # Staggered lights read as grey blue bands from across the campus.
+        # Every other column of lights sits half a storey higher, as in the
+        # cladding itself, so the weave survives across the campus.
         for p, lo, rows in ((bar, 18, 5), (block, soffit, 6)):
             for e in edges(p):
-                for j in range(rows):
-                    y = lo + 2.5 + j * 2.76
-                    m.quad(
-                        *(e.pt(u, v, 0.1) for u, v in ((1, y), (e.w - 1, y), (e.w - 1, y + 1), (1, y + 1))),
-                        "6d8298",
-                    )
+                cols = round(e.w / 3.4)
+                w = e.w / cols
+                for i in range(cols):
+                    for j in range(rows):
+                        y = lo + 0.7 + j * 2.95 + 1.45 * (i % 2)
+                        u = (i + 0.5) * w
+                        q = ((-0.8, 0), (0.8, 0), (0.8, 1.85), (-0.8, 1.85))
+                        m.quad(*(e.pt(u + a, y + b, 0.1) for a, b in q), "4b4c50")
         return
     from detail import lettering
     from elevations import face
@@ -1447,97 +1470,10 @@ def link(m, other):
 def halls(m):
     n = m.n
     p = m.p
-    if n == "60":
-        # Three office storeys of egg-crate over the recessed ground floor.
-        m.base(p, 5.2, 2.6, True)
-        m.facade(p, 5.2, 16.9, 3)
-        m.block(p.buffer(0.62, join_style=2), 16.9, 18.5, "d3cfc4", roof)
-        for x in (-25.9, 25.9):
-            m.slab(x, 20.1, -2, 7.5, 3.4, 6, "c9c5ba")
-            m.slab(x, 21.9, -2, 8, 0.28, 6.5, "b5b1a6")
-        m.slab(10, 19.5, 2, 10, 2, 5, "b9bab6")
-        for e in edges(p.simplify(0.3)):
-            if e.w > 30:
-                continue
-            # Framed glazed bay and a column of slits in the solid end wall.
-            u = e.w * 0.42
-            for y in (5.42, 9.32, 13.22, 17.1):
-                e.box(m, u, y, 0.7, 9, 0.44, 1.4, "d3cfc4")
-            for t in (-4.3, 4.3):
-                e.box(m, u + t, 11.05, 0.7, 0.4, 11.7, 1.4, "d3cfc4")
-            for k in range(3):
-                y = 5.64 + k * 3.9
-                e.box(m, u, y + 1.9, 0.08, 7.8, 2.7, 0.12, "3f525c")
-                e.box(m, e.w * 0.82, y + 1.7, 0.08, 0.6, 2, 0.12, "3f525c")
-                for t in (-1.3, 1.3) if not m.lod else ():
-                    e.box(m, u + t, y + 1.9, 0.18, 0.09, 2.7, 0.1, silver)
-        m.slab(4.2, 4.48, 12, 21.7, 0.46, 5.4, "d7d3cb")
-        if not m.lod:
-            for u in (-5.48, 14.1):
-                m.slab(u, 3.93, 9.26, 5.42, 0.28, 0.56, "a7a9a4")
-                m.slab(u, -0.09, 9.51, 5.65, 0.2, 0.92, "beb9ae")
-        for u in (-5.48, 14.1):
-            m.slab(u, -1.5, 13.64, 0.62, 12, 0.62, white)
-            m.slab(u, 1.99, 8.89, 5.31, 4.19, 0.46, "485f68")
-            for x in (-2.55, -1.29, 0, 1.29, 2.55):
-                m.slab(u + x, 1.94, 9.16, 0.1, 4.04, 0.13, silver)
-            for y in (0.21, 3.22):
-                m.slab(u, y, 9.16, 5.35, 0.1, 0.13, white)
-            glazing(m, Wall(*m.axis.xy(u, 9.13), m.axis.c, m.axis.s), 5.1, 0, 0)
-        fascia(m, 4.2, 14.7, 4.48, 1, "60", 21.7, 5.4, 0.34)
-        for u in (-24, -21, -18):
-            m.slab(u, 5.8, 14, 0.105, 13.8, 0.105, silver)
-    elif n == "63":
-        a = p.intersection(m.rect(-10.5, 20, 41, 60))
-        b = p.difference(a)
-        m.base(p, 4.6, 1.8, True)
-        # North-west block: two window-band floors under a clerestory floor.
-        m.facade(a, 4.6, 12.6, 2)
-        m.block(a, 12.6, 13.9, "d0d2cf")
-        m.facade(a.buffer(-0.12, join_style=2), 13.9, 16.5, 1, "glass")
-        m.block(a.buffer(0.75, join_style=2), 16.5, 16.8, "555b5e", roof)
-        m.slab(-6, 18.7, 24, 11, 3.8, 8, "e4e3dd")
-        m.slab(-18, 17.45, 40, 6, 1.3, 4, "c4c7c4")
-        # Older south-east wing: three floors of white bands over the shops.
-        m.facade(b, 4.6, 15.3, 3)
-        m.block(b, 15.3, 16.2, "dfdfd9", roof)
-        m.slab(20, 17.8, -20, 6, 3.2, 5, "e0dfd9")
-        m.slab(-18, 2.3, -6.55, 15, 4.6, 1.75, "8e5237")
-        # Meet the landing at its outer edge rather than burying the last
-        # three treads in the slab. Keep the plaza toe fixed.
-        run = (16.38 - 9.33) / 26
-        rise = 4.71 / 26
-        for j in range(26):
-            m.slab(
-                -17,
-                (j + 1) * rise / 2,
-                -16.38 + (j + 0.5) * run,
-                8.6,
-                (j + 1) * rise,
-                run,
-                "c0bdb5",
-            )
-        for u in (-21.4, -12.6):
-            m.span((u, 1, -16.3), (u, 5.62, -9.33), 0.24, 0.22, white)
-        m.slab(-17, 4.55, -8.23, 9.1, 0.32, 2.2, "d7d4ca")
-        m.slab(-17, 6.3, -8.22, 7.9, 3.25, 0.9, "34515b")
-        for u in (-20.8, -18.9, -17, -15.1, -13.2):
-            m.slab(u, 6.3, -8.71, 0.14, 3.25, 0.14, white)
-        m.slab(-17, 8.04, -9.3, 10, 0.36, 4, white)
-        if not m.lod:
-            for side in (-1, 1):
-                m.slab(-17 + 4.09 * side, 6.27, -8.11, 0.27, 3.22, 1.19, "c9c2b5")
-            m.slab(-17, 7.57, -8.74, 7.93, 0.5, 0.23, "465658")
-        glazing(m, Wall(*m.axis.xy(-17, -8.69), -m.axis.c, -m.axis.s), 7.6, 4.71, 0)
-        fascia(m, -17, -11.3, 8.04, -1, "63", 10, 4, 0.27)
-        if not m.lod:
-            for u in (-21.19, -12.81):
-                m.span((u, 0.76, -16.2), (u, 5.31, -9.46), 0.053, 0.053, silver)
-                for j in range(0, 26, 5):
-                    m.slab(u, (j + 1) * rise + 0.39, -16.38 + (j + 0.5) * run, 0.067, 0.83, 0.067, silver)
-            for j in range(26):
-                m.slab(-17, (j + 1) * rise + 0.003, -16.34 + j * run, 8.54, 0.012, 0.048, "756e63")
-        m.entry()
+    if n in ("60", "63"):
+        from centre import administration, union
+
+        (administration if n == "60" else union)(m)
     elif n == "58":
         m.door = m.axis.xy(17, -41.65)
         void = m.rect(17, -39, 19, 17)
@@ -1902,6 +1838,7 @@ def build(m):
 
     finish(m)
     side_doors(m)
+    fit_out(m)
     if n != "gate":
         accents(m)
     # Where the survey labels a connector inside another footprint, own it

@@ -14,26 +14,26 @@ STEEL = "4b4e50"
 ROOF = "99988c"
 # span, sill, head, solid fraction per jamb, backing, frame, glazing
 BAYS = {
-    "1": (6.25, 0.33, 0.78, 0.06, "604e47", "eceade", "497272"),
-    "2": (6.1, 0.33, 0.78, 0.057, "5e4d46", "eceade", "497272"),
-    "3": (6.55, 0.33, 0.78, 0.07, "5e4d47", "e9e6da", "456a6a"),
-    "5": (6.57, 0.33, 0.78, 0.09, "584741", "ece9df", "45726f"),
-    "6": (6.1, 0.36, 0.79, 0.069, "725a48", "ece6d8", "49696a"),
-    "7": (6.72, 0.36, 0.79, 0.089, "664e40", "e6e2d6", "486665"),
+    "1": (6.25, 0.33, 0.78, 0.06, "5a4840", "eceade", "497272"),
+    "2": (6.1, 0.33, 0.78, 0.057, "58473f", "eceade", "497272"),
+    "3": (6.55, 0.33, 0.78, 0.07, "58473f", "e9e6da", "456a6a"),
+    "5": (6.57, 0.33, 0.78, 0.09, "52423a", "ece9df", "45726f"),
+    "6": (6.1, 0.36, 0.79, 0.069, "69574a", "ece6d8", "49696a"),
+    "7": (6.72, 0.36, 0.79, 0.089, "5d4b41", "e6e2d6", "486665"),
     "9": (6.65, 0.32, 0.84, 0.055, "776356", "dcdcd4", "425961"),
     "10": (5.63, 0.29, 0.88, 0.048, "8a7161", "e6e2d7", "53696e"),
     "11": (6.1, 0.33, 0.84, 0.052, "875d47", "d6d1c1", "485d60"),
     "13": (6.32, 0.37, 0.82, 0.076, "796453", "cfcdc1", "40575d"),
     "15": (5.85, 0.14, 0.91, 0.03, "928f86", "c9c8be", "77949d"),
     "16": (4.53, 0.31, 0.79, 0.089, "cfd1d1", "dfe0de", "4a5b67"),
-    "502": (6.75, 0.31, 0.8, 0.066, "bc8b6c", "a47760", "647177"),
+    "502": (6.75, 0.31, 0.8, 0.066, "a88a6e", "a48667", "647177"),
     "16-1": (4.2, 0.13, 0.97, 0.02, "38434a", "343f43", "627c8b"),
     "17": (4.5, 0.32, 0.83, 0.16, "7c5f50", "745343", "475966"),
     "20": (4.08, 0.1, 0.93, 0.055, "5b4942", "b78964", "55717a"),
     "21": (5.45, 0.3, 0.86, 0.086, "85746a", "dedbd3", "4e6166"),
     "22": (6.37, 0.34, 0.84, 0.053, "917a69", "dbd8cb", "506568"),
     "23": (7.1, 0.33, 0.78, 0.07, "54443d", "e9e8e0", "48696b"),
-    "24": (5.99, 0.33, 0.79, 0.032, "645047", "e4e3db", "637b81"),
+    "24": (5.99, 0.33, 0.79, 0.032, "614d43", "e4e3db", "637b81"),
     "25": (5.99, 0.33, 0.79, 0.032, "645047", "e4e3db", "637b81"),
     "26": (5.99, 0.33, 0.79, 0.032, "5f4c43", "e4e3db", "637b81"),
     "27": (5.99, 0.33, 0.79, 0.032, "6d564a", "e4e3db", "637b81"),
@@ -97,9 +97,12 @@ def panel(n, variant):
                 )
             m.quad((a, lo, 0.03), (b, lo, 0.03), (b, lo, 0.23), (a, lo, 0.23), trim)
             m.quad((a, hi, 0.03), (b, hi, 0.03), (b, hi, 0.2), (a, hi, 0.2), "504942")
-            for t in (0.5,) if paired else (0.18, 0.82) if n == "16" else (0.42, 0.56):
+            for t in (
+                (0.5,) if paired else (0.18, 0.82) if n == "16" else (0.01, 0.25, 0.49, 0.51, 0.75, 0.99)
+            ):
                 x = a + t * (b - a)
-                face(m, e, x - 0.007, x + 0.007, lo, hi, 0.068, "acaba6")
+                half = 0.014 if n == "502" else 0.007
+                face(m, e, x - half, x + half, lo, hi, 0.068, "e6e6e0" if n == "502" else "acaba6")
             face(m, e, a, b, hi - 0.084, hi - 0.069, 0.069, "9d9f99")
         if paired:
             face(m, e, -mid, mid, lo, hi, 0.19, brick)
@@ -110,7 +113,9 @@ def panel(n, variant):
                 face(m, e, -0.5, 0.5, y, y + 0.013, 0.2, "908c87")
             face(m, e, -0.49, -0.481, 0, 1, 0.204, "888380")
         elif n == "502":
-            face(m, e, -0.49, -0.477, 0, 1, 0.205, "926952")
+            face(m, e, -0.49, -0.477, 0, 1, 0.205, "8b7055")
+            for y in (lo, hi - 0.03):
+                face(m, e, -r, r, y, y + 0.03, 0.07, "e6e6e0")
         else:
             e.box(m, -0.463, 0.5, 0.32, 0.074, 1, 0.32, trim)
             e.box(m, 0, 0.9, 0.24, 1, 0.2, 0.36, trim)
@@ -127,7 +132,7 @@ def panel(n, variant):
         m.quad((x, lo, 0.038), (x, lo, 0.16), (x, hi, 0.16), (x, hi, 0.038), "4c4842")
     m.quad((-r, lo, 0.034), (r, lo, 0.034), (r, lo - 0.024, 0.29), (-r, lo - 0.024, 0.29), trim)
     m.quad((-r, hi, 0.034), (r, hi, 0.034), (r, hi, 0.18), (-r, hi, 0.18), "504e4a")
-    lites = 3 if n in ("17", "20", "21", "23", "60") or variant == "clerestory" else 4
+    lites = 6 if n == "24" else 3 if n in ("17", "20", "21", "23", "60") or variant == "clerestory" else 4
     for i in range(1, lites):
         x = -r + 2 * r * i / lites
         face(m, e, x - 0.007, x + 0.007, lo, hi, 0.074, "a8aca4" if n not in ("17", "31", "16-1") else STEEL)
@@ -460,15 +465,7 @@ def lobby(m, f, depth):
             for i in range(4):
                 f.box(m, 0, lintel - 0.05, 0.6 + i * 0.72, 7.67, 0.16, 0.085, "847f76")
         if n == "22":
-            # n-e438a79c: white beam with blue numerals, glazed stair beside it.
-            f.box(m, 0, lintel + 1.2, 0.75, width + 1.6, 1.5, 0.5, "e6e4dc")
-            lettering(m, f, "22", -3.1, lintel + 1.2, 1.02, 0.85, "3553a5")
-            lettering(m, f, "동", -1.7, lintel + 1.2, 1.02, 0.95, "3553a5")
-            f.box(m, width / 2 + 2, 7.2, 0.5, 2.3, 14.4, 1.2, "3f8b8c")
-            for i in range(9):
-                f.box(m, width / 2 + 2, 0.4 + i * 1.75, 1.13, 2.4, 0.1, 0.12, "45586a")
-            for s in (-1.15, 0, 1.15):
-                f.box(m, width / 2 + 2 + s, 7.2, 1.13, 0.1, 14.4, 0.12, "45586a")
+            f.box(m, 0, lintel + 1.0, 0.62, width + 1.2, 0.9, 0.4, "dbd8cb")
         if n == "17":
             # n-5614b3de: black metal legs lean back to the head of the glazed bay.
             for s in (-1, 1):
@@ -981,10 +978,14 @@ def stepped(m):
                 e.box(m, u, (dy + h) / 2, 0.68, 0.93, h - dy, 2, LIME)
     elif n == "22":
         for u in (-19, 31):
-            m.slab(u, h / 2, -10.9, 4, h, 0.84, "658685")
-            for j in range(6):
-                m.slab(u, j * 1.81, -11.35, 4, 0.11, 0.14, STEEL)
-            m.slab(u - 5, 3.38, -11.4, 7, 0.36, 3.31, LIME)
+            # Stair window between two pale piers, storeys marked by blue steel.
+            m.slab(u, h / 2, -10.72, 4, h, 0.5, "4f7372")
+            for x in (-2.25, 2.25):
+                m.slab(u + x, h / 2, -10.9, 0.55, h, 0.9, LIME)
+            for j in range(9):
+                m.slab(u, 0.4 + j * h / 9, -11.0, 4, 0.12, 0.16, "36456b")
+            for x in (-1.95, -0.65, 0.65, 1.95):
+                m.slab(u + x, h / 2, -11.0, 0.09, h, 0.14, "36456b")
     elif n == "35":
         m.slab(23, h + 1.49, 8, 6, 3.1, 12, "a2a49e")
         footbridge35(m, h)
@@ -1457,15 +1458,27 @@ def annex(m):
 def terraces(m):
     # Preserve the two ground passages of 919 as the upper wings step back.
     if m.n == "919":
-        from precincts import slender
+        from precincts import entry, flats, frontage
 
-        m.block(m.p.difference(m.cut), -10, 0, "aaa79f")
-        m.facade(m.p.difference(m.cut), 0, 4.62, 1, "shop", "b9b0ac", "c7c1b9")
+        vault = m.p.buffer(0)
         for lo, hi, k in ((4.62, 22.62, 0), (22.62, 29.82, 1), (29.82, 33.42, 2)):
             wing = m.p.intersection(m.rect(-k * 3, -k * 3, 51 - k * 6, 44 - k * 6))
-            slender(m, wing, lo, hi, round((hi - lo) / 3.6), "d4d3ce")
+            flats(m, wing, lo, hi, round((hi - lo) / 3.6), ground=not k)
             m.block(wing.buffer(0.23, join_style=2), hi - 0.07, hi + 0.2, "d2d2ce", "8e918c")
-        m.entry()
+        # web-naver-03: a bowed glass lobby beside the letters of block B.
+        # It keeps clear of the mapped passage; the wall it stands on is inferred.
+        f = frontage(m, 586.4, -371.3, 3.6)
+        bow = geo.Point(f.xy(0, 0)).buffer(1.75, quad_segs=4).difference(vault)
+        m.block(bow, 0, 3.4, "5d747c", underside=False)
+        m.block(bow.buffer(0.12), 3.4, 3.62, "d9d2c4")
+        entry(m, Wall(*f.xy(0, 1.58), f.c, f.s), 1.9, depth=-0.1, sign=False)
+        if not m.lod:
+            for e in edges(bow):
+                if f.s * (e.x - f.x) - f.c * (e.z - f.z) < -0.1:
+                    e.box(m, 0, 1.7, 0.02, 0.07, 3.4, 0.09, "a9aba6")
+            from detail import lettering
+
+            lettering(m, f, "B동", 5.2, 3.98, 0.1, 0.62, "2e3335")
         return
     if m.n == "33":
         wing = m.p.difference(m.rect(17, 10, 22, 8))
@@ -1502,41 +1515,39 @@ def terraces(m):
                 if gable(m, e) or e.w < 4:
                     continue
                 if not i:
-                    e.box(m, e.w / 2, 0.62, 0.17, e.w, 1.24, 0.06, "a39c90")
+                    e.box(m, e.w / 2, 0.62, 0.17, e.w, 1.24, 0.06, "6b675f")
                     continue
                 bays = max(1, round(e.w / BAYS[n][0]))
                 for j in range(bays):
                     y = 3.8 + i * 3.6 - 0.74
                     u = (j + 0.03) * e.w / bays
-                    m.quad(
-                        e.pt(u, y, 0.3),
-                        e.pt(u, y, 1.55),
-                        e.pt(u, y - 2.2, 1.7),
-                        e.pt(u, y - 2.2, 0.3),
-                        "e6e5df",
-                    )
-                    if not m.lod:
+                    # Cast blade as tall as the window, thickened along its outer edge.
+                    if m.lod:
                         m.quad(
-                            e.pt(u + 0.13, y, 0.3),
-                            e.pt(u + 0.13, y, 1.55),
-                            e.pt(u + 0.13, y - 2.2, 1.7),
-                            e.pt(u + 0.13, y - 2.2, 0.3),
+                            e.pt(u, y, 0.3),
+                            e.pt(u, y, 1.8),
+                            e.pt(u, y - 2.45, 1.95),
+                            e.pt(u, y - 2.45, 0.3),
                             "e6e5df",
                         )
+                        continue
+                    a, b = u, u + 0.14
+                    for x in (a, b):
                         m.quad(
-                            e.pt(u, y, 1.55),
-                            e.pt(u + 0.13, y, 1.55),
-                            e.pt(u + 0.13, y - 2.2, 1.7),
-                            e.pt(u, y - 2.2, 1.7),
-                            "d2d1cb",
+                            e.pt(x, y, 0.3),
+                            e.pt(x, y, 1.8),
+                            e.pt(x, y - 2.45, 1.95),
+                            e.pt(x, y - 2.45, 0.3),
+                            "dedcd4",
                         )
-                        m.quad(
-                            e.pt(u, y - 2.2, 0.3),
-                            e.pt(u + 0.13, y - 2.2, 0.3),
-                            e.pt(u + 0.13, y - 2.2, 1.7),
-                            e.pt(u, y - 2.2, 1.7),
-                            "b5b4ae",
-                        )
+                    m.quad(
+                        e.pt(a, y - 2.45, 0.3),
+                        e.pt(b, y - 2.45, 0.3),
+                        e.pt(b, y - 2.45, 1.95),
+                        e.pt(a, y - 2.45, 1.95),
+                        "b5b4ae",
+                    )
+                    m.beam(e.pt(u + 0.07, y, 1.8), e.pt(u + 0.07, y - 2.45, 1.95), 0.26, 0.2, "cfcdc4")
                 e.box(m, e.w / 2, 3.8 + i * 3.6 - 0.62, 0.95, e.w, 0.2, 1.3, "e6e5df")
         m.slab(-36.54, 11.28, 0, 8.81, 0.26, 22.25, "8a9787")
     for e in edges(m.p.simplify(0.6)):
