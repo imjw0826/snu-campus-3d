@@ -176,4 +176,6 @@ def bridge312(m):
         m.block(wing.buffer(0.28, join_style=2), h, h + 0.28, LIME, "939d9a")
     m.slab(-1, 12, -6, 4, 24, 7, "bfc1bf")
     portal(m, 3.7, 14.83, (0, 1), 0, 5.9)
+    # Level landing in front of the doors.
+    m.slab(3.7, -0.6, 16.25, 6.6, 1.2, 2.5, "b9b7ae")
     lettering(m, Wall(*m.axis.xy(-1, -2.4), m.axis.c, m.axis.s), "312", 0, 22.45, 0.15, 0.7, STEEL)

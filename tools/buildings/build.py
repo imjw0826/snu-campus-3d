@@ -540,7 +540,9 @@ class Model(Mesh):
         for key, radius in {
             "11": [("456540230", 3.83)],
             "14": [("456540198", 3.21), ("167982827", 3.21)],
-            "54": [("168003065", 3.16)],
+            # Both walls clear the stair that climbs the slot between 53 and 54.
+            "53": [("460872143", 1.75)],
+            "54": [("168003065", 3.16), ("460872143", 1.75)],
             "135": [("457001563", 3.82)],
             "44-1": [("456934305", 3.52)],
             "52": [("457199080", 3.18)],
@@ -692,6 +694,11 @@ class Model(Mesh):
                     if self.n == "302" and self.rect(-21.6, -24.7, 2.7, 8.85).covers(
                         geo.Point(e.xy(u, -0.48))
                     ):
+                        continue
+                    if self.n == "143" and geo.Point(e.xy(u)).distance(geo.Point(7.5, 3.2)) < 3:
+                        # The service road runs under this bay: stand at both kerbs.
+                        for v in (0.45, e.w - 0.45):
+                            e.box(self, v, (h - 7) / 2, -0.48, 0.66, h + 7, 0.66, self.trim)
                         continue
                     if self.n == "137-1" and geo.Point(e.xy(u)).distance(geo.Point(self.door)) < 4.5:
                         continue  # The corner porch has its own two posts.
@@ -1894,6 +1901,7 @@ def build(m):
     from landmarks import finish
 
     finish(m)
+    side_doors(m)
     if n != "gate":
         accents(m)
     # Where the survey labels a connector inside another footprint, own it
@@ -1954,6 +1962,19 @@ def build(m):
                     e.box(m, i * e.w / round(e.w / 1.4), y + 0.5, 0, 0.065, 1, 0.065, dark)
 
 
+def side_doors(m):
+    """Doors where a mapped footway ends at a wall. No photograph shows them."""
+    from precincts import frontage, postern
+
+    x, z, floor, shell = {
+        "22": (-83, 236.4, 2.1, "dbd8cb"),
+        "34": (-46, 469.3, 2.35, "4c5050"),
+        "35": (-2.7, 429.6, -2.15, "c9c6bd"),
+    }.get(m.n, (0, 0, 0, None))
+    if shell:
+        postern(m, frontage(m, x, z, 4), floor, shell)
+
+
 # Way, owner, destination (None denotes a junction), estimated deck height.
 bridges = [
     ("167983607", "2", "3", 0),
@@ -1963,7 +1984,6 @@ bridges = [
     ("1485386284", "34", "36", 7.5),
     ("1485386285", "43-1", "34", 11.4),
     ("1485386286", "36", "37", 4.1),
-    ("179742152", "35", None, 7.5),
 ]
 
 

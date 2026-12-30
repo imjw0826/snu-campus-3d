@@ -3,13 +3,14 @@ Local x follows the long survey axis unless the recorded box is rotated (30, 35)
 """
 
 import itertools
+from math import pi, sin
 
 import shapely as geo
 from detail import glazing, lettering
 from mesh import Mesh, Wall, color, edges
 
 LIME = "dedcd2"
-STEEL = "474e52"
+STEEL = "4b4e50"
 ROOF = "99988c"
 # span, sill, head, solid fraction per jamb, backing, frame, glazing
 BAYS = {
@@ -185,7 +186,8 @@ def courses(m, p, lo, hi, count):
                 v = "normal"
                 if hi > 10 and k >= count - (2 if n in ("1", "5", "23") else 1) and n in BRICK_HALLS | {"23"}:
                     v = "clerestory"
-                if n == "35" and pos[1] > -8 and y > 3:
+                # The long west side has timber screens south of the footbridge only.
+                if n == "35" and pos[1] > (27 if -e.s < -0.8 else -8) and y > 3:
                     v = "screen"
                 if n == "20" and j % 4 == 2:
                     v = "oriel"
@@ -223,7 +225,7 @@ FRONTS = {
     "30-2": (-6, 3, 4, 0.68, 0.96),
     "35": (-10.8, 12.7, 4, 0, 0.46),
     "50": (-6.5, -29.5, 4.4, 0.48, 0),
-    "54": (2, 25.4, 8.7, 1.26, 2.65),
+    "54": (1.48, 4.3, 7.4, 1.75, 3),
     "66": (15, 19.2, 4.6, 1.08, 2.53),
     "68-1": (27.25, 0, 6.4, 0.31, 3.08),
     "135": (-14.4, 9.6, 4.65, 1.01, 2.1),
@@ -276,6 +278,54 @@ def distant_entry(m, f, width, depth, rise=0, grade=0):
             )
 
 
+def broad_steps(m, f, rise, width, landing, low, tread):
+    """Wide stone flight seated in the ground, treads falling away from the door."""
+    count = round((rise - low) / 0.16)
+    for i in range(count):
+        top = rise - i * (rise - low) / count
+        start, run = (0, landing) if i == 0 else (landing + (i - 1) * tread, tread)
+        f.box(
+            m,
+            0,
+            (top + low) / 2 - 0.45,
+            start + run / 2,
+            width,
+            top - low + 0.9,
+            run,
+            ("a5a49f", "9c9b97")[i % 2],
+        )
+
+
+def music_court(m, f, rise):
+    """54-web-naver-01: arcade and glazed wing beside the court entrance."""
+    lettering(m, f, "SNU MUSIC", -0.3, rise + 3.28, 3.08, 0.3, "e4e6e4")
+    out = 1 + 8 * 0.27
+    for s in (-1, 1):
+        f.box(m, s * 4.6, rise / 2 - 0.35, out / 2, 0.42, rise + 1, out, "a5a49f")
+    f.box(m, 4.35, (rise + 3.1) / 2, 2.35, 0.62, rise + 3.1, 0.62, "5e4a47")
+    for u in (8.6, 14.2):
+        l, r, lo, hi = u - 2.3, u + 2.3, rise + 0.1, rise + 2
+        face(m, f, l, r, lo, hi, 0.04, "3f4a4c")
+        n = 7
+        arc = [(l + 4.6 * i / n, hi + 0.62 * sin(pi * i / n)) for i in range(n + 1)]
+        for (a, y), (b, Y) in itertools.pairwise(arc):
+            m.quad(f.pt(a, hi, 0.04), f.pt(b, hi, 0.04), f.pt(b, Y, 0.04), f.pt(a, y, 0.04), "3f4a4c")
+            m.beam(f.pt(a, y + 0.12, 0.08), f.pt(b, Y + 0.12, 0.08), 0.26, 0.2, "513b33")
+        for v in (-1.15, 0, 1.15):
+            f.box(m, u + v, (lo + hi) / 2 + 0.2, 0.07, 0.07, hi - lo + 0.5, 0.08, "2f3436")
+        f.box(m, u, lo - 0.06, 0.1, 4.8, 0.12, 0.3, "aaa79e")
+    wing = max(
+        (e for e in edges(m.p.simplify(0.23)) if e.w > 14 and abs(e.c * f.c + e.s * f.s) < 0.6),
+        key=lambda e: -geo.Point(e.xy(e.w)).distance(geo.Point(f.xy(0))),
+    )
+    for i in range(3):
+        u = wing.w - 3.2 - i * 3.5
+        face(m, wing, u - 1.5, u + 1.5, 1.9, 4.5, 0.05, "4d8076")
+        for v in (-1.5, 0, 1.5):
+            wing.box(m, u + v, 3.2, 0.08, 0.08, 2.6, 0.1, "33403d")
+        wing.box(m, u, 3.7, 0.08, 3, 0.07, 0.1, "33403d")
+
+
 def lobby(m, f, depth):
     from math import cos, pi, sin
 
@@ -320,7 +370,12 @@ def lobby(m, f, depth):
     f.box(m, width / 2, rise + 1.46, door + 0.075, 0.09, 2.94, 0.145, "a5aaa6")
     for y in (lintel - 0.49, lintel):
         f.box(m, 0, y, door + 0.065, width + 0.15, 0.12, 0.18, "b0b1a7")
-    if rise:
+    if n in ("50", "54"):
+        landing, low = (1.1, -0.3) if n == "50" else (1, 0.3)
+        broad_steps(m, f, rise, width + 2, landing, low, 0.36 if n == "50" else 0.27)
+        if n == "54":
+            music_court(m, f, rise)
+    elif rise:
         steps = max(1, round(rise / 0.16))
         shift = 2.03 if n == "16-1" else 0.39 if n == "66" else 0
         f = Wall(*f.xy(0, -shift), f.c, f.s)
@@ -336,7 +391,7 @@ def lobby(m, f, depth):
                 for j in (0, steps):
                     f.box(m, x, rise * (1 - j / steps) + 0.54, 0.48 + j * 0.338, 0.06, 1, 0.06, STEEL)
     f.box(m, 0, rise - 0.39, (door + 0.53) / 2, width + 0.4, 0.82, 0.64 - door, "aca89e")
-    if rise:
+    if rise and n not in ("50", "54"):
         f = Wall(*f.xy(0, shift), f.c, f.s)
         door -= shift
     if n in ("5", "9"):
@@ -383,7 +438,7 @@ def lobby(m, f, depth):
         )
         lettering(m, f, "66", 0, lintel + 0.78, 2.56, 0.45, STEEL)
     if projection:
-        tint = {"17": "373238", "142": "764b48", "54": "8c9e9e", "68-1": "434a4c"}.get(n, LIME)
+        tint = {"17": "373238", "142": "764b48", "54": "8e9294", "68-1": "434a4c"}.get(n, LIME)
         if n == "68-1":
             for i in range(12):
                 x = -4 + i * 2 / 3
@@ -395,7 +450,7 @@ def lobby(m, f, depth):
                 lintel + 0.26,
                 projection / 2 - 0.1,
                 width + 1.17,
-                0.51 if n in ("10", "21", "17") else 0.24,
+                0.51 if n in ("10", "21", "17", "54") else 0.24,
                 projection + 0.35,
                 tint,
             )
@@ -932,6 +987,7 @@ def stepped(m):
             m.slab(u - 5, 3.38, -11.4, 7, 0.36, 3.31, LIME)
     elif n == "35":
         m.slab(23, h + 1.49, 8, 6, 3.1, 12, "a2a49e")
+        footbridge35(m, h)
     elif n == "68-1":
         for s in (-1, 1):
             f.box(m, s * 7.3, h / 2, 0.47, 2.7, h, 1.68, "d8cbbb")
@@ -943,6 +999,66 @@ def stepped(m):
         for i in range(7):
             f.box(m, 0, 4.31 + i * 2.81, 1.57, 5.87, 0.16, 0.19, STEEL)
     lobby(m, f, depth)
+
+
+def footbridge35(m, h):
+    """35-web-google-02: glazed bay and canopied doors where the footbridge lands."""
+    from precincts import frontage
+
+    f = frontage(m, -10, 402.4, 10)
+    for i in range(5):
+        l = -4.6 + i * 1.84
+        face(m, f, l, l + 1.84, 4, h - 0.1, 0.88, ("8096a0", "879ca6")[i % 2])
+    if m.lod:
+        return
+    for i in range(6):
+        f.box(m, -4.6 + i * 1.84, (h + 4) / 2, 0.92, 0.09, h - 4, 0.12, "c9ccc6")
+    for j in range(9):
+        f.box(m, 0, 4.1 + j * (h - 4.2) / 8, 0.92, 9.2, 0.07, 0.12, "c9ccc6")
+    for s in (-1, 1):
+        f.box(m, s * 4.66, (h + 4) / 2, 0.45, 0.14, h - 4, 0.92, "c9ccc6")
+    floor = 0.75
+    f.box(m, 0, floor + 1.45, 0.45, 4.3, 3, 0.9, "4c5658")
+    glazing(m, f, 3.6, floor, 0.93)
+    for u in (-1.86, 0, 1.86):
+        f.box(m, u, floor + 1.4, 0.95, 0.12, 2.8, 0.14, "c9ccc6")
+    f.box(m, 0, floor + 2.92, 1.75, 5, 0.16, 2.2, "969a98")
+    # Sill block closes the joint to the deck.
+    f.box(m, 0, floor - 0.35, 0.95, 4.3, 0.7, 1.1, "b9b7ae")
+    m.doors.append(f.pt(0, floor, 0.95))
+
+
+def timber_screen(m, f, h):
+    """54-web-naver-01, 02: maroon slats hung over the top floor of the entrance wall."""
+    e = min(
+        (e for e in edges(m.p.simplify(0.23)) if e.c * f.c + e.s * f.s > 0.9),
+        key=lambda e: geo.LineString([e.xy(0), e.xy(e.w)]).distance(geo.Point(f.xy(0))),
+    )
+    lo, hi, pitch = h - 0.45, h + 2.3, 1.72
+    count = int((e.w - 3.4) / pitch)
+    if m.lod:
+        face(m, e, 2.6, 2.6 + count * pitch, lo, hi, 0.3, "45322f")
+        return
+    for y in (lo + 0.18, h + 0.75, hi - 0.3):
+        e.box(m, 2.6 + count * pitch / 2, y, 0.3, count * pitch, 0.07, 0.07, "45322f")
+    for i in range(count + 1):
+        u = 2.6 + i * pitch
+        for v in (-0.15, 0.15):
+            e.box(m, u + v, (lo + hi) / 2, 0.4, 0.27, hi - lo, 0.09, "524040")
+        if i == count:
+            break
+        window = i % 3 != 0
+        if window:
+            face(m, e, u + 0.5, u + 1.22, h + 0.4, h + 1.95, 0.05, "2f3b3f")
+            for v in (0.5, 1.22):
+                e.box(m, u + v, h + 1.17, 0.07, 0.09, 1.6, 0.14, "4b4039")
+            for y in (0.4, 1.17, 1.95):
+                e.box(m, u + 0.86, h + y, 0.07, 0.8, 0.08, 0.14, "4b4039")
+        for j in range(5):
+            v = 0.46 + j * 0.2
+            # Slats stop at the sill where a window looks out.
+            top = h + 0.75 if window and j in (1, 2, 3) else hi - 0.08
+            face(m, e, u + v - 0.045, u + v + 0.045, lo + 0.05, top, 0.38, "524040")
 
 
 def studios(m):
@@ -957,7 +1073,7 @@ def studios(m):
         "52": "584339",
         "52-1": "5f483e",
         "53": "7c6049",
-        "54": "6a5147",
+        "54": "5e4a47",
         "55": "4b3c36",
     }[n]
     p = m.p
@@ -971,6 +1087,18 @@ def studios(m):
         for e in edges(p):
             if e.w > 6:
                 e.box(m, 1.74, 2, -0.32, 0.69, 4.6, 0.66, wall)
+        if n == "52":
+            # The road above stands a storey over the lower floor. Carry the
+            # brick down flush there instead of leaving an open pit.
+            from build import elevation
+
+            banked = []
+            for e in edges(p):
+                x, z = e.xy(e.w / 2, 1.5)
+                if elevation(m.x + x, m.z + z) - m.grade() > 2.7:
+                    banked.append(geo.Polygon([e.xy(0), e.xy(e.w), e.xy(e.w, -2.4), e.xy(0, -2.4)]))
+            base = base.union(geo.union_all(banked).intersection(p)).buffer(0.01, join_style=2)
+            base = base.buffer(-0.01, join_style=2)
     m.block(base, -8, 4.56, wall)
     if n in ("52", "52-1") and not m.lod:
         for e in edges(base):
@@ -1010,20 +1138,11 @@ def studios(m):
                 if i % 2 and n != "54":
                     row(m, e, y, 1.75, [(i + 2, 0.55)], "studio")
     if n == "54":
-        for e in edges(p.simplify(0.23)):
-            if e.w < 9:
-                continue
-            m.quad(
-                e.pt(0, h - 1, 0.72),
-                e.pt(e.w, h - 1, 0.72),
-                e.pt(e.w, h + 2.7, -0.59),
-                e.pt(0, h + 2.7, -0.59),
-                "69414a",
-            )
-            if not m.lod:
-                for i in range(0, int(e.w), 2):
-                    m.beam(e.pt(i, h - 1, 0.81), e.pt(i, h + 2.75, -0.5), 0.14, 0.19, "835058")
-        m.block(p.buffer(-0.59, join_style=2), h, h + 2.68, "674449", ROOF)
+        m.block(p, h, h + 2.68, wall, ROOF)
+        for e in edges(p):
+            if e.w > 1:
+                e.box(m, e.w / 2, h + 2.72, -0.05, e.w + 0.1, 0.12, 0.36, "a5a49f")
+        timber_screen(m, f, h)
     else:
         m.top(p, h, False)
     if n in ("52", "52-1"):
