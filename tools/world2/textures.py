@@ -12,6 +12,4 @@ for S, q in ((512, 80), (1024, 78)):
     cv2.imwrite(O + f'albedo{S}.webp', np.concatenate(A).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, q]); cv2.imwrite(O + f'normal{S}.webp', np.concatenate(B), [cv2.IMWRITE_WEBP_QUALITY, q])
 sky = cv2.imread(T + 'kloofendal_48d_partly_cloudy_puresky.hdr', cv2.IMREAD_UNCHANGED); h = sky.shape[0] // 2; up = sky[:h + 24]
 up = up * 1.0; cv2.imwrite(O + 'sky.webp', np.clip(up / (up + .8), 0, 1) ** (1 / 2.2) * 255, [cv2.IMWRITE_WEBP_QUALITY, 88])
-lv = cv2.imread(REPO + 'dist/assets/look/leaves.webp'); print(lv.shape); c, m = lv[:1024], lv[1024:]
-rgba = np.dstack([c, m[..., 0]]); cv2.imwrite(O + 'leaves.webp', cv2.resize(rgba, (1024, 1024)), [cv2.IMWRITE_WEBP_QUALITY, 86])
 for f in sorted(os.listdir(O)): print(f, os.path.getsize(O + f) // 1024, 'KB')
