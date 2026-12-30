@@ -321,12 +321,21 @@ def haedong32(m):
     m.block(tower.difference(m.cut), -9, 0, "a09f98")
     m.block(tower.difference(m.cut), 0, 5.4, glass)
     m.block(tower, 5.4, 19.4, glass, ROOF)
-    m.block(m.p.intersection(m.rect(13, 3.5, 6, 7)), -9, 5.4, "aaa598")
+    # web-naver-01: open between the columns, on a low plinth; the glazed
+    # lobby keeps close to the tower.
+    m.block(box, -9, 0.06, "aaa598", "b9b7ae")
+    lobby = m.p.intersection(m.rect(8.6, 1.4, 3.4, 8.4))
+    m.block(lobby, 0, 5.4, "5f767c", underside=False)
+    for e in edges(lobby):
+        if e.w > 2 and not m.lod:
+            for i in range(round(e.w / 1.4) + 1):
+                e.box(m, min(e.w - 0.05, i * 1.4 + 0.05), 2.7, 0.04, 0.09, 5.4, 0.12, "aeb4b1")
+            e.box(m, e.w / 2, 2.6, 0.04, e.w, 0.09, 0.12, "aeb4b1")
     m.block(box, 5.4, 5.9, "c9c5b6")
     m.block(box, 5.9, 14.4, "8aa2a8", ROOF)
     m.block(box.buffer(-1.2, join_style=2), 14.4, 15.3, "8aa2a8", ROOF)
-    for x, z in ((9, -3.4), (15.3, -3.4), (15.3, 2), (15.3, 7.4), (9, 7.4)):
-        m.block(geo.Point(m.axis.xy(x, z)).buffer(0.42, quad_segs=3), -9, 5.4, "b7b2a5")
+    for x, z in ((9, -3.4), (15.3, -3.4), (15.3, 2), (15.3, 7.4), (12.1, 7.4), (9, 7.4)):
+        m.block(geo.Point(m.axis.xy(x, z)).buffer(0.42, quad_segs=1 if m.lod else 3), -9, 5.4, "b7b2a5")
     for e in edges(box):
         if e.w < 4:
             continue

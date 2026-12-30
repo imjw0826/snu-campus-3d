@@ -373,22 +373,73 @@ def shutters():
     return a
 
 
+def slat():
+    a, e = Mesh(), Wall(0, 0, 1, 0)
+    a.quad(e.pt(-0.5, 0, 0.715), e.pt(0.5, 0, 0.715), e.pt(0.5, 1, 0.715), e.pt(-0.5, 1, 0.715), "b69b74")
+    for u in (-0.5, 0.5):
+        a.quad(e.pt(u, 0, 0.5), e.pt(u, 0, 0.715), e.pt(u, 1, 0.715), e.pt(u, 1, 0.5), "b69b74")
+    return a
+
+
+def linked_front(m, e, u, v):
+    """039/web-naver-01 and 02: a glazed link over the stair between two wings.
+
+    Returns True for the walls of the front slot and of the court behind it.
+    Which side of the hall this is, and the depths, are estimates.
+    """
+    from elevations import face
+
+    if not (-11 < u < 4.6 and v > 25) or v > 46:
+        return False
+    pane, line = "5b737a", "c9cbc4"
+    solid = u < -10 and v > 40
+    link = abs(v - 40) < 0.1
+    if solid:
+        # Raw concrete with one tall stair light.
+        for k in range(5):
+            face(m, e, e.w * 0.38, e.w * 0.62, 8.3 + 3.89 * k, 11.3 + 3.89 * k, 0.04, pane)
+            if not m.lod:
+                for t in (0.38, 0.5, 0.62):
+                    e.box(m, e.w * t, 9.8 + 3.89 * k, 0.06, 0.07, 3, 0.12, line)
+        return True
+    face(m, e, 0.15, e.w - 0.15, 8.5, 26.3, 0.04, pane)
+    if link:
+        e.box(m, e.w / 2, 7.93, 0.16, e.w, 1.2, 0.32, "a9a598")
+        if not m.lod:
+            lettering(m, e, "ENGINEERING", e.w * 0.52, 8.0, 0.36, 0.62, "9c2a20")
+    for k in range(0, 5, 2 if m.lod else 1):
+        e.box(m, e.w / 2, 8.45 + 3.89 * k, 0.08, e.w, 0.34 if link else 0.2, 0.2, line)
+        if not m.lod:
+            e.box(m, e.w / 2, 9.5 + 3.89 * k, 0.07, e.w, 0.07, 0.12, line)
+    if not m.lod:
+        n = round(e.w / 1.5)
+        for i in range(n + 1):
+            u = min(max(0.05, i * e.w / n), e.w - 0.05)
+            face(m, e, u - 0.04, u + 0.04, 8.45, 26.35, 0.13, line)
+    return True
+
+
 def research(m):
-    p = m.p
+    # The aerial view shows a court behind the front range, so only a narrow
+    # link crosses the stair. The front slot leaves a gap beside each wing.
+    p = m.p.difference(m.rect(-3, 44, 15, 8)).difference(m.rect(-3, 30.5, 15, 10))
+    from elevations import face
+
     foot = (
-        p.buffer(-1.75, join_style=2).difference(m.rect(11, -39, 39, 18)).difference(m.rect(-14, 40, 36, 17))
+        m.p.buffer(-1.75, join_style=2)
+        .difference(m.rect(11, -39, 39, 18))
+        .difference(m.rect(-14, 40, 36, 17))
     )
     m.base(foot, 7.35)
     m.block(p, 7.35, 26.8, "8c887e", "94938c")
     for x in (-22, -8, 7, 23):
         for z in (-43, -35):
             column(m, x, z, 7.6, 0.59)
-    for x in (-25, -16, -7, 2):
-        for z in (34, 44):
-            column(m, x, z, 7.6, 0.59)
+    for x, z in ((-25, 34), (-16, 34), (-25, 44), (-16, 44), (-11.2, 44), (-9.9, 37.6), (2.6, 37.6)):
+        column(m, x, z, 7.6, 0.59)
     # The front deck opens around the stair, which stays under the overhang.
     m.slab(-12, 4.35, 36.4, 34, 0.57, 5.8, "aaa499")
-    for x, w in ((-17.5, 23), (3, 4)):
+    for x, w in ((-19.9, 18.2), (3.2, 3.6)):
         m.slab(x, 4.35, 42.9, w, 0.57, 7.2, "aaa499")
         m.slab(x, 4.73, 45, w, 0.23, 2.7, "738554")
     m.slab(9, 4.28, -38, 42, 0.58, 17, "b5aea2")
@@ -397,7 +448,7 @@ def research(m):
         x, z = e.xy(e.w / 2)
         a = m.axis
         u, v = (x - a.x) * a.c + (z - a.z) * a.s, (z - a.z) * a.c - (x - a.x) * a.s
-        if e.w < 3:
+        if e.w < 3 or linked_front(m, e, u, v):
             continue
         if (u > 26 and v < -30) or (u < -26 and v > 30) or (abs(v) > 43 and e.w < 18):
             e.box(m, e.w / 2, 17.05, 0.23, e.w, 19.4, 0.55, "98744d")
@@ -405,7 +456,7 @@ def research(m):
                 lettering(m, e, "39", e.w / 2, 24.25, 0.93, 1.66, IVORY)
             if not m.lod:
                 for j in range(round(e.w / 0.23)):
-                    e.box(m, 0.115 + j * 0.23, 17.05, 0.61, 0.095, 19.4, 0.21, "b69b74")
+                    m.instance("slat", slat, e, 0.115 + j * 0.23, 7.35, 0, 0.095, 19.4)
             for y in (7.55, 26.65):
                 e.box(m, e.w / 2, y, 0.63, e.w + 0.82, 0.58, 1.4, IVORY)
             for j in (0, e.w):
@@ -426,7 +477,8 @@ def research(m):
                 )
             if outside:
                 for j in range(bays):
-                    e.box(m, (j + 0.32) * w, 17, 0.35, w * 0.35, 19.3, 0.42, "aa8659")
+                    u = (j + 0.32) * w
+                    face(m, e, u - w * 0.175, u + w * 0.175, 7.35, 26.65, 0.56, "aa8659")
             continue
         for k in range(5):
             y = 7.35 + 3.89 * k
@@ -1155,7 +1207,9 @@ def finish(m):
                 m.slab(x, 4.37, -10.77, 0.1, 2.66, 0.15, IVORY)
         else:
             # Set back between the piers: the road runs right along this face.
-            stairs(m, -2.5, 48.3, 6.8, 4.63, -9)
+            stairs(m, -4, 48.3, 10.4, 4.63, -9)
+            for x in (-9.3, 1.3):
+                m.span((x, 0.2, 48.3), (x, 4.83, 39.3), 1.1, 0.24, "aaa499")
             m.doors.append(m.axis.pt(-2.5, 4.63, 32.1))
             m.slab(-2.5, 6, 31.7, 9, 2.8, 0.43, GLASS)
             m.slab(-2.5, 4.5, 32.3, 7, 0.27, 3.5, "d4c9b5")

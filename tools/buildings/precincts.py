@@ -647,6 +647,7 @@ def student(m):
         f.box(m, 0, 1.67, -0.81, 4.46, 3.44, 1.77, "516066")
     entry(m, f, 3.25, depth=-0.17 if arcade else 0.07, grade=grade, sign=n != "915")
     if n == "915":
+        deck915(m)
         lettering(m, f, n, 0, 3.32, 1.74, 0.26, "343536")
     f.box(m, 0, 3.32 + grade, 0.69, 5.12, 0.31, 1.98, IVORY)
 
@@ -899,18 +900,95 @@ def refit(m):
     return True
 
 
+def garden_stair(m):
+    """049/web-google-01: two flights round a stepped planter climb between the wings.
+
+    The axis runs from the centre of the seats through the gap. Lengths estimated.
+    """
+    run = Wall(193 - m.x, -377.4 - m.z, 0.7634, 0.6459)
+    across = Wall(run.x, run.z, -run.s, run.c)
+    if m.lod:
+        for u in (-2.05, 0, 2.05):
+            a, b = Wall(*run.xy(7), across.c, across.s), Wall(*run.xy(21), across.c, across.s)
+            up = 0.8 if u == 0 else 0
+            m.beam(a.pt(u, up - 0.4), b.pt(u, up + 5.7), 0.8, 2, "4f6340" if up else "a5a49f")
+        return
+    count = 30
+    for i in range(count):
+        s, t = 7 + (i + 0.5) * 14 / count, 14 / count
+        top = (i + 1) * 6.1 / count
+        x, z = run.xy(s)
+        step = Wall(x, z, across.c, across.s)
+        for u in (-2.05, 2.05):
+            step.box(m, u, top - 0.45, 0, 2.1, 0.9, t + 0.01, "a5a49f" if i % 2 else "9c9b97")
+    for k in range(5):
+        x, z = run.xy(8.5 + k * 2.7)
+        bed = Wall(x, z, across.c, across.s)
+        top = 1.15 + k * 1.18
+        bed.box(m, 0, top - 0.8, 0, 2, 1.6, 2.7, "b5b3ab")
+        bed.box(m, 0, top + 0.05, 0, 1.64, 0.14, 2.3, "4f6340")
+
+
+def deck915(m):
+    """916/web-naver-02 and 917/web-naver-02: the curved deck runs on to the road
+    beside 915, with a glazed shop and columns under it.
+
+    Its west edge meets the terrain deck at 87.60; the datum here is 85.22.
+    Plan and depth are estimates.
+    """
+    court, top = -0.92, 2.38
+    front = [(486.15, -593.8), (489.5, -592.2), (493, -590.9), (497, -589.8), (502.2, -588.8)]
+    back = [(500.8, -583.1), (492, -585.2), (488.35, -587.4)]
+    deck = geo.Polygon([(x - m.x, z - m.z) for x, z in front + back])
+    inner = deck.intersection(
+        geo.Polygon(
+            [(x - m.x, z - m.z + 1.7) for x, z in front] + [(500 - m.x, -570 - m.z), (486 - m.x, -570 - m.z)]
+        )
+    ).intersection(geo.box(480 - m.x, -600 - m.z, 500.2 - m.x, -570 - m.z))
+    m.block(deck, court - 7, court, "8f8d86", "b1afa7")
+    m.block(inner, court, top - 0.5, "8f8a80", underside=False)
+    m.block(deck, top - 0.5, top, "77756f", "82807a")
+    dark = "3b3c3a"
+    for e in edges(deck):
+        a, b = e.xy(0), e.xy(e.w)
+        west = {round(p[0] + m.x, 1) for p in (a, b)} <= {486.1, 486.2, 488.3, 488.4}
+        if west or (m.lod and e.xy(e.w / 2)[1] + m.z > -586):
+            continue  # open to the terrain deck
+        e.box(m, e.w / 2, top - 0.24, 0.02, e.w + 0.04, 1.04, 0.28, dark)
+        if m.lod:
+            continue
+        for y in (0.68, 1.1):
+            e.box(m, e.w / 2, top + y, -0.05, e.w, 0.05, 0.05, "464846")
+        n = max(1, round(e.w / 1.6))
+        for i in range(n):
+            e.box(m, (i + 0.5) * e.w / n, top + 0.68, -0.05, 0.05, 0.86, 0.05, "464846")
+    for e in edges(inner):
+        mid = e.xy(e.w / 2)[1] + m.z
+        if e.w < 1 or mid > -586.4:
+            continue
+        face(m, e, 0.05, e.w - 0.05, court + 0.1, top - 0.62, 0.03, "4d6067")
+        if not m.lod:
+            for i in range(round(e.w / 1.5) + 1):
+                e.box(m, min(e.w, i * 1.5), (court + top - 0.5) / 2, 0.06, 0.08, 2.8, 0.12, "c4c7c2")
+    if m.lod:
+        return
+    for x, z in ((489.8, -591.5), (493.4, -590.2), (497.4, -589.2), (501.4, -588.2), (500.6, -584.2)):
+        m.block(geo.Point(x - m.x, z - m.z).buffer(0.24, quad_segs=2), court, top - 0.5, "a9a69c")
+
+
 def research(m):
     n = m.n
     if n == "49":
         # Cut all floors at the narrow reentrant corner. The old mitred
         # parapet spanned the gap by the stage, above the exposed stair.
-        throat = geo.LineString([(193 - m.x, -378 - m.z), (206 - m.x, -367 - m.z)]).buffer(2.55, cap_style=3)
+        throat = geo.LineString([(193 - m.x, -378 - m.z), (206 - m.x, -367 - m.z)]).buffer(3.2, cap_style=3)
         p = m.p.difference(throat)
         m.base(p, 4, 1.22, True)
         skin(m, p, 4, 11.7, 2, "d2cfc6", "sand", 4.05)
         skin(m, p, 11.7, 18.6, 2, "bfc5c4", "glass", 2.17)
         m.block(p.buffer(0.22, join_style=3), 18.6, 19.1, "d6d5cf", "82947e")
         entry(m, frontage(m, 194, -392, 5, p), 4, depth=0.8)
+        garden_stair(m)
     elif n == "101":
         tower = m.rect(-18, 10, 8.5, 13.5)
         body = m.p.difference(m.rect(-18, 9, 15, 19))

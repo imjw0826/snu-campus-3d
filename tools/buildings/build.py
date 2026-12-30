@@ -1049,18 +1049,13 @@ def museum(m):
     m.door = m.axis.xy(-8, 0)
     # Keep the shared grade anchor, point the lifted end toward the southern plaza.
     m.axis = Wall(m.axis.x, m.axis.z, -m.axis.c, -m.axis.s)
+    # web-google-01: plain slabs under the lifted end; the lawn squares of
+    # web-google-04 lie further out on the plaza.
+    m.slab(-20.4, 0.028, 0, 23.4, 0.226, 23.4, "c6c4b9")
     if not m.lod:
-        for i in range(13):
-            for j in range(13):
-                m.slab(
-                    -32 + i * 1.8,
-                    0.028,
-                    -10.8 + j * 1.8,
-                    1.77,
-                    0.226,
-                    1.77,
-                    "9aa882" if i % 3 == 1 and j % 3 == 1 else "c6c4b9",
-                )
+        for i in range(1, 7):
+            m.slab(-32 + i * 3.34, 0.143, 0, 0.05, 0.01, 23.4, "a5a399")
+            m.slab(-20.4, 0.143, -11.7 + i * 3.34, 23.4, 0.01, 0.05, "a5a399")
     core = m.rect(11, 0, 38, 18.6)
     m.base(core, 7)
     m.slab(-8, 2.23, -4.2, 1, 4.46, 9, white)
@@ -1079,7 +1074,7 @@ def museum(m):
             for i in range(k):
                 a, b = x + i * w, x + (i + 1) * w
                 under = max(y + (Y - y) * i / k, y + (Y - y) * (i + 1) / k)
-                bands = [(14.6, 19.8)] + ([(under + 0.3, 8.2)] if under < 5.5 else [])
+                bands = [(14.35, 19.6)] + ([(under + 0.5, 13.85)] if under < 11 else [])
                 for lo, hi in bands:
                     (p, q) = ((a, lo), (b, hi)) if i % 2 else ((a, hi), (b, lo))
                     wide = 0.27 * hypot(w, hi - lo) / w
@@ -1092,7 +1087,7 @@ def museum(m):
                     )
                 foot = y + (Y - y) * i / k
                 m.slab(a, (foot + 19.9) / 2, z + s * 0.02, 0.24, 19.9 - foot, 0.05, BRACE)
-            for h in (4.6, 8.3, 11.4, 14.5, 17.2):
+            for h in (4.6, 8.3, 14.1, 19.75):
                 l = x if y <= h else x + (y - h) / (y - Y) * (X - x)
                 if l < X - 1:
                     m.slab((l + X) / 2, h, z + s * 0.03, X - l, 0.13, 0.1, "b9c4bf")
@@ -1119,30 +1114,40 @@ def museum(m):
                         0.1,
                         "c9d2ce",
                     )
-    for s in (-1, 1):
-        x = s * 30
-        h = 8.6 if s == -1 else 0.15
-        m.quad(pt(x, h, -12), pt(x, h, 12), pt(x, 20, 12), pt(x, 20, -12), SHEER)
-        for y in (h + 0.15, 4.6, 8.3, 11.4, 14.5, 17.2, 19.85):
-            if y > h:
-                m.slab(x + s * 0.04, y, 0, 0.1, 0.13 if h + 1 < y < 19 else 0.3, 24, "b9c4bf")
-        for j in range(5):
-            z = -12 + j * 6
-            m.slab(x + s * 0.02, (20 + h) / 2, z, 0.05, 20 - h, 0.24, BRACE)
-            for y, Y in ((14.6, 19.8), (h + 0.4, 8.2)):
-                if j == 4 or Y - y < 2:
-                    continue
-                for a, b in ((0, 3), (3, 6)):
-                    v, V = (Y, y) if a else (y, Y)
-                    m.quad(
-                        pt(x + s * 0.03, v - 0.5, z + a),
-                        pt(x + s * 0.03, V - 0.5, z + b),
-                        pt(x + s * 0.03, V + 0.1, z + b),
-                        pt(x + s * 0.03, v + 0.1, z + a),
-                        BRACE,
-                    )
-    m.slab(-30.36, 14.93, -10.66, 0.8, 1.64, 2.64, "526970")
-    m.slab(-30.65, 15.86, -10.66, 0.94, 0.18, 2.94, white)
+    # The low north end keeps flush glass. At the lifted south end the frame
+    # stands clear of darker glass in two tiers (web-google-01, 04).
+    m.quad(pt(30, 0.15, -12), pt(30, 0.15, 12), pt(30, 20, 12), pt(30, 20, -12), SHEER)
+    for y in (0.3, 8.3, 19.85) if m.lod else (0.3, 4.6, 8.3, 11.4, 14.5, 17.2, 19.85):
+        m.slab(30.04, y, 0, 0.1, 0.13 if 1 < y < 19 else 0.3, 24, "b9c4bf")
+    for j in range(0, 5, 2 if m.lod else 1):
+        m.slab(30.02, 10.07, -12 + j * 6, 0.05, 19.85, 0.24, BRACE)
+    foot, mid, head, back = 8.95, 14.1, 19.75, -29.35
+    m.quad(pt(back, 8.7, -11.8), pt(back, 8.7, 11.8), pt(back, 20, 11.8), pt(back, 20, -11.8), "65706d")
+    for y, h in ((foot, 0.5), (mid, 0.42), (head, 0.5)):
+        m.slab(-29.75, y, 0, 0.6, h, 24.1, "a9b3ae")
+    for j in range(7):
+        z = -11.85 + j * 3.95
+        m.slab(-29.75, (foot + head) / 2, z, 0.56, head - foot, 0.34, "a9b3ae")
+        if j == 6:
+            continue
+        for lo, hi in ((foot + 0.3, mid - 0.25), (mid + 0.25, head - 0.3)):
+            a, b = (hi, lo) if j % 2 == 0 else (lo, hi)
+            m.span((-29.7, a, z + 0.3), (-29.7, b, z + 3.65), 0.42, 0.42, "a9b3ae")
+        if not m.lod:
+            for i in range(1, 6):
+                m.slab(back - 0.03, (foot + head) / 2, z + i * 3.95 / 6, 0.05, head - foot, 0.05, "76817d")
+    # A slanting window opens towards the corner at the right of the front.
+    view = ((9.0, 15.1), (11.75, 15.5), (11.75, 17.4), (9.0, 16.3))
+    m.quad(*(pt(-30.12, y, z) for z, y in view), "4c6470")
+    for (z, y), (Z, Y) in () if m.lod else itertools.pairwise((*view, view[0])):
+        m.span((-30.1, y, z), (-30.1, Y, Z), 0.2, 0.24, white)
+    # Skylights, placed from the aerial view.
+    for ring in (
+        [(-203.6, -720.4), (-196.6, -717.2), (-198.8, -711.2), (-205.6, -714.2)],
+        [(-188.2, -692.2), (-178.0, -702.4), (-176.6, -695.6), (-186.0, -690.4)],
+    ):
+        light = geo.Polygon([(x - m.x, z - m.z) for x, z in ring]).intersection(m.rect(0, 0, 59, 23))
+        m.block(light, 20.37, 20.6, "9aa29e", "5a706f")
     for z in (-7, 7):
         m.slab(-8.2, 2, z, 0.48, 4.2, 2.5, white)
 
