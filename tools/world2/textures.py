@@ -2,7 +2,7 @@
 from common import *
 import cv2
 T = W + 'tex/'; O = OUT + 'tex/'; os.makedirs(O, exist_ok=True)
-NAMES = ['asphalt_04', 'concrete_pavement_02', 'granite_tile_04', 'herringbone_pavement', 'pavement_05', 'leafy_grass', 'forest_leaves_03', 'gravelly_sand', 'japanese_stone_wall', 'concrete_wall_008', 'gravel_stones']
+NAMES = ['asphalt_04', 'concrete_pavement_02', 'granite_tile_04', 'herringbone_pavement', 'pavement_05', 'leafy_grass', 'forest_leaves_03', 'gravelly_sand', 'japanese_stone_wall', 'concrete_wall_008', 'gravel_stones', 'aerial_asphalt_01', 'brick_pavement_03', 'rock_face_03']
 for S, q in ((512, 80), (1024, 78)):
     A, B = [], []
     for n in NAMES:

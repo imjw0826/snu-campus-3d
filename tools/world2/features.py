@@ -14,7 +14,7 @@ G = np.load(W + 'ground.npz')['G']; GS = 1.25; dem = np.load(W + 'dem.npz'); H0 
 for f_ in ('observed.py', 'observed_surface.py'): exec(open(os.path.dirname(os.path.abspath(__file__)) + '/' + f_).read().replace('WIDTH.update({', 'WIDTH = dict({'))
 def gf(x, z): r = map_coordinates(G, [(np.atleast_1d(z).astype(float) - Z0) / GS, (np.atleast_1d(x).astype(float) - X0) / GS], order=1, mode='nearest'); return r if np.ndim(x) else float(r[0])
 b0 = lambda x, z: map_coordinates(H0, [(np.asarray(z, float) - float(dem['z0'])) / 2.5, (np.asarray(x, float) - float(dem['x0'])) / 2.5], order=1, mode='nearest')
-for n in ['white', 'yellow', 'metal', 'dark', 'deck', 'wood_deck', 'lamp', 'far', 'fartown', 'green', 'redpave', 'guard', 'darkstone', 'rock', 'canopy', 'greystone']: code.setdefault(n, len(code))
+for n in ['white', 'yellow', 'metal', 'dark', 'deck', 'wood_deck', 'lamp', 'far', 'fartown', 'green', 'redpave', 'guard', 'darkstone', 'rock', 'canopy', 'greystone', 'fin', 'glass', 'shutter']: code.setdefault(n, len(code))
 P3, C3, N3 = [], [], []   # 삼각형 묶음: 꼭짓점, 재질, 법선(없으면 면에서)
 def tri3(a, c, n=None):
     a = np.asarray(a, float).reshape(-1, 3, 3); P3.append(a); C3.append(np.full(len(a), c)); nn = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-12)[:, None]; N3.append(np.repeat(nn[:, None], 3, 1) if n is None else np.asarray(n, float).reshape(-1, 3, 3))
@@ -87,7 +87,7 @@ for wi, w in enumerate(cars):
         o = [v for v in cars if v['id'] in deg[q] and v['id'] != w['id'] and q in v['nodes'][1:-1] or (v['id'] in deg[q] and v['id'] != w['id'] and len(deg[q]) > 2)]
         if o: p = net['pts'][w['s'][0]] if q == w['nodes'][0] else net['pts'][w['s'][-1]] if q == w['nodes'][-1] else w['p'][w['nodes'].index(q)]; cut.append(Point(p).buffer(max(v['w'] for v in o) / 2 + 2.2))
         if q in w['nodes'][1:-1] and any(v['id'] != w['id'] and v['id'] in deg[q] for v in cars): v_ = max(v['w'] for v in cars if v['id'] in deg[q] and v['id'] != w['id']); cut.append(Point(w['p'][w['nodes'].index(q)]).buffer(v_ / 2 + 2.2))
-    cut = unary_union(cut); n = max(n, 2 if not one else 1)
+    cut = unary_union(cut); n = max(n, 2 if not one else 1); bay = w['id'] in BAYS
     off = lambda o: L.offset_curve(o) if abs(o) > .01 else L
     def dash(g, on, gap):
         out = []
@@ -96,9 +96,14 @@ for wi, w in enumerate(cars):
             while s < q.length: out.append(shapely.ops.substring(q, s, min(q.length, s + on))); s += on + gap
         return out
     if not one:
-        for o in (-.13, .13): lines['yellow'].append(off(o).difference(cut).buffer(.06, cap_style='flat'))
+        for o in ((0,) if bay else (-.13, .13)): lines['yellow'].append(off(o).difference(cut).buffer(.075 if bay else .06, cap_style='flat'))
     lw = (w['w'] - .7) / n
-    for i in range(1, n):
+    if bay:  # 차로 바깥은 주차·정차 칸
+        for s in (-1, 1):
+            g_ = off(s * 3.9).difference(cut); lines['white'] += [q.buffer(.055, cap_style='flat') for q in getattr(g_, 'geoms', [g_]) if q.length > 1]
+            for q in getattr(g_, 'geoms', [g_]):
+                for t_ in np.arange(.4, q.length, 6.0): a_, b_ = q.interpolate(t_), q.interpolate(min(q.length, t_ + .2)); c_ = np.array([a_.x, a_.y]); e_ = L.interpolate(L.project(a_)); d_ = c_ - (e_.x, e_.y); d_ /= np.hypot(*d_) + 1e-9; lines['white'].append(LineString([c_, c_ + d_ * 2.2]).buffer(.05, cap_style='flat'))
+    for i in range(1, n if not bay else 1):
         if not one and i == n / 2: continue
         lines['white'] += [q.buffer(.06, cap_style='flat') for q in dash(off(-w['w'] / 2 + .35 + i * lw).difference(cut), 3, 4) if q.length > .5]
     ex = road.boundary
@@ -254,6 +259,7 @@ for ids in MERGED:
     for s_ in np.arange(14, LL.length - 9, 15):  # 교각 두 기둥씩
         q = LL.interpolate(s_); i = min(len(p) - 1, int(np.searchsorted(ss, s_))); yy = float(np.interp(s_, ss, h)) - 1.4
         for o in (-3, 3): x, z = q.x + n[i][0] * o, q.y + n[i][1] * o; tube((x, gf(x, z) - .6, z), (x, yy, z), .55, .55, dk, 14)
+exec(open(os.path.dirname(os.path.abspath(__file__)) + '/placed.py').read())
 DECKS = unary_union(DECK)
 # ---- 차단봉, 공사장 울타리, 풍산마당 지붕, 테라스 화단 ----
 for x, z in LD['bollard']: y = gf(x, z); tube((x, y - .2, z), (x, y + .82, z), .075, .075, code['dark'], 10); tube((x, y + .6, z), (x, y + .72, z), .08, .08, code['white'], 10); tube((x, y + .82, z), (x, y + .84, z), .075, .02, code['dark'], 10)
@@ -342,7 +348,7 @@ if st:
         if i in dead or XB.contains(Point(st[i, :2])): continue
         keep.append(i); dead.update(tr.query_ball_point(st[i, :2], 5.5))
     st = st[keep]; d, _ = cKDTree(st[:, :2]).query(T[0][:, :2]); T = [T[0][d > 4.5], st]
-T = [t_[~shapely.contains_xy(clear, t_[:, 0], t_[:, 1])] for t_ in T]; T = np.concatenate(T + [np.array([[-326., -746.5, 6.5, 2]] + [(x_, z_, h_, 0 if i_ % 3 else 3) for i_, (x_, z_, h_) in enumerate(TREES) if not (LY['stair'].buffer(.8).contains(Point(x_, z_)) or LY['ped'].buffer(.5).contains(Point(x_, z_)))])]); T = np.c_[T[:, 0], gf(T[:, 0], T[:, 1]) - .12, T[:, 1], T[:, 2], T[:, 3]]
+T = [t_[~shapely.contains_xy(clear, t_[:, 0], t_[:, 1])] for t_ in T]; T = np.concatenate(T + [np.array([[-326., -746.5, 6.5, 2]] + [(x_, z_, h_, k_[0] if k_ else 0 if i_ % 3 else 3) for i_, (x_, z_, h_, *k_) in enumerate(TREES + [(*q_, 2) for q_ in PINES]) if not (LY['stair'].buffer(.8).contains(Point(x_, z_)) or LY['ped'].buffer(.5).contains(Point(x_, z_)))])]); T = np.c_[T[:, 0], gf(T[:, 0], T[:, 1]) - .12, T[:, 1], T[:, 2], T[:, 3]]
 # 관목: 길가와 건물 앞 화단
 gx, gz = np.meshgrid(np.arange(X0, X1, 1.7), np.arange(Z0, Z1, 1.7)); x = (gx + rng.uniform(-.4, .4, gx.shape)).ravel(); z = (gz + rng.uniform(-.4, .4, gx.shape)).ravel(); nearc = unary_union([LY[k] for k in ('road', 'side', 'ped', 'foot', 'stair')]).buffer(2.4); nearb = LD['solid'].buffer(3.2); zone = unary_union([nearc, nearb]).difference(unary_union([block.buffer(.55), LY['paved'], LY['trail'].buffer(1), LD['solid'].buffer(.7), unary_union(LD['walls']).buffer(1.6)])); shapely.prepare(zone); SLP = np.hypot(*np.gradient(G, GS))
 from scipy.ndimage import zoom
@@ -352,7 +358,8 @@ for a, l in PONDS:
         q = np.array(q); m_ = RNG.integers(5, 9); a_, b_ = RNG.uniform(.08, .92, m_), RNG.uniform(.15, .85, m_); p = q[0] + (q[1] - q[0]) * a_[:, None] + (q[3] - q[0]) * b_[:, None]; SH = np.concatenate([SH, np.c_[p[:, 0], np.full(m_, y - .04), p[:, 1], RNG.uniform(.6, 1.05, m_), np.full(m_, 4)]])
     bank = a.buffer(4.6).difference(a.buffer(.9)).difference(unary_union([block.buffer(.5), solidp.buffer(.8)])); b_ = bank.bounds; x, z = RNG.uniform(b_[0], b_[2], 900), RNG.uniform(b_[1], b_[3], 900); k = shapely.contains_xy(bank, x, z) & (map_coordinates(nn, [(z - Z0) / 5, (x - X0) / 5], order=1, mode='wrap') > -.35); x, z = x[k][:210], z[k][:210]; SH = np.concatenate([SH, np.c_[x, gf(x, z) - .1, z, RNG.uniform(.6, 1.5, len(x)), np.full(len(x), 4)]])
     pq = np.array([(-10.2, -93.5, 6.5), (-3.2, -66.6, 6), (33.5, -72.5, 7), (12.6, -87.6, 6)]); T = np.concatenate([T, np.c_[pq[:, 0], gf(pq[:, 0], pq[:, 1]) - .12, pq[:, 1], pq[:, 2], np.full(len(pq), 2)]])
-log('trees', len(T), collections.Counter(T[:, 4]), 'shrubs', len(SH)); SH = SH[~shapely.contains_xy(clear, SH[:, 0], SH[:, 1])]; T = np.concatenate([T, SH])
+log('trees', len(T), collections.Counter(T[:, 4]), 'shrubs', len(SH)); SH = SH[~shapely.contains_xy(clear, SH[:, 0], SH[:, 1])]; 
+HT_ = cKDTree(HEDGE_T[:, [0, 2]]); SH = SH[HT_.query(SH[:, [0, 2]])[0] > 1.0]; T = np.concatenate([T, SH, HEDGE_T])
 # ---- 원경 지형 ----
 from PIL import Image
 import urllib.request

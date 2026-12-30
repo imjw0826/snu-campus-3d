@@ -39,6 +39,7 @@ for n, b in enumerate(net['buildings']):
     else: q = nearest_points(p.exterior, cor)[0]; e = (q.x, q.y)
     ring = np.array(p.exterior.coords)[:-1]; q = p.exterior.interpolate(p.exterior.project(Point(e))); d = np.array([q.x - cen.x, q.y - cen.y]); out = p.buffer(1.6).exterior; o = out.interpolate(out.project(q)); y = float(gf(o.x, o.y)[0])
     if b['id'] in LEVEL: y = LEVEL[b['id']][0]
+    y = DATUM.get(b['id'], y)
     per = p.buffer(1.4).exterior; gy = gf(*np.array([per.interpolate(s).coords[0] for s in np.arange(0, per.length, 2)]).T)
     head['buildings'].append(dict(id=b['id'], name=b['name'], number=b['number'], parent=b['parent'], h=round(b['h'], 1), y=round(y, 2), c=[round(cen.x, 2), round(cen.y, 2)], e=[round(e[0], 2), round(e[1], 2)], g=[round(float(gy.min()), 1), round(float(gy.max()), 1)], ring=[[round(float(a), 2), round(float(q), 2)] for a, q in ring], file=man[b['id']]['file'] if b['id'] in man else None))
     if b['id'] not in man: continue
@@ -64,7 +65,7 @@ for n, b in enumerate(net['buildings']):
                 y1 = cutw[-1][1]; top = g1 + .4 if y1 - g1 > 1.35 else y1 + .12; of = min(1.0, max(0., float(di[near].max())) + .3) if di[near].max() > -.5 else float(di[near].max()) + .3; A, B = u + un * s0 + nn_ * of, u + un * s1 + nn_ * of; A0, B0 = A - nn_ * .5, B - nn_ * .5; lo_ = g0 - .6; nskirt += 1
                 for q_, n3 in (((A, B, lo_, top), (nn_[0], 0, nn_[1])), ((A0, A, lo_, top), (-un[0], 0, -un[1])), ((B, B0, lo_, top), (un[0], 0, un[1]))): f, g_, l0, t0 = q_; PT += [(f[0], l0, f[1]), (g_[0], l0, g_[1]), (g_[0], t0, g_[1]), (f[0], l0, f[1]), (g_[0], t0, g_[1]), (f[0], t0, f[1])]; NT += [n3] * 6; CT_ += [code['deck']] * 6; AT += [.9] * 6; KT += [n] * 6
                 PT += [(A0[0], top, A0[1]), (A[0], top, A[1]), (B[0], top, B[1]), (A0[0], top, A0[1]), (B[0], top, B[1]), (B0[0], top, B0[1])]; NT += [(0, 1, 0)] * 6; CT_ += [code['deck']] * 6; AT += [1.] * 6; KT += [n] * 6
-    if gy.min() < y - 2.3 and (b['id'] not in LEVEL or b['number'] == '220') and str(b['number']) not in ('30', '55', '57-1', '221', '85', '502', '37', '300', '301', '149', '67') and (b['number'] == '220' or b['id'] not in {q[1] for q in LD['passages']}):  # 한 층 가까이 드러난 기단에는 창을 낸다(추정). 모형에 아래층이 있는 동은 뺀다
+    if gy.min() < y - 2.3 and (b['id'] not in LEVEL or b['number'] == '220') and str(b['number']) not in ('30', '55', '57-1', '221', '85', '502', '37', '300', '301', '149', '67', '303') and (b['number'] == '220' or b['id'] not in {q[1] for q in LD['passages']}):  # 한 층 가까이 드러난 기단에는 창을 낸다(추정). 모형에 아래층이 있는 동은 뺀다
         a = np.array(shapely.geometry.polygon.orient(p, 1).exterior.coords)
         for u, v in zip(a, a[1:]):
             l = np.hypot(*(v - u))
@@ -189,7 +190,7 @@ head['solid'] = [[np.round(np.array(g.coords), 2).tolist() for g in [q.exterior]
 head['passages'] = [dict(way=a, id=b, line=np.round(np.array(l), 2).tolist(), w=round(w, 2), type=t) for a, b, l, w, t in LD['passages']]
 _s = lambda t: any(t[1] + .35 < h < t[1] + t[3] + .3 for dx in (-.35 * t[3], 0, .35 * t[3]) for dz in (-.35 * t[3], 0, .35 * t[3]) for h in FL.get((int((t[2] + dz - Z0) / .25), int((t[0] + dx - X0) / .25)), ()))  # 계단이나 마루를 뚫고 나온 관목
 KS = np.array(ks); OF = np.r_[0, np.cumsum(ca.astype(int))]; HH = np.cumsum(ha) / 100; FL = {tuple(q): HH[OF[i]:OF[i + 1]] for i, q in enumerate(KS.tolist())}
-bad_ = np.array([t[4] == 4 and _s(t) for t in T]); print('shrubs through stairs', bad_.sum()); T = T[~bad_]; k = np.floor((T[:, 2] + 7280) / 280).astype(int) * 1000 + np.floor((T[:, 0] + 7280) / 280).astype(int); rng = np.random.default_rng(3); o = np.lexsort((rng.random(len(T)), T[:, 4] > 3.5, k)); T, k = T[o], k[o]; head['trees'] = []
+bad_ = np.array([int(t[4]) & 7 in (4, 5) and _s(t) for t in T]); print('shrubs through stairs', bad_.sum()); T = T[~bad_]; k = np.floor((T[:, 2] + 7280) / 280).astype(int) * 1000 + np.floor((T[:, 0] + 7280) / 280).astype(int); rng = np.random.default_rng(3); o = np.lexsort((rng.random(len(T)), T[:, 4] > 3.5, k)); T, k = T[o], k[o]; head['trees'] = []
 cut = np.flatnonzero(np.diff(k)) + 1
 for s, e in zip(np.r_[0, cut], np.r_[cut, len(k)]):
     t = T[s:e]; o = np.floor(t[:, :3].min(0)); a = np.zeros((e - s, 4), '<u2'); a[:, :3] = np.round((t[:, :3] - o) / .005); b = a.view('u1').reshape(-1, 8); b[:, 6] = np.clip(np.round(t[:, 3] * 12), 1, 255); b[:, 7] = t[:, 4]; at = blob.tell(); blob.write(b.tobytes()); head['trees'].append(dict(o=o.tolist(), n=int(e - s), sh=int((t[:, 4] > 3.5).sum()), at=at, max=float((t[:, 1] + t[:, 3]).max())))

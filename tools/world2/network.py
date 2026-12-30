@@ -18,7 +18,7 @@ def lanes(t):
     except ValueError: return 0
 WIDTH = {}  # 사진·항공사진을 눈으로 보고 고친 폭: way id → m
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/observed.py').read())
-BLD = [b for b in BLD if b['id'] not in OPEN | SAME]; TOP = [b for b in BLD if not b['parent']]
+BLD = [b for b in BLD if b['id'] not in OPEN | SAME] + [dict(id=b['id'], number=b['number'], name=b['name'], parent=None, h=b['h'], poly=unary_union([Polygon(q) for q in b['parts']]).buffer(.01)) for b in NEW]; TOP = [b for b in BLD if not b['parent']]
 def width(e):
     t = e['tags']; h = t['highway']; n = lanes(t)
     if e['id'] in RETYPE: return RETYPE[e['id']][1]
