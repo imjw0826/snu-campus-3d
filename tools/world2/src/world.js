@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeshoptDecoder as D } from 'three/addons/libs/meshopt_decoder.module.js';
+import { unplanes, runs, heights, mix } from './squeeze.js';
 // world.bin: [머리글 길이][JSON][meshopt 덩어리], 전체 gzip
 export async function load(url, onProgress) {
   await D.ready; const r = await fetch(url); if (!r.ok) throw Error('world.bin ' + r.status); const total = +r.headers.get('content-length') || 0; let got = 0;
@@ -20,8 +21,8 @@ export async function load(url, onProgress) {
       for (let e = 0; e < 2; e++) for (let k = 0; k < 4; k++) { const s = (k === 1 || k === 2 ? 1 : -1) * W, h = (k > 1 ? 1 : -1) * H_, j = (e * 4 + k) * 3; c[j] = (u[a] + e * w[a + 3]) * .005 + sx * s + vx * h; c[j + 1] = (u[a + 1] + e * w[a + 4]) * .005 + sy * s + vy * h; c[j + 2] = (u[a + 2] + e * w[a + 5]) * .005 + sz * s + vz * h; }
       for (let m = 0; m < 6; m++) { const n = m === 0 ? [-vx, -vy, -vz] : m === 1 ? [sx, sy, sz] : m === 2 ? [vx, vy, vz] : m === 3 ? [-sx, -sy, -sz] : m === 4 ? [-x, -y, -z] : [x, y, z]; for (let k = 0; k < 4; k++) { const j = F[m * 4 + k] * 3, g = q + k; p[g * 3] = c[j]; p[g * 3 + 1] = c[j + 1]; p[g * 3 + 2] = c[j + 2]; nr[g * 4] = n[0] * 127; nr[g * 4 + 1] = n[1] * 127; nr[g * 4 + 2] = n[2] * 127; aux[g * 4] = v[b + 14]; aux[g * 4 + 1] = (v[b + 15] & 63) * 4; } for (const k of [0, 1, 2, 0, 2, 3]) idx[f++] = q + k; q += 4; } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 4, true)); g.setAttribute('aux', new THREE.BufferAttribute(aux, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g; };
-  for (const t of H.trees) { t.data = new Uint8Array(t.n * 8); D.decodeVertexBuffer(t.data, t.n, 8, part(t.vo, t.vl)); t.u16 = new Uint16Array(t.data.buffer); }
-  H.nav = new Nav(H.nav, (o, n, T) => new T(part(o, n * T.BYTES_PER_ELEMENT).slice().buffer));
+  { const [N, a, b, c, w] = H.grove, S = [a, b, c].map(o => unplanes(part(o, N * 2), N)), W = part(w, N * 2); let g = 0; for (const t of H.trees) { const u = t.u16 = new Uint16Array(t.n * 4), v = [0, 0, 0]; for (let i = 0; i < t.n; i++, g++) { for (let k = 0; k < 3; k++) u[i * 4 + k] = v[k] += S[k][g]; u[i * 4 + 3] = W[g] | W[N + g] << 8; } mix(u, 0, t.n - t.sh, 7); mix(u, t.n - t.sh, t.n, 11); t.data = new Uint8Array(u.buffer); } }
+  H.nav = new Nav(H.nav, part);
   // 화면 장치로 올린 뒤에는 원본 배열을 놓아준다. keep: 걷는 높이에 쓰는 지면만 남긴다
   H.free = () => { buf = null; for (const k of ['surface', 'model', 'land', 'bars']) delete H[k]; };
   return H;
@@ -29,7 +30,7 @@ export async function load(url, onProgress) {
 export function shed(g, keep = []) { for (const [k, a] of [...Object.entries(g.attributes), ['index', g.index]]) if (a && !keep.includes(k)) { const b = a.isInterleavedBufferAttribute ? a.data : a; b.onUpload(function () { this.array = new this.array.constructor(0); }); } return g; }
 // 걷기 격자: 건물 모형이 땅과 다른 25cm 칸만 담는다. 적힌 칸은 디딜 높이(없으면 막힘), 안 적힌 칸은 undefined
 class Nav {
-  constructor(n, get) { const R = get(...n.runs, Uint16Array), C = get(...n.cnt, Uint8Array), D = get(...n.h, Int16Array), m = R.length / 3; Object.assign(this, { cs: n.cs, x0: n.x, z0: n.z, R, m, h: new Int16Array(D.length), first: new Uint32Array(m), at0: new Uint32Array(C.length + 1) }); let v = 0; for (let i = 0; i < D.length; i++) this.h[i] = v += D[i]; for (let i = 0; i < C.length; i++) this.at0[i + 1] = this.at0[i] + C[i]; for (let i = 0, s = 0; i < m; i++) { this.first[i] = s; s += R[2 * m + i]; } }
+  constructor(n, part) { const l = n.runs[1], m = l / 3, R = new Uint16Array(l), C = part(...n.cnt).slice(), h = new Int16Array(n.h[1]); runs(R, unplanes(part(n.runs[0], l * 2), l), m); const [first, at0] = heights(R, m, C, h, unplanes(part(n.h[0], h.length * 2), h.length)); Object.assign(this, { cs: n.cs, x0: n.x, z0: n.z, R, m, h, first, at0 }); }
   at(x, z) { const { R, m } = this, i = Math.floor((x - this.x0) / this.cs), k = Math.floor((z - this.z0) / this.cs); let a = 0, b = m; while (a < b) { const c = a + b >> 1; if (R[c] < k || R[c] === k && R[m + c] <= i) a = c + 1; else b = c; } if (--a < 0 || R[a] !== k || i >= R[m + a] + R[2 * m + a]) return undefined; const c = this.first[a] + i - R[m + a]; return Array.from(this.h.subarray(this.at0[c], this.at0[c + 1]), v => v / 100); }
 }
 // 그림을 푸는 동안 사본이 셋(그림, 도화지, 픽셀)이라 하나씩 풀고 바로 놓아준다
