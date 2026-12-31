@@ -32,6 +32,8 @@ void main() { vec3 c = texture2D( t, v ).rgb;
   #include <colorspace_fragment>
   c = gl_FragColor.rgb; c = mix( c, c * c * ( 3. - 2. * c ), .80 ); c += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5 ) / 255.; gl_FragColor = vec4( c, 1. ); }`);
   }
+  // 마무리 셰이더는 내려받는 동안 미리 맡긴다
+  ahead() { for (const [m, to] of [[this.mAO, this.a], [this.mBlur, this.a], ...(this.bloom ? [[this.mDown, this.c], [this.mGlow, this.c]] : []), [this.mOut, null]]) { this.quad.material = m; this.r.setRenderTarget(to); this.r.compile(this.scene, this.cam); } this.r.setRenderTarget(null); }
   size() { const s = this.r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(2, s.x), h = Math.max(2, s.y), hw = w >> 1, hh = h >> 1; this.main.setSize(w, h); this.a.setSize(hw, hh); this.b.setSize(hw, hh); this.c.setSize(w >> 2, h >> 2); this.d.setSize(w >> 2, h >> 2); this.scale(this.s); }
   // 조작 중 해상도: 그림판을 다시 만들지 않으므로 매 장 바꿔도 멈칫하지 않는다
   scale(k) { const W = this.main.width, H = this.main.height, w = Math.max(2, Math.round(W * k / 4) * 4), h = Math.max(2, Math.round(H * k / 4) * 4), full = k >= .995; this.s = full ? 1 : k; const u = full ? W : w, v = full ? H : h; this.main.viewport.set(0, 0, u, v); for (const t of [this.a, this.b]) t.viewport.set(0, 0, u >> 1, v >> 1); for (const t of [this.c, this.d]) t.viewport.set(0, 0, u >> 2, v >> 2); SC.value.set(u / W, v / H, full ? 1 : (u - 1.5) / W, full ? 1 : (v - 1.5) / H); this.px.value.set(2 / u, 2 / v); this.qx.value.set(4 / u, 4 / v); }
