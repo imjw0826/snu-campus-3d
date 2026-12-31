@@ -1,6 +1,5 @@
 """Photo-specific sections. Dimensions and hidden elevations are estimates in survey-box axes."""
 
-from math import sin
 from random import Random
 
 import shapely as geo
@@ -10,12 +9,25 @@ from mesh import Wall, edges
 
 
 def grandstand(m):
-    # 149. The field is on +Z, six metres below the uphill access.
-    m.block(m.rect(0, -0.8, 24, 9), -10, -2.62, "a9a497")
-    for x in (-9, -4, 4, 9):
-        m.slab(x, -4.58, 3.76, 3.4, 2.98, 0.27, "797a75")
-        m.slab(x, -4.73, 3.96, 2.5, 2.45, 0.22, "c6c4b9")
-        m.slab(x, -3.36, 3.97, 2.5, 0.29, 0.19, "354043")
+    # 149. The field is on +Z, below the uphill walk.
+    # web-naver-04: under the stand runs a shaded passage behind a chest-high
+    # tiled wall, with pairs of white steel doors to the store rooms.
+    m.block(m.rect(0, -1.7, 24, 7.2), -12, -2.62, "bdb5a6")
+    m.slab(0, -3.02, 2.95, 24, 0.95, 1.7, "a3a29b")
+    for x in (-11.85, -4, 4, 11.85):
+        m.slab(x, -4.8, 3.1, 0.3, 2.9, 1.4, "b5b2a8")
+    for x, w in ((-10.6, 2.8), (-4, 5.6), (4, 5.6), (10.6, 2.8)):
+        m.slab(x, -5.22, 3.68, w, 1.5, 0.2, "a3a29b")
+    f = Wall(*m.axis.xy(0, 1.9), m.axis.c, m.axis.s)
+    for u in (-9.05, -7.35, -0.85, 0.85, 7.35, 9.05):
+        f.box(m, u, -4.88, 0.03, 1.02, 2.14, 0.08, "8d8c86")
+        f.box(m, u, -4.89, 0.06, 0.9, 2.05, 0.08, "dfe1df")
+        f.box(m, u, -3.62, 0.04, 1.02, 0.28, 0.08, "3a4447")
+        if not m.lod:
+            f.box(
+                m, u + (0.34 if u in (-9.05, -0.85, 7.35) else -0.34), -4.93, 0.13, 0.05, 0.05, 0.1, "8c9091"
+            )
+            f.box(m, u + (1.1 if u in (-7.35, 0.85, 9.05) else -1.1), -3.62, 0.03, 0.62, 0.3, 0.06, "70787a")
     m.slab(0, -6.09, 5.8, 28, 0.31, 6.6, IVORY)
     for i in range(8):
         z = 3.42 - i * 1.08
@@ -42,6 +54,9 @@ def grandstand(m):
     for y in (-1.37, -1.87, -2.37):
         m.slab(0, y, 4.3, 24, 0.075, 0.085, GLASS)
     m.span((0, 4.6, -5.8), (0, 5.42, 4.65), 0.32, 25.8, "eeeae0")
+    # Track paving lies about 2.6 m below the anchor and the uphill walk 4.1 m
+    # above it, so the whole stand is set between those two levels.
+    m.vertices[:] = [(x, y + 3.3, z) for x, y, z in m.vertices]
 
 
 def learning(m):
@@ -61,11 +76,23 @@ def learning(m):
         for i in (-2, 0, 2):
             m.slab(x + i, 9.25, -30.99, 0.087, 12.8, 0.13, "c3d3c7")
     for y in (3, 7.3, 11.5, 15.68):
+        if y == 3:
+            for x, w in ((-13, 13), (8.5, 4)):
+                m.slab(x, y, -31.06, w, 0.19, 0.38, IVORY)
+            continue
         m.slab(-4.5, y, -31.06, 30, 0.19, 0.38, IVORY)
     stairs(m, 0, -34, 8.7, 1.36, 2.65)
     m.slab(0, 0.64, -30.93, 11, 1.44, 1.58, IVORY)
-    portal(m, 0, -31.38, (0, -1), 1.36, 7.8)
-    m.slab(0, 5.02, -31.23, 13, 0.69, 3.6, "b6b8ae")
+    # web-google-01: doors behind a grey stone porch with the blue sign on it.
+    portal(m, 0, -31.0, (0, -1), 1.36, 7.8)
+    for s in (-1, 1):
+        m.slab(s * 5.45, 2.2, -31.75, 2.1, 4.8, 2.3, "9fa2a1")
+        if not m.lod:
+            for i in (1.3, 2.6):
+                m.slab(s * i, 2.88, -31.24, 0.13, 3.04, 0.12, "eef0ee")
+    m.slab(0, 5.35, -31.75, 13, 1.75, 2.3, "9fa2a1")
+    porch = Wall(*m.axis.xy(0, -32.92), -m.axis.c, -m.axis.s)
+    lettering(m, porch, "CENTER FOR TEACHING & LEARNING", 0, 5.4, 0.04, 0.4, "2f4fa3")
     for x in (-19, 9):
         m.slab(x, 10, -32.1, 0.22, 13, 0.22, IVORY)
     for i in range(10):
@@ -102,7 +129,7 @@ def international(m):
     lettering(m, f, "CJ INTERNATIONAL CENTER", 0, 2.2, 0.06, 0.42, "f0ede4")
     for i, tint in enumerate(("e07b39", "d9a53a", "4f86c4")):
         f.box(m, -5.9 + 0.3 * i, 2.9 - 0.25 * (i % 2), 0.05, 0.36, 0.36, 0.08, tint)
-    portal(m, 20, -5.32, (0, -1))
+    portal(m, 21.5, -5.32, (0, -1))
 
 
 def power(m):
@@ -130,34 +157,59 @@ def power(m):
 def research_park(m):
     if m.n == "945":
         m.base(m.p, 4.3, 2.3, True)
-        for i in range(6):
-            y = 4.3 + i * 3.88
-            gap = 2.7 + 1.3 * sin(i * 0.91)
-            m.block(m.rect(0, 0, 34, 33), y, y + 3.88, "40596a")
-            for s in (-1, 1):
-                # Continuous curved reveal in the terracotta skin.
-                m.slab(s * 11.3, y + 1.94, 0, 13, 3.88, 35.5, "684339")
-                segments = 1 if m.lod else 5
-                for j in range(segments):
-                    f = i + (j + 0.5) / segments
-                    inner = 2.7 + 1.3 * sin(f * 0.91)
-                    m.slab(
-                        s * (4.82 + inner) / 2,
-                        y + (j + 0.5) * 3.88 / segments,
-                        0,
-                        4.82 - inner,
-                        3.88 / segments,
-                        35.5,
-                        "684339",
-                    )
-                for f in (-1, 1):
-                    m.slab(s * (gap + 2.8), y + 1.94, 17.81 * f, 1.08, 3.62, 0.19, "617583")
-                    m.slab(s * 17.86, y + 1.94, 6 * f, 0.21, 2.72, 7, "56697a")
-                m.slab(0, y, 0, 2 * gap, 0.15, 34, "b8b5a9")
+        # Northwest face towards the roundabout: recessed stair glazing
+        # and narrow, uninterrupted slots between terracotta fins.
+        from elevations import face
+        from punched import local
+
+        m.block(m.rect(0, 0, 33.6, 33.4), 4.3, 27.6, "497587")
+        for sign in (-1, 1):
+            f = local(m, sign * 16.8, 0, "x", sign)
+            for u in (-1, 1):
+                for center, width in ((6.34, 5.1), (11.27, 3.08), (15.67, 3.98)):
+                    f.box(m, u * center, 15.94, 0.52, width, 23.28, 1.05, "744339")
+                if not m.lod:
+                    for x in (9.31, 13.25):
+                        face(m, f, u * x - 0.38, u * x + 0.38, 4.32, 27.53, 0.06, "7ea1ad")
+            face(m, f, -3.77, 3.77, 4.31, 27.57, 0.06, "719dae")
+            if not m.lod:
+                for j in range(7):
+                    f.box(m, -3.75 + j * 1.25, 15.94, 0.14, 0.095, 23.28, 0.16, "4b5758")
+                for j in range(1, 12):
+                    y = 4.3 + j * 1.94
+                    f.box(m, 0, y, 0.17, 7.53, 0.11 if j % 2 else 0.32, 0.21, "525e61")
+                    if not j % 2:
+                        for x in (-13.25, -9.31, 9.31, 13.25):
+                            f.box(m, x, y, 0.13, 0.83, 0.6, 0.21, "4f4540")
+            side = local(m, 0, 16.7 * sign, "z", sign)
+            for x in (-10.4, 10.4):
+                side.box(m, x, 15.94, 0.47, 13, 23.28, 1.07, "704038")
+            if not m.lod:
+                for j in range(6):
+                    side.box(m, 0, 4.4 + j * 3.88, 0.07, 7.82, 0.22, 0.19, "737c7b")
+                for x in (-2.6, -1.3, 0, 1.3, 2.6):
+                    side.box(m, x, 15.94, 0.08, 0.08, 23.28, 0.14, "44505a")
         m.slab(0, 27.66, 0, 35.8, 0.28, 35.65, "857870")
     elif m.n == "942":
         m.base(m.p, 4, 1.46, False)
-        m.facade(m.p, 4, 23.6, 5, "glass", "334c56", "536567")
+        # Recessed ribbon glazing. Keep the opaque spandrels outside
+        # the renderer's glass classification to break up the interior lights.
+        from elevations import face
+
+        m.block(m.p, 4, 23.6, "354c4a", ROOF)
+        for e in edges(m.p):
+            if e.w < 2:
+                continue
+            for k in range(5):
+                y = 4 + 3.92 * k
+                face(m, e, 0, e.w, y + 0.64, y + 3.81, 0.04, "406b71")
+                if not m.lod:
+                    e.box(m, e.w / 2, y + 0.48, 0.09, e.w, 0.17, 0.22, "394845")
+                    face(m, e, 0, e.w, y + 2.71, y + 2.79, 0.09, "354442")
+            if not m.lod:
+                count = round(e.w / 1.81)
+                for j in range(count + 1):
+                    e.box(m, e.w * j / count, 13.8, 0.09, 0.075, 19.6, 0.14, "425450")
         # Seen from the north-west court: stone tower and balconies at the outer
         # corner of the long wall, a second pair on the projecting left wing,
         # and a covered drive on columns under the glass between them.
@@ -355,10 +407,10 @@ def accents(m):
     if n == "15":
         m.slab(-25, 12, 0, 8, 24, 19, "aeaaa1")
         m.slab(-25, 11.7, 9.65, 4, 23.4, 0.7, "405768")
-        m.slab(0, h + 0.56, 0, 81, 0.48, 20, IVORY)
-        for s in (-1, 1):
-            for x in range(-36, 38, 6):
-                m.slab(x, h / 2, s * 8.7, 0.37, h, 0.76, "b6ac98")
+        m.slab(0, h + 0.26, 0, 81, 0.5, 20.4, IVORY)
+        from fronts import columns15
+
+        columns15(m)
     elif n == "20":
         for e in edges(m.p):
             if e.w < 22:
@@ -389,12 +441,42 @@ def accents(m):
                     if abs(j - e.w / 2) < 4.58:
                         continue
                     e.box(m, j, 7.4, 0.66, 0.73, 14.8, 1.62, "d3c9b9")
+                    if not m.lod and j + 6 < e.w and abs(j + 3 - e.w / 2) > 4.58:
+                        # Grey brick parts the upper lights into two; below them
+                        # each bay keeps one narrower, deeper opening.
+                        for k in (1, 2):
+                            y = 4.08 + 3.507 * k + 1.75
+                            e.box(m, j + 3, y, 0.1, 1.5, 3.1, 0.3, "77716c")
+                            for s in (-2.3, 2.3):
+                                e.box(m, j + 3 + s, y, 0.1, 0.7, 3.1, 0.3, "77716c")
+                        e.box(m, j + 1.1, 5.85, 0.5, 0.36, 3.1, 1.1, "d3c9b9")
     elif n == "65":
-        m.slab(38, 4.4, 0, 2.4, 4.9, 18, "425154")
-        m.slab(40, 6.1, 0, 8, 0.7, 24, "333739")
-        m.slab(40.5, 2.06, 0, 5, 0.37, 18, "aeaa9d")
-        portal(m, 39.4, 0, (1, 0), 2.23, 7)
-        for z in (-10, 10):
+        # web-naver-01: a deep dark porch under a ribbed metal band, stone on its
+        # left, and the plum panel wall of the hall above. The doors stand at the
+        # back of the void; its depth is estimated.
+        m.slab(33.15, 3.83, 0, 0.3, 3.2, 17.2, "2f383a")
+        m.slab(40.2, 6.05, 0, 8, 1.25, 24, "35393b")
+        m.slab(38.1, 2.06, 0, 10.2, 0.37, 17.4, "aeaa9d")
+        portal(m, 33.45, 0, (1, 0), 2.23, 7)
+        m.slab(39.8, 3.5, 9.6, 4.6, 3.9, 1.7, "a9a493")
+        m.slab(35.4, 9.1, -4.4, 3.2, 4.9, 15, "6b5753")
+        if not m.lod:
+            from elevations import face
+            from punched import local
+
+            band = local(m, 44.235, 0, "x", 1)
+            for i in range(41):
+                u = -11.9 + i * 0.595
+                face(m, band, u - 0.03, u + 0.03, 5.44, 6.66, 0, "232526")
+            # Dark lining over the doors and stone cheeks on both sides of the void.
+            m.slab(33.36, 5.02, 0, 0.3, 0.86, 17.2, "262829")
+            for s in (-1, 1):
+                m.slab(36.1, 3.83, s * 8.5, 5.4, 3.24, 0.24, "a9a493")
+            for i in range(1, 9):
+                m.slab(37.01, 6.7 + i * 0.53, -4.4, 0.03, 0.03, 15, "4d3d3b")
+            for z in (-7.5, -6, -4.6, 4.6, 6, 7.5):
+                m.slab(33.34, 3.83, z, 0.1, 3.2, 0.09, "8d9694")
+        for z in (-10, 10) if not m.lod else ():
             m.slab(41.2, 2.5, z, 4.8, 1.4, 1.32, "8b8271")
             m.slab(41.2, 3.25, z, 4.65, 0.27, 1.21, "79835b")
     if n == "16":
@@ -414,6 +496,8 @@ def roadside_science(m):
     # rows of lower lights stop at the ramp, including the overhead lintel.
     m.block(m.p.difference(cut), -10, 7.25, "bcb9b6")
     m.block(m.p, 7.25, 25.7, "b98b70", "787b75")
+    porch = geo.Point(-311.7 - m.x, 31.5 - m.z)
+    way500 = geo.Point(-302.1 - m.x, 82 - m.z)
     for e in edges(m.p):
         if e.w < 3:
             continue
@@ -433,6 +517,7 @@ def roadside_science(m):
             if (
                 m.cut.intersects(geo.Point(e.xy(j)).buffer(0.94))
                 or geo.Point(e.xy(j)).distance(geo.Point(-322 - m.x, 54 - m.z)) < 4.5
+                or geo.Point(e.xy(j)).distance(way500) < 3.2
             ):
                 continue
             m.beam(e.pt(j, -0.55, 1.53), e.pt(j, 7.27, 0.47), 0.95, 0.73, "c2bdb5")
@@ -440,10 +525,40 @@ def roadside_science(m):
                 continue
             u = j + pitch / 2
             for y, h in ((1.85, 1.48), (4.55, 0.68)):
+                if (
+                    geo.Point(e.xy(u)).distance(way500) < 5.5
+                    or y < 3
+                    and geo.Point(e.xy(u)).distance(porch) < 3
+                ):
+                    continue
                 face(m, e, u - 2.61, u + 2.61, y - h / 2, y + h / 2, 0.03, "454a4c")
                 if not m.lod:
                     for x in (-2.6, -1.31, 0, 1.31, 2.6):
                         face(m, e, u + x - 0.042, u + x + 0.042, y - h / 2, y + h / 2, 0.08, "c2c2bc")
                     e.box(m, u, y - h / 2 - 0.03, 0.12, 5.35, 0.09, 0.34, "e1dfd7")
         e.box(m, e.w / 2, 25.93, 0.26, e.w + 0.57, 0.51, 1.09, "877466")
-    m.entry()
+    if m.lod:
+        return
+    from precincts import entry, frontage
+
+    # rv-naver from019deg: windows run up to the ramp; right of it the floor is
+    # dark glass behind the frame. The door in that glass is an estimate.
+    f = frontage(m, -311.7, 31.5, 7)
+    face(m, f, -3.2, 3.2, -1.3, 2.9, 0.04, "36454b")
+    for i in range(6):
+        f.box(m, -3.2 + i * 1.28, 0.8, 0.08, 0.09, 4.2, 0.12, "8d9694")
+    f.box(m, 0, 3, 0.45, 6.7, 0.24, 0.9, "c2bdb5")
+    entry(m, f, 2.56, sign=False, grade=-1.15)
+    # Main way into 500 from the eastern road, through this link. Place estimated.
+    east = frontage(m, -302.1, 82, 6)
+    face(m, east, -2.9, 2.9, 0.2, 4.6, 0.06, "35424a")
+    for u in (-2.9, -1.75, 1.75, 2.9):
+        east.box(m, u, 2.8, 0.1, 0.1, 3.4, 0.14, "8d9694")
+    east.box(m, 0, 4.55, 0.7, 6.6, 0.28, 1.5, "c2bdb5")
+    entry(m, east, 3.2, depth=-0.12, verified=True, sign=False, grade=1.3)
+    east.box(m, 0, 4.62, 1.5, 6.7, 0.78, 0.12, "d5d0c8")
+    lettering(m, east, "500", 0, 4.62, 1.6, 0.52, "3f4345")
+    # Warning stripes along both sides of the one-way ramp.
+    for x in (-40.77, -31.23):
+        for y, tint in ((-0.9, "d9a63a"), (-0.74, "4a3a34")):
+            m.slab(x, y, 0, 0.05, 0.16, 19, tint)
