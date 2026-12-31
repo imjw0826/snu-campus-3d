@@ -168,6 +168,7 @@ for wid, bid, l_, w_, t_ in LD['passages']:
     for p_, o_ in ((a_, -d_), (b_, d_)):  # 문틀
         for lo, hi, y0_, y1_ in ((-1, -.86, 0, 1), (.86, 1, 0, 1), (-1, 1, .93, 1)):
             f_ = p_ + o_ * .06; u0, u1 = f_ + n_ * lo * 1.06, f_ + n_ * hi * 1.06; yb0 = min(ya, yb_) - .3; h0, h1 = yb0 + (hc - yb0) * y0_, hc + .12; q4_([(u0[0], h0, u0[1]), (u1[0], h0, u1[1]), (u1[0], h1, u1[1]), (u0[0], h1, u0[1])], (o_[0], 0, o_[1]), 'metal')
+_i, _a, _b, _h = RAILCUT; _i = next(t['id'] for t in head['models'] if t['id'].endswith(_i)); head['cuts'].append(dict(id=_i, a=[round(v, 2) for v in _a], b=[round(v, 2) for v in _b], w=.95, y=[_h + .03, _h + 1.4])); _d = np.subtract(_b, _a) / math.dist(_a, _b); CUTL.append((np.array(_a), np.array(_b), _d, np.array([-_d[1], _d[0]]) * 1.6, _h, _h, _h + 1.4, None))
 _y = next(t['y'] for t in head['models'] if t['id'] == CBRIDGE['id']); head['cuts'].append(dict(id=CBRIDGE['id'], a=list(CBRIDGE['a']), b=list(CBRIDGE['b']), w=CBRIDGE['cut'], y=[round(_y - .4, 2), round(_y + 1.6, 2)])); print('cuts', head['cuts']); print('aprons', napr); print('floors', len(fl), 'tris', nf, 'area ratio min', min(fl.values()))
 [man.pop(i, None) for i in OPEN | UNDER | GONE]; print('not placed yet', list(man)); PT = PT or None
 for i, m in list(man.items()): y = float(np.median(gf(m['origin']['x'] + np.arange(-8, 9, 4.), np.full(5, m['origin']['z'])))); t = model(m, y); t['ry'] = 180 if i == 'gate' else 0; head['models'].append(t)  # 정문 기둥은 찻길(서쪽) 쪽이다
@@ -194,7 +195,7 @@ for t, q in sorted(zip(head['models'], MT3), key=lambda v: v[0]['id']):
     if len(X_): nav.fill(X_, x0, z0, yb, y0, y1, W_, D_, occ, lev, nl, 1)
     for i_ in mb_.query(win): nav.fill(MT3[i_], x0, z0, yb, y0, y1, W_, D_, occ, lev, nl, 1)
     for a_, b_, d_, n_, ya, yb_, hc, _ in CUTL:  # 도려낸 자리는 모형이 막지 않는다
-        u_ = (cx_ - a_[0]) * d_[0] + (cz_ - a_[1]) * d_[1]; v_ = abs((cx_ - a_[0]) * -d_[1] + (cz_ - a_[1]) * d_[0]); occ[(u_ > -.3) & (u_ < math.dist(a_, b_) + .3) & (v_ < math.hypot(*n_) - .3)] = 0
+        u_ = (cx_ - a_[0]) * d_[0] + (cz_ - a_[1]) * d_[1]; v_ = abs((cx_ - a_[0]) * -d_[1] + (cz_ - a_[1]) * d_[0]); z_ = (u_ > -.3) & (u_ < math.dist(a_, b_) + .3) & (v_ < math.hypot(*n_) - .3); keep = np.zeros_like(occ) if _ else (np.uint64(1) << np.clip(np.floor((ya + .1 - yb) / nav.VH), 0, 62).astype('u8')) - np.uint64(1); occ[z_] &= keep[z_]
     ok, hit = nav.walkable(occ, lev, nl, seed, yb, W_, D_); base_ = np.where(ng > 0, np.where(np.arange(8)[None, None] < ng[:, :, None], lev, -1e9).max(2), np.nan); n0 = len(NAV)
     ix0, iz0 = int(round((x0 - X0) / CS)), int(round((z0 - Z0) / CS)); has = hit.any(2); rim_ = __import__("scipy.ndimage", fromlist=["x"]).binary_dilation(ins & has, np.ones((3, 3))); same = ~ins & ~rim_ & (ng > 0) & (hit.sum(2) == 1) & (np.abs(np.where(hit, lev, 0).sum(2) - base_) < .03); water_ = ~ins & (ng == 0)
     for i, k_ in np.argwhere(same): key_ = (iz0 + int(k_), ix0 + int(i)); FREE.add(key_); NAV.pop(key_, None)
