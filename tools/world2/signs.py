@@ -6,7 +6,7 @@ from common import *
 import nav
 net = pickle.load(open(W + 'net.pkl', 'rb')); LD = pickle.load(open(W + 'layers.pkl', 'rb')); man = {m['id'].replace('way-', '').replace('relation-', 'r'): m for m in json.load(open(OUT + 'buildings/manifest.json'))}
 way = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved')]); shapely.prepare(way); solid = LD['solid']; shapely.prepare(solid)
-SKIP = {'252', '253', '254', 'gate', '301', '30-2', '125-2', '316', '300', '311', '312', '34', '28', '500'}  # 연결동과, 모형에 숫자가 이미 있는 동
+SKIP = {'252', '253', '254', 'gate', '301', '30-2', '125-2', '316', '300', '311', '312', '34', '28', '500', '47'}  # 연결동과, 모형에 숫자가 이미 있는 동
 TOPY = {'942': 23.9}  # 이 높이 위 옥탑에는 붙이지 않는 동(다른 옥탑에 가린다)
 ONESIGN = {'331': (-1, 0)}  # 한 면에만 붙이는 동
 out = []; none = []

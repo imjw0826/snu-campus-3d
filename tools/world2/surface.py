@@ -390,7 +390,7 @@ np.savez(W + 'ground.npz', G=G2.astype('f4'), G1=G1.astype('f4'), step=GS)
 pickle.dump(dict(layers=layers, walls=wl, solid=solid, passages=[(w['id'], b['id'], list(g.coords), w['w'], w['type']) for w, b, g in passages], water=WLEV, camp=camp, bollard=bollard, open=unary_union(OPEN)), open(W + 'layers.pkl', 'wb'))
 # ---- 5. 평면 분할 ----
 band_poly = WLN.buffer(.3, cap_style='flat', join_style='mitre').difference(unary_union([corr, stair, solid, water]))
-edges = [region.boundary, clean(walk_, .02).boundary] + [g.boundary for g in layers.values() if not g.is_empty] + [solid.boundary, band_poly.boundary] + [q[3].boundary for q in ENDS] + [p.boundary.intersection(tier.buffer(.01)) for p, _ in TIERP] + [p.boundary for (p, _), q in zip(FLATP, FLAT) if q[0] == 'foot302'] + ([STAIR0.boundary.intersection(tier.buffer(.01))] if not tier.is_empty else [])  # 단 안에 놓인 계단은 옆선을 남겨야 디딤판이 갈린다
+edges = [region.boundary, clean(walk_, .02).boundary] + [g.boundary for g in layers.values() if not g.is_empty] + [solid.boundary, band_poly.boundary] + [q[3].boundary for q in ENDS] + [p.boundary.intersection(tier.buffer(.01)) for p, _ in TIERP] + [p.boundary for (p, _), q in zip(FLATP, FLAT) if q[0] in ('foot302', 'foot300')] + ([STAIR0.boundary.intersection(tier.buffer(.01))] if not tier.is_empty else [])  # 단 안에 놓인 계단은 옆선을 남겨야 디딤판이 갈린다
 hard = unary_union([bu, cor, layers['paved']]).buffer(10); hp = [q for q in polys(hard)]; ht = STRtree(hp); wood_near = built.buffer(160); wt = STRtree(polys(wood_near))
 def quad():
     cells = [(x, z, 32.) for x in np.arange(X0, X1, 32) for z in np.arange(Z0, Z1, 32)]; out = []
@@ -509,6 +509,8 @@ tl = np.concatenate(tl); ta, tb, tc = tl[:, :3].astype(int).T; tt_, tal = tl[:, 
 ends = []; touch = {xy: d_ for xy, d_ in at.items() if 3 in d_ and (0 in d_ or 1 in d_)}
 for ti, (L, s0, s1, h0, h1, k, wi) in enumerate(tread):
     for s_, t_ in ((s0, 1), (s1, k)):
+        i_ = L.interpolate(s_ + (.3 if s_ == s0 else -.3)); o_ = L.interpolate(s_)
+        if tier.contains(Point(2 * o_.x - i_.x, 2 * o_.y - i_.y)) and max(y for p, y in TIERP if p.distance(o_) < .4) - max(h0, h1) > -.3 and s_ == (s1 if h1 > h0 else s0): ends.append((ti, t_, [])); continue  # 데크 위로 닿는 끝은 옆의 낮은 포장에 끌려가지 않는다
         c_ = L.interpolate(s_); q_ = [d_ for xy, d_ in touch.items() if abs(xy[0] - c_.x) < 9 and abs(xy[1] - c_.y) < 9 and any(int(V[i, 3]) // 1000 == ti for i in d_[3]) and abs(L.project(Point(xy)) - s_) < 1.5]; ends.append((ti, t_, [d_[1][0] if 1 in d_ else d_[0][0] for d_ in q_]))
 Y0 = Y.copy(); dz = np.abs(Y[ed[:, 1]] - Y[ed[:, 0]]) > LIM * el; hot = np.zeros((int((Z1 - Z0) / 5) + 2, int((X1 - X0) / 5) + 2), bool); cz_, cx_ = ((XY - [X0, Z0]) / 5).astype(int).T[::-1]; o3 = np.abs(Y[tc] - Y[ta] * (1 - tt_) - Y[tb] * tt_) > LIM * tal; hv = np.r_[ed[dz, 0], tc[o3]]; hot[cz_[hv], cx_[hv]] = True; hot = binary_dilation(hot, iterations=7)[cz_, cx_]
 q_ = hot[ed[:, 0]] & hot[ed[:, 1]]; ed, el = ed[q_], el[q_]; q_ = hot[tc]; ta, tb, tc, tt_, tal = ta[q_], tb[q_], tc[q_], tt_[q_], tal[q_]; q_ = hot[pair[:, 0]]; pair, kerb = pair[q_], kerb[q_]; print('slope zone', len(ed))

@@ -14,7 +14,7 @@ def shed(p, d, w, dp, h, glass=True):
     a, b, c_, e = q(-w / 2 + .2, -dp / 2 + .1, .35), q(w / 2 - .2, -dp / 2 + .1, .35), q(w / 2 - .2, -dp / 2 + .1, h - .3), q(-w / 2 + .2, -dp / 2 + .1, h - .3); beam(q(-w / 2 + .2, -dp / 2 + .1, h / 2 + .025), q(w / 2 - .2, -dp / 2 + .1, h / 2 + .025), .03, h - .65, code['clear']); beam(a, b, .05, .05, code['dark']); beam(e, c_, .05, .05, code['dark'])
     beam(q(-w / 2 + .5, -dp / 2 + .5, .45), q(w / 2 - .5, -dp / 2 + .5, .45), .42, .06, code['wood_deck']); [beam(q(s, -dp / 2 + .5, 0), q(s, -dp / 2 + .5, .43), .08, .3, code['dark'], (1, 0, 0)) for s in (-w / 2 + .8, w / 2 - .8)]
 for S_ in SLABS:
-    P_ = slab(S_['p'], S_['y'], S_['th'], code['ped']); y = S_['y']; DECK.append(P_); gaps = unary_union([box(*q) for q in S_['open']]); edge = P_.buffer(-.12).exterior.difference(gaps)
+    P_ = slab(S_['p'], S_['y'], S_['th'], code[S_.get('c', 'ped')]); y = S_['y']; DECK.append(P_); gaps = unary_union([box(*q) for q in S_['open']]); edge = P_.buffer(-.12).exterior.difference(gaps)
     for g in getattr(edge, 'geoms', [edge]):  # 붉은 갈색 세로살 난간
         if g.geom_type != 'LineString' or g.length < .4: continue
         g = g.simplify(.01); c_ = np.array(g.coords)
@@ -163,6 +163,8 @@ for p_, y0, y1, yg in LOUV:
         if yg:
             quad((a[0], yg, a[1]), (b[0], yg, b[1]), (b[0], y0, b[1]), (a[0], y0, a[1]), code['glass']); quad((b[0], yg, b[1]), (a[0], yg, a[1]), (a[0], y0, a[1]), (b[0], y0, b[1]), code['glass'])
             for i in range(1, int(l_ / 1.6) + 1): q = a + t * min(l_ - .05, i * 1.6); beam((q[0], yg, q[1]), (q[0], y0, q[1]), .09, .14, code['dark'], (t[0], 0, t[1]))
+for p_, y_ in STOPS: hold(p_, y_)
+beam((WALL300[0][0], 175.4, WALL300[0][1]), (WALL300[1][0], 175.4, WALL300[1][1]), .22, 2.5, code['deck']); hold([np.array(v) for v in WALL300], 174.45)
 for Q_ in PODIUM:
     e_ = Polygon(Q_['p']).buffer(-.14, join_style='mitre').exterior.difference(unary_union([box(*q) for q in Q_['open']]))
     for g in getattr(shapely.line_merge(e_) if e_.geom_type != 'LineString' else e_, 'geoms', [e_]):
@@ -172,7 +174,7 @@ _cp = Polygon(COURT).difference(unary_union([LineString(w['c']).buffer(w['w'] / 
 flatdec(unary_union([box(-90, z, -60, z + .4) for z in np.arange(445.4, 484, 6)] + [box(x, 439, x + .4, 486) for x in np.arange(-86.2, -61, 5.2)]).intersection(_cp).difference(_sq), YC + .012, 'greystone'); flatdec(_sq, YC + .014, 'darkstone')
 for x, z in [(x_ + 2.6, z_) for x_, z_ in TREE34[:9]] + [(-75.6, 466.5), (-80.8, 466.5)]:  # 긴 의자
     beam((x, YC + .44, z - 1), (x, YC + .44, z + 1), .46, .07, code['wood_deck']); [beam((x, YC, z + s_), (x, YC + .41, z + s_), .4, .1, code['dark'], (0, 0, 1)) for s_ in (-.75, .75)]; CARS_ = globals().setdefault('BENCH15', []); CARS_.append(box(x - .3, z - 1.05, x + .3, z + 1.05))
-_top = unary_union([Polygon(p) for p, y in TIMBER if y == 178.6] + [Polygon(_g300)]); _band = [(1.7, 'lot'), (.4, 'sand'), (1.2, 'redpave'), (.4, 'sand'), (.9, 'lot'), (.55, 'redpave'), (.3, 'sand'), (.8, 'lot')]; _pl = LineString(PATH300); _z = 990.; _b = collections.defaultdict(list); i_ = 0
+_top = unary_union([Polygon(p) for p, y in TIMBER if y == 178.6] + [Polygon(_g300), Polygon(TOP300)]); _band = [(1.7, 'lot'), (.4, 'sand'), (1.2, 'redpave'), (.4, 'sand'), (.9, 'lot'), (.55, 'redpave'), (.3, 'sand'), (.8, 'lot')]; _pl = LineString(PATH300); _z = 990.; _b = collections.defaultdict(list); i_ = 0
 while _z < 1022: w_, c_ = _band[i_ % 8]; _b[c_].append(box(30, _z, 60, _z + w_)); _z += w_; i_ += 1
 for c_, g in _b.items(): flatdec(unary_union(g).intersection(_top), 178.615, c_)
 _s = _pl.project(Point(39.4, 1017.6)) - 3; _b = collections.defaultdict(list); _hold = _pl.buffer(2.75, cap_style='flat').difference(unary_union([_top, solidp, LY['road']])); _rest = _hold
@@ -635,6 +637,7 @@ for i in range(len(CARD) - 1, -1, -1):
     if any(abs(k[0] - CARD[i][0]) < 5 and abs(k[2] - CARD[i][2]) < 5 and _cp(k).intersection(q_).area > .05 for k in CARD[:i]): p_ = Point(CARD[i][0], CARD[i][2]); CARD.pop(i); j = min(range(len(CARS)), key=lambda j: CARS[j].centroid.distance(p_)); CARS[j].centroid.distance(p_) < .3 and CARS.pop(j); print('겹친 차', p_)
 for s_, k_, c_ in ((3.4, 0, 3), (8.6, 1, 6)):  # 16-1동 데크 밑에 세운 차(사진 16-1/web-google-01. 자리와 대수는 추정)
     q_ = np.array((-115.1, -302.6)) + np.array((.664, .748)) * s_ + np.array((.748, -.664)) * 2.0; CARD.append([round(float(q_[0]), 2), 76.64, round(float(q_[1]), 2), round(math.atan2(.748, .664), 3), 0, k_, c_])
+for z_, k_, c_ in ((994.0, 1, 0), (997.8, 0, 5)): CARD.append([40.6, 174.46, z_, 0, 0, k_, c_])  # 300동 데크 밑 주차 자리(대수는 추정)
 pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); pickle.dump(CARD, open(W + 'card.pkl', 'wb')); log('parked cars', nc)
 
 pickle.dump([np.array(r_.coords).tolist() for r_ in RAILS], open(W + 'rails.pkl', 'wb'))
@@ -845,3 +848,5 @@ for z0, z1 in WALL122:
             lo = min(gf(x_ + .5, a[1]), gf(x_ + .5, b[1])) - .4
             if y1 - lo < .6: continue
             beam((x_, (lo + y1 + .12) / 2, a[1]), (x_, (lo + y1 + .12) / 2, b[1]), .22, y1 + .12 - lo, code['retain']); beam((x_, y1 + .17, a[1]), (x_, y1 + .17, b[1]), .36, .12, code['greystone'])
+_a, _b, _c, _d = (np.array(v) for v in PAVE39); _s39 = lambda t0, t1: Polygon([_a + (_d - _a) * t0, _b + (_c - _b) * t0, _b + (_c - _b) * t1, _a + (_d - _a) * t1])
+for g_, c_, u_ in (([_s39(0, 1)], 'granite', .008), ([_s39(t_, t_ + .025) for t_ in (.41, .49, .94)], 'redpave', .013), ([_s39(.43, .49), _s39(.965, 1)], 'greystone', .013)): on(g_, c_, u_); paint(g_, code[c_], up=u_)

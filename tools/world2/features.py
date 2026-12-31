@@ -89,7 +89,7 @@ for wi, w in enumerate(cars):
     if n < 2 and not big and w['id'] not in LINED: continue
     L = LineString(w['c'])
     if L.length < 5: continue
-    cut = [XA]
+    cut = [XA, Polygon(PAVE39)]
     for q in (w['nodes'][0], w['nodes'][-1], *w['nodes'][1:-1]):  # 갈림목에서는 선을 비운다
         o = [v for v in cars if v['id'] in deg[q] and v['id'] != w['id'] and q in v['nodes'][1:-1] or (v['id'] in deg[q] and v['id'] != w['id'] and len(deg[q]) > 2)]
         if o: p = net['pts'][w['s'][0]] if q == w['nodes'][0] else net['pts'][w['s'][-1]] if q == w['nodes'][-1] else w['p'][w['nodes'].index(q)]; cut.append(Point(p).buffer(max(v['w'] for v in o) / 2 + 2.2))

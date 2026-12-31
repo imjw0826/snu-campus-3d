@@ -200,7 +200,10 @@ def pergola(m, line, paving):
         for y, tint in ((head, "7d5f42"), (head + 0.32, "6e7475")):
             m.quad((p[0], y, p[1]), (P[0], y, P[1]), (Q[0], y, Q[1]), (q[0], y, q[1]), tint)
         for b, B in ((p, P), (q, Q)):
-            m.beam((b[0], head + 0.16, b[1]), (B[0], head + 0.16, B[1]), 0.36, 0.2, "5d6264")
+            m.beam((b[0], head + 0.2, b[1]), (B[0], head + 0.2, B[1]), 0.46, 0.2, "5d6264")
+            if not m.lod:
+                # Dark lower chord of the side truss, under the timber.
+                m.beam((b[0], head - 0.24, b[1]), (B[0], head - 0.24, B[1]), 0.1, 0.1, "3b3f41")
     if not m.lod:
         k = round(path.length / 0.45)
         for i in range(k + 1):
@@ -210,6 +213,10 @@ def pergola(m, line, paving):
     for i in range(k + 1):
         x, z = path.interpolate(1.6 + (path.length - 3.6) * i / k).coords[0]
         m.block(geo.Point(x, z).buffer(0.17, quad_segs=1 if m.lod else 2), paving - 1.5, head, "8f9597")
+        if not m.lod:
+            s = path.project(geo.Point(x, z)) / path.length
+            p, q = (ring.interpolate(s, normalized=True).coords[0] for ring in (outer, inner))
+            m.beam((p[0], head - 0.2, p[1]), (q[0], head - 0.2, q[1]), 0.24, 0.16, "3b3f41")
     # Louvred frame that closes the south end.
     a, b = pts[-1], pts[-2]
     f = Wall(*a, *((a[i] - b[i]) / geo.Point(a).distance(geo.Point(b)) for i in (0, 1)))
@@ -225,14 +232,14 @@ def pergola(m, line, paving):
 
 
 def stage(m, paving):
-    """White folded platform and the ribbed drum standing on it, before 36."""
+    """White platform folded up on both sides of a low ribbed drum (036/web-google-01)."""
     top = {
         "a": (-87, 0.25, 471),
         "b": (-77.4, 0.7, 470.4),
-        "c": (-76.4, 0.75, 478),
+        "c": (-76.4, 1.25, 478),
         "d": (-86.2, 0.45, 480),
         "p": (-83.6, 1.45, 477.6),
-        "q": (-81, 0.75, 473.4),
+        "q": (-80.2, 0.42, 474.2),
     }
     v = {k: (x - m.x, paving + y, z - m.z) for k, (x, y, z) in top.items()}
     for i, j, k in ("aqp", "abq", "bcq", "qcp", "cdp", "dap"):
@@ -240,12 +247,12 @@ def stage(m, paving):
     for i, j in ("ab", "bc", "cd", "da"):
         p, q = v[i], v[j]
         m.quad((p[0], paving - 1, p[2]), (q[0], paving - 1, q[2]), q, p, "bdbcb6")
-    c, r = (-79.2 - m.x, 475.6 - m.z), 2.1
+    c, r = (-79.4 - m.x, 475.3 - m.z), 1.9
     n = 10 if m.lod else 20
     ring = [(c[0] + r * cos(2 * pi * i / n), c[1] + r * sin(2 * pi * i / n)) for i in range(n)]
     drum = geo.Polygon(ring)
-    m.block(drum, paving, paving + 1.72, "6a6d6c", "4d504f")
+    m.block(drum, paving, paving + 1.22, "6a6d6c", "4d504f")
     if not m.lod:
         for e in edges(drum):
             for t in (0.25, 0.75):
-                e.box(m, e.w * t, paving + 1.2, 0.05, 0.1, 1.05, 0.1, "7f8382")
+                e.box(m, e.w * t, paving + 0.85, 0.05, 0.1, 0.76, 0.1, "7f8382")

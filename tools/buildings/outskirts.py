@@ -896,7 +896,8 @@ def north311(m):
     mass(m, head, -8, 11.4, stone, PALE, 0.7)
     lights(m, rest, (5.6,), 1.8, 3.4, 2.2, "ventlight", geo.union_all([m.p, head]))
     lights(m, head, (-1.6, 2.2, 6.0), 1.8, 3.4, 2.2, "ventlight", geo.union_all([m.p, rest]))
-    plant(m, (-23.5, -36.5, 5, 3, 1.8, 9.6))
+    if not m.lod:
+        m.box(-54 - m.x, 10.5, 1198 - m.z, 3, 1.8, 5, "b9bdba")
     for x, z in ((-49, 1197), (-42, 1197), (-37, 1201)) if not m.lod else ():
         m.box(x - m.x, 10.4, z - m.z, 3.4, 1.6, 2.2, "b9bdba")
     f = frontage(m, -50, 1209, 5, wing)
