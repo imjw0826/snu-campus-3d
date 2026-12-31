@@ -627,18 +627,29 @@ def museum70(m):
     m.block(m.p, -8, 5.45, stone, ROOF)
     # Forecourt looking east: a glazed slot between a blind wall and the drum.
     m.slab(-35.61, 2.47, -6.3, 0.55, 4.96, 16.5, "344049")
-    for z in range(-14, 3, 2):
+    for z in range(-14, 3, 4 if m.lod else 2):
         m.slab(-36, 2.26, z, 0.38, 4.51, 0.16, "ada499")
-    portal(m, -36.32, -5.5, (-1, 0), 0, 11.2)
+    # web-google-01/03: three bays; the doors fill only the middle one, between grey piers.
+    portal(m, -36.32, -5.5, (-1, 0), 0, 6.6)
+    for z in (-9.4, -1.6):
+        m.slab(-36.5, 2.26, z, 0.9, 4.51, 0.8, "8f8d88")
     name = Wall(*m.axis.xy(-39.2, -6.5), -m.axis.s, m.axis.c)
     for i, ch in enumerate("박물관"):
         lettering(m, name, ch, 1.35 * (i - 1), 5.06, 0.05, 0.62, "9a7b45")
     if not m.lod:
         # One flat face of white-framed doors under the beam.
-        for i in range(9):
-            m.slab(-36.56, 1.52, -11.1 + i * 1.4, 0.1, 3.04, 0.11, "f0f1ee")
+        for i in range(7):
+            m.slab(-36.56, 1.52, -8.8 + i * 1.1, 0.1, 3.04, 0.11, "f0f1ee")
         for y in (0.12, 2.42, 3.06):
-            m.slab(-36.57, y, -5.5, 0.08, 0.13, 11.3, "f0f1ee")
+            m.slab(-36.57, y, -5.5, 0.08, 0.13, 6.7, "f0f1ee")
+        for z, w in ((-12.1, 4.6), (0.2, 2.8)):
+            m.slab(-36.1, 2.5, z, 0.36, 0.12, w, "e4e6e2")
+        # Pair of handrails at the right-hand end of the landing.
+        for z in (-0.7, 0.5):
+            for y in (0.5, 0.92):
+                m.slab(-38.5, y, z, 2.2, 0.05, 0.05, "55595a")
+            for x in (-37.42, -39.58):
+                m.slab(x, 0.45, z, 0.05, 0.98, 0.05, "55595a")
     m.slab(-36.87, 5.05, -6.5, 4.65, 1.13, 17.2, stone)
     m.slab(-36.9, 5.79, -6.5, 4.87, 0.4, 17.44, "4f4038")
     m.slab(-27.1, 5.39, -22, 17, 2.8, 15.6, stone)
@@ -846,8 +857,21 @@ def engineer_house(m):
     m.slab(-1.2, 6.15, -15.3, 22, 0.55, 9.4, "d4d3c7")
     m.slab(-1.2, 5.84, -15.3, 21.6, 0.1, 9, "a5a296")
     if not m.lod:
-        for x in (-11.7, -4.4, 2, 9.3):
+        # web-google-01: the doors stand clear between the middle two posts.
+        for x in (-12.4, -5.5, 3.1, 10):
             m.slab(x, 2.6, -19.2, 0.34, 6.4, 0.42, "d9d8ce")
+        # Red name over the doors, and the blue board on the kerb of the island.
+        from detail import lettering
+
+        head = Wall(*m.axis.xy(-1.2, -12.6), -m.axis.c, -m.axis.s)
+        head.box(m, 0, 3.86, 0.05, 6.9, 0.86, 0.14, "e6e2d6")
+        lettering(m, head, "ENGINEERING", 0, 3.86, 0.13, 0.46, "9c2f2b", flat=True)
+        board = Wall(*m.axis.xy(2.8, -25.6), -m.axis.c, -m.axis.s)
+        board.box(m, 0, 0.98, 0, 1.2, 2.36, 0.12, "2b5bbd")
+        board.box(m, 0, -0.12, 0, 1.34, 0.3, 0.5, "1b3f86")
+        lettering(m, board, "310", 0, 1.62, 0.07, 0.34, "f1f3f4", flat=True)
+        for y, w in ((1.16, 0.8), (1.0, 0.56)):
+            board.box(m, 0, y, 0.065, w, 0.05, 0.02, "f1f3f4")
     portal(m, -1.2, -12.37, (0, -1), 0, 6.54)
     m.doors.append(m.axis.pt(-1.2, 0, -12.37))
 
@@ -1346,7 +1370,10 @@ def portal(m, x, z, normal, floor=0, width=4):
         m.n == "59" and normal == (1, 0)
     ):
         m.doors.append(e.pt(0, floor, 0))
-    e.box(m, 0, floor + 1.52, 0, width, 3.04, 0.34, "232a2d" if m.n in ("103", "940") else "31505b")
+    from detail import CURTAINED
+
+    back = "262422" if m.n in CURTAINED else "232a2d" if m.n in ("103", "940") else "31505b"
+    e.box(m, 0, floor + 1.52, 0, width, 3.04, 0.34, back)
     if m.n not in ("301", "70", "103", "151"):
         e.box(m, 0, floor + 3.14, 0.39, width + 0.48, 0.21, 1.25, "a5a9a5")
     if m.lod:

@@ -5,7 +5,7 @@ from math import cos, pi, sin
 
 import shapely as geo
 from carving import engineering28
-from detail import glazing, lettering
+from detail import CURTAINED, glazing, lettering
 from elevations import distant_entry, face, recess
 from landmarks import IVORY, ROOF, portal
 from mesh import Mesh, Wall, edges
@@ -66,7 +66,7 @@ def entry(m, f, width=4, rise=0, depth=0, verified=False, sign=True, *, grade=0)
         # 43-1 has a window beside the door; its plate hangs over the head.
         y = floor + (4.05 if m.n == "43-1" else 2.14)
         u = 0 if m.n == "43-1" else u
-        f.box(m, u, y, out, w, size + 0.38, 0.23, "354855")
+        f.box(m, u, y, out, w, size + 0.38, 0.23, "44474a" if m.n in CURTAINED else "354855")
         lettering(m, f, m.n, u, y, out + 0.14, size, "eceadf")
     m.settle(start)
 

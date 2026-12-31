@@ -313,8 +313,16 @@ def convention(m):
     front.box(m, 0, 4.9, 1.1, 43, 0.4, 2.4, stone)
     for i in range(15 if not m.lod else 0):
         front.box(m, -21 + 3 * i, 2.5, 0.16, 0.12, 4.2, 0.12, "d5d7d2")
+    # entry() sets the doors at the far end of this wall. The last post steps aside
+    # so that both leaves stay in view; no photograph shows this front.
+    door = 20.48
     for i in range(8 if not m.lod else 0):
-        front.box(m, -20.5 + i * 5.86, 2.3, 1.9, 0.42, 4.7, 0.42, stone)
+        u = -20.5 + i * 5.86
+        if abs(u - door) < 2.93:
+            u = door - 3.1
+        front.box(m, u, 2.3, 1.9, 0.42, 4.7, 0.42, stone)
+    if not m.lod:
+        front.box(m, door, 0.02, 1.3, 5.4, 0.12, 2.4, "b9b3a6")
     shut = geo.union_all([north, tower, hall, middle, south])
     lights(m, north, (6.6,), 3.0, 4.6, 2.9, "deep", shut)
     lights(m, tower, (6.6, 10.8) if not m.lod else (10.8,), 2.4, 3.2, 1.6, "deep", shut)

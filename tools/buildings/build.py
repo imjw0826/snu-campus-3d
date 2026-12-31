@@ -11,7 +11,14 @@ import crossings
 import elevations
 import haedong
 import shapely as geo
-from detail import cooler, engineering_entrance, glazing, skylight, tower_skin
+from detail import (
+    CURTAINED,
+    cooler,
+    engineering_entrance,
+    glazing,
+    skylight,
+    tower_skin,
+)
 from facilities import accents, finishes, models, roadside_science
 from fittings import fit_out
 from landmarks import special
@@ -296,11 +303,11 @@ def palette(n, b):
             {
                 "16": "dcdedd",
                 "63": "dededa",
-                "65": "764f45",
+                "65": "5f4f4c",
                 "111": "825e4d",
                 "71": "cabb9d",
             }.get(n, "d2cbbe"),
-            white,
+            "3d4042" if n == "65" else white,
         )
     if b.get("area", 0) < 200 or "저장" in b["name"]:
         return "utility", "b1b6b3", "747f82"
@@ -565,6 +572,9 @@ class Model(Mesh):
         }.get(n, []):
             clear = crossings.path(self, streets, key).buffer(radius, quad_segs=4)
             self.p = max(parts(self.p.difference(clear)), key=lambda p: p.area)
+        if n == "65":
+            # The porch runs back under the hall to its glazed doors.
+            self.cut = self.cut.union(self.rect(36.6, 0, 6.6, 17.2))
         if n == "310":
             self.cut = self.cut.union(self.rect(-1, -16.91, 19.5, 10))
 
@@ -925,7 +935,8 @@ class Model(Mesh):
         if self.n in LISTED:
             self.doors.append(f.pt(0, SILLS.get(self.n, 0), 0.41))
         # A shallow framed pair replaces the box projecting through end walls.
-        f.box(self, 0, 1.45, 0.16 - gap / 2, 2.91, 2.91, 0.49 + gap, "3e585e")
+        back = "27292a" if self.n in CURTAINED else "3e585e"
+        f.box(self, 0, 1.45, 0.16 - gap / 2, 2.91, 2.91, 0.49 + gap, back)
         for i in (-1, 0, 1):
             f.box(self, i * 1.41, 1.45, 0.45, 0.095, 2.91, 0.13, silver)
         for i in (-1, 1):
@@ -965,7 +976,10 @@ class Model(Mesh):
             else:
                 self.base(p, h, 1.65 if raised else 0.4, raised)
             height = h + 3.6 * (f - 1)
-            self.facade(p, h, height, f - 1, roofed=True)
+            upper = p.difference(self.cut) if n == "65" else p
+            self.facade(upper, h, height, f - 1, roofed=True)
+            if n == "65":
+                self.block(p.intersection(self.cut), 5.44, height, "6b5753")
             self.block(
                 p.buffer(0.62 if self.kind == "brick" else 0.25, join_style=2, mitre_limit=2),
                 height,
@@ -1999,12 +2013,16 @@ def halls(m):
                 e.box(m, u, y, 1.55, 4.9, 0.24, 3.2, m.trim)
                 e.box(m, u, y + 0.75, 3, 4.65, 0.85, 0.21, "9daead")
         if n == "65":
+            from elevations import face
+            from punched import local
+
             m.slab(10, h + 0.32, 0, 56, 0.64, 36, "51443c")
             for s in (-1, 1):
                 m.slab(10, 5.96, s * 16.63, 55, 3.1, 0.4, "504d4c")
                 m.slab(10, 4.64, s * 16.9, 55, 0.52, 1.1, "34383c")
-                for j in range(26):
-                    m.slab(-15 + 2 * j, 6.1, s * 16.89, 0.065, 3, 0.19, "383836")
+                side = local(m, 10, s * 16.99, "z", s)
+                for j in range(0 if m.lod else 26):
+                    face(m, side, 2 * j - 25.03, 2 * j - 24.97, 4.9, 7.5, 0, "383836")
         if n == "25-1":
             m.slab(20, 3.41, -18, 21, 6.83, 1.7, "9d513d")
             m.slab(20, 3.02, -18.92, 14, 6.04, 0.42, "2c4650")
