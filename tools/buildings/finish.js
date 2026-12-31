@@ -69,13 +69,13 @@ export function finishFacades(shader) {
         vec2 tile=uv/size;
         tile.x+=.5*mod(floor(tile.y),2.);
         float mortar=seams(tile,vec2(.009)/size,px/size);
-        // Units keep one hue. Only the wine-red dormitories vary visibly.
+        // Units keep one hue. Only dark fired brick varies visibly.
         float id=grain(floor(tile)), shade=1.-smoothstep(.025,.12,px.y);
-        float kiln=mix(.09,.24,step(distance(c,vec3(.1144,.0685,.0544)),.02));
+        float kiln=mix(.17,.34,step(mean,.1));
         c=mix(vec3(mean),c,.86);
         c*=1.+kiln*(grain(floor(tile)+7.3)-.5)*shade*detail;
         c*=1.-.16*shade*detail*smoothstep(.2,.06,fract(tile.y));
-        c=mix(c,vec3(mean)*vec3(1.04,1.,.94)*1.25+.03,.5*mortar*detail);
+        c=mix(c,vec3(mean)*vec3(1.04,1.,.94)*1.2+.02,.32*mortar*detail);
       } else if(timber && !roof) {
         c*=1.+.24*detail*(stain(uv*vec2(26.,.9))-.5);
       } else {
@@ -111,6 +111,22 @@ export function finishFacades(shader) {
       `
       float occlusion=soffit*mix(.69,1.,smoothstep(-1.4,4.6,facadePosition.y));
       reflectedLight.indirectDiffuse*=occlusion;
-      reflectedLight.indirectSpecular*=mix(.66,1.,occlusion);`,
+      reflectedLight.indirectSpecular*=mix(.66,1.,occlusion);
+      if(glazing<.5) {
+        // The light left under an overhang thins out towards its inner end.
+        float deep=smoothstep(.7,.2,occlusion);
+        reflectedLight.indirectDiffuse*=1.-deep*(N.y<-.5?.72:roof?.3:.45);
+      } else if(!roof) {
+        // Panes turned to the afternoon sun mirror a paler sky than the rest,
+        // and trees across the way break up the lowest storeys.
+        float pale=.5+.5*dot(normalize(N.xz+.0001),vec2(-.616,.788));
+        float along=uv.x+N.x*31.+N.z*17.;
+        float crown=2.+7.*stain(vec2(along*.13,3.))+2.4*stain(vec2(along*.8,uv.y*.5));
+        reflectedLight.indirectSpecular*=mix(vec3(.50,.56,.62),vec3(1.12),pale)*mix(vec3(1.),vec3(.42,.48,.36),.85*smoothstep(1.2,-1.2,uv.y-crown));
+        // Glare keeps its place but no longer burns out the bars around it.
+        vec3 glare=reflectedLight.directSpecular, sky=reflectedLight.indirectSpecular;
+        reflectedLight.directSpecular=glare/(1.+3.*max(glare.r,max(glare.g,glare.b)));
+        reflectedLight.indirectSpecular=sky/(1.+.35*max(sky.r,max(sky.g,sky.b)));
+      }`,
     );
 }

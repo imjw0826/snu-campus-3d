@@ -403,12 +403,13 @@ def bay(kind, wall, trim, variant):
             u = side * (0.5 - post)
             v = u + side * 0.019
             m.quad(
-                (u, low, 0.046),
-                (u, high, 0.046),
+                (u - side * 0.02, low, 0.05),
+                (u - side * 0.02, high, 0.05),
                 (v, high, reveal),
                 (v, low, reveal),
                 "596063",
             )
+            m.tone(0.5, 0.36, 0.85, 1.05)
             m.quad(
                 (v, low, reveal),
                 (v, high, reveal),
@@ -418,12 +419,13 @@ def bay(kind, wall, trim, variant):
             )
         r = 0.5 - post
         m.quad(
-            (-r, high, 0.046),
-            (r, high, 0.046),
+            (-r, high - 0.035, 0.05),
+            (r, high - 0.035, 0.05),
             (r, high + 0.017, reveal),
             (-r, high + 0.017, reveal),
             "494c4b",
         )
+        m.tone(0.45, 0.45, 0.8, 0.8)
         m.quad(
             (-r, low, 0.06),
             (r, low, 0.06),
@@ -1126,7 +1128,7 @@ def museum(m):
     pt = m.axis.pt
     m.slab(0, 20.16, 0, 60.6, 0.42, 24.65, "cdd2cf")
     for x, X, y, Y in [(-30, -8, 8.6, 3.7), (-8, 30, 3.7, 0.15)]:
-        m.quad(pt(x, y, -12), pt(X, Y, -12), pt(X, Y, 12), pt(x, y, 12), "a4a599")
+        m.quad(pt(x, y, -12), pt(X, Y, -12), pt(X, Y, 12), pt(x, y, 12), "8f918c")
         for s in [-1, 1]:
             z = s * 12
             m.quad(pt(x, y, z), pt(X, Y, z), pt(X, 20, z), pt(x, 20, z), SHEER)
@@ -1220,7 +1222,7 @@ def kwanjeong(m):
     # Fitted to web-google-01, web-naver-01 and web-naver-02. The survey outline
     # stops at u=64. All three views, and the winter shadow, put the clad south
     # block and its stone podium about 18 m further out. Origin is unchanged.
-    granite, taupe = "686866", "968b7a"
+    granite, taupe = "545453", "968b7a"
     south, inner, soffit = 82, 50, -1.4
     pier = m.rect(-47.6, 0, 7, 10.2)
     gallery = m.rect(-20, -0.2, 48.2, 12.8)

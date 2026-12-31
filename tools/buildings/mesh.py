@@ -88,6 +88,12 @@ class Mesh:
         if a != d and c != d:
             self.indices.extend((i, i + 2, i + 3))
 
+    def tone(self, *scales):
+        """Shade the corners of the last quad, for the fall of light into a reveal."""
+        for i, k in enumerate(scales):
+            rgba = self.colors[-4 + i]
+            self.colors[-4 + i] = tuple(min(255, round(v * k)) for v in rgba[:3]) + (255,)
+
     def box(self, x, y, z, w, h, t, col, c=1, s=0):
         slim = sorted((w, h, t))[1]
         if self.lod and slim < 0.2:

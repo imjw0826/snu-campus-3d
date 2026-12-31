@@ -42,9 +42,9 @@ def hole(style, shade=0):
     glass, frame, mullions, transom, lintel, sill, lower, bars = STYLES[style]
     m = Mesh()
     e = Wall(0, 0, 1, 0)
-    face(m, e, -0.5, 0.5, 0, 1, 0.025, frame, (0.9, 0.9, 0.62, 0.62))
+    face(m, e, -0.5, 0.5, 0, 1, 0.025, frame, (0.62, 0.92, 0.4, 0.3))
     base = 0.24 if lower else 0.05
-    face(m, e, -0.45, 0.45, base, 0.94, 0.04, glass, (0.72, 0.9, 1.12, 0.86))
+    face(m, e, -0.45, 0.45, base, 0.94, 0.04, glass, (0.95, 1.12, 0.6, 0.5))
     if style == "tower":
         if shade:
             face(m, e, -0.45, 0.45, 0.94 - shade * 0.15, 0.94, 0.049, "89887e", (0.91, 0.88, 0.64, 0.72))
@@ -70,9 +70,10 @@ def hole(style, shade=0):
         e.box(m, 0, 1.05, 0.07, 1.1, 0.1, 0.2, lintel)
     if sill:
         e.box(m, 0, -0.025, 0.07, 1.06, 0.05, 0.18, sill)
-    # Side reveals.
+    # Side reveals, dark where they meet the glass.
     for x in (-0.5, 0.5):
-        m.quad((x, 0, 0), (x, 0, 0.09), (x, 1, 0.09), (x, 1, 0), frame)
+        m.quad((x, 0, 0), (x, 0, 0.16), (x, 1, 0.16), (x, 1, 0), frame)
+        m.tone(0.4, 1, 0.8, 0.3)
     return m
 
 

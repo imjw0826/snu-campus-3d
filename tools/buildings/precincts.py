@@ -88,13 +88,16 @@ def postern(m, f, floor, shell, width=2.44, out=1.05):
 
 def light(m, e, w, h, sill=0.26, head=0.8, tint="66828c", trim="cecbc1"):
     # Thin cast shadows behind sill and lintel, two different reflection gradients.
-    face(m, e, -w, w, sill - 0.04, head + 0.035, 0.024, "494844")
-    face(m, e, -w + 0.018, -0.012, sill, head, 0.047, tint, (0.67, 0.88, 1.15, 0.94))
-    face(m, e, 0.012, w - 0.018, sill, head, 0.047, tint, (0.8, 0.95, 1.06, 0.7))
+    # The backing shows as a band of shade under the head and beside the returns.
+    face(m, e, -w, w, sill - 0.04, head + 0.035, 0.024, "2b2b29")
+    face(m, e, -w + 0.018, -0.012, sill, head - 0.028, 0.047, tint, (0.95, 1.12, 0.85, 0.66))
+    face(m, e, 0.012, w - 0.018, sill, head - 0.028, 0.047, tint, (1.0, 1.1, 0.8, 0.85))
     face(m, e, -0.012, 0.012, sill, head, 0.051, trim)
     for s in (-1, 1):
         u = s * w
-        m.quad(e.pt(u, sill, 0.026), e.pt(u, head, 0.026), e.pt(u, head, h), e.pt(u, sill, h), "83796e")
+        v = s * (w - 0.02)
+        m.quad(e.pt(v, sill, 0.05), e.pt(v, head, 0.05), e.pt(u, head, h), e.pt(u, sill, h), "83796e")
+        m.tone(0.36, 0.26, 0.85, 1.05)
     e.box(m, 0, sill - 0.015, h / 2, 2 * w + 0.026, 0.03, h, trim)
 
 
@@ -102,7 +105,7 @@ def unit(style):
     m = Mesh()
     e = Wall(0, 0, 1, 0)
     if style == "brick":
-        face(m, e, -0.22, 0.22, 0.01, 0.99, 0.01, "463b35")
+        face(m, e, -0.22, 0.22, 0.01, 0.99, 0.01, "2f2926")
         face(m, e, -0.185, 0.185, 0.01, 0.29, 0.03, "ddd8cd")
         light(m, e, 0.165, 0.25, 0.31, 0.86, "52626a", "aaa698")
         face(m, e, -0.185, 0.185, 0.87, 0.99, 0.03, "ddd8cd")
@@ -111,6 +114,7 @@ def unit(style):
         face(m, e, 0.212, 0.274, 0, 1, 0.27, "b9ada0")
         for u in (0.212, 0.274):
             m.quad(e.pt(u, 0, 0), e.pt(u, 1, 0), e.pt(u, 1, 0.27), e.pt(u, 0, 0.27), "a4988b")
+            m.tone(0.5, 0.5, 1, 1)
     elif style == "bk":
         face(m, e, -0.5, 0.5, 0.03, 0.97, 0.018, "445560")
         face(m, e, -0.49, 0.03, 0.08, 0.86, 0.045, "c8774e")
@@ -126,7 +130,7 @@ def unit(style):
         face(m, e, -0.5, 0.5, 0.22, 0.25, 0.06, "e2e5df")
         face(m, e, -0.5, 0.5, 0.74, 0.77, 0.06, "e2e5df")
     elif style == "glass38":
-        light(m, e, 0.499, 0.16, 0.03, 0.985, "1597a6", "a9c4c4")
+        light(m, e, 0.499, 0.16, 0.03, 0.985, "17829a", "a9c4c4")
         face(m, e, -0.5, 0.5, 0.015, 0.21, 0.06, "16727f")
         face(m, e, -0.5, 0.5, 0.66, 0.679, 0.06, "a9c4c4")
     elif style == "glass":
@@ -241,11 +245,12 @@ def museum83(m):
 def dorm_light(shade):
     m = Mesh()
     e = Wall(0, 0, 1, 0)
-    face(m, e, -0.5, 0.5, 0, 1, 0.02, "344d4e")
-    face(m, e, -0.48, 0.48, 0.04, 0.95, 0.043, "598481")
-    face(m, e, -0.48, 0.48, 0.86 - 0.15 * shade, 0.96, 0.056, "548575")
+    face(m, e, -0.5, 0.5, 0, 1, 0.02, "232c2d")
+    face(m, e, -0.48, 0.48, 0.04, 0.91, 0.043, "598481", (0.95, 1.1, 0.7, 0.6))
+    face(m, e, -0.48, 0.48, 0.84 - 0.15 * shade, 0.92, 0.056, "548575", (0.95, 0.9, 0.6, 0.55))
     for u in (-0.5, 0.5):
         m.quad(e.pt(u, 0, 0), e.pt(u, 1, 0), e.pt(u, 1, 0.21), e.pt(u, 0, 0.21), "826d59")
+        m.tone(0.42, 0.3, 0.85, 1.05)
     face(m, e, -0.49, 0.49, 0.29, 0.34, 0.07, "ccc9bb")
     face(m, e, -0.018, 0.018, 0, 0.32, 0.07, "ccc9bb")
     for y in (0.08, 0.2):
@@ -587,7 +592,7 @@ def student(m):
         cut = recess(m, f, 5.66, 1.14 + inset)
         lower = m.p.difference(cut).difference(m.cut)
         soffit = 5.77 if n == "924" else 5.04
-        wall = "5f4a42"
+        wall = "574038"
         m.block(lower, -9, soffit - 6.5, wall)
         skin(m, lower, soffit - 6.5, soffit, 2, wall, "brick", 3.35)
         if inset:
