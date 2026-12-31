@@ -386,6 +386,7 @@ for _, _, _, q, _ in ENDS:  # 넓은 포장 안에 놓인 끝 참은 바탕 포�
     if a_[k] > .3 * n_.area:
         q = q.difference(unary_union([layers['road'], layers['stair'], solid]))
         for i in a_: layers[i] = unary_union([layers[i], q]) if i == k else layers[i].difference(q)
+layers = {k: unary_union(polys(g)) for k, g in layers.items()}  # 선 조각이 섞이면 그 면의 경계가 통째로 빠지므로 면만 남긴다
 np.savez(W + 'ground.npz', G=G2.astype('f4'), G1=G1.astype('f4'), step=GS)
 pickle.dump(dict(layers=layers, walls=wl, solid=solid, passages=[(w['id'], b['id'], list(g.coords), w['w'], w['type']) for w, b, g in passages], water=WLEV, camp=camp, bollard=bollard, open=unary_union(OPEN)), open(W + 'layers.pkl', 'wb'))
 # ---- 5. 평면 분할 ----
@@ -544,7 +545,7 @@ for i, a in enumerate(g.tolist()): at[VR[i]].setdefault(a, []).append(i)
 _rv = np.unique(TR[np.array(tcls) == code['road']])
 for c_, u_, w_, y_ in PORTAL:  # 터널 안 찻길은 옆 비탈을 따라 기울지 않게 한 높이로 눕히고, 바깥 14m에서 이어 준다
     d_ = XY[_rv] - c_; s_, o_ = d_ @ u_, d_ @ (-u_[1], u_[0]); f_ = np.clip((s_ + 14) / 13, 0, 1); f_ = f_ * f_ * (3 - 2 * f_) * ((s_ < 19) & (abs(o_) < w_ + 2.5)); Y[_rv] = Y[_rv] * (1 - f_) + (y_ + .02) * f_
-raw = Y.copy(); snapped = 0; tied_ = []; tcl_ = np.array(tcls); sf_ = TR[np.isin(tcl_, [code[k] for k in ('side', 'paved', 'lot')]) & (g[TR[:, 0]] == 2)]; softv = set(np.unique(sf_).tolist())
+raw = Y.copy(); snapped = 0; tied_ = []; tcl_ = np.array(tcls); sf_ = TR[np.isin(tcl_, [code[k] for k in ('side', 'foot', 'paved', 'lot')]) & (g[TR[:, 0]] == 2)]; softv = set(np.unique(sf_).tolist())
 for q_, d_ in at.items():
     if 2 not in d_: continue
     j = d_[2][0]; ref = None
@@ -583,7 +584,7 @@ for it in range(1400):
 Y = Y[M] + of; mv = np.flatnonzero((np.abs(Y - Yb) > .02) & (g == 2))
 spread(mv, (Y - Yb)[mv]); log('paved flattened', len(mv))
 e_ = XY - np.array((187, -382.5)); r_ = e_ @ np.array((.1045, -.9945)); q_ = np.isin(g, (1, 2)) & (np.abs(e_ @ np.array((.9945, .1045))) < .06) & (r_ > 7.5) & (r_ < 10.9); Y[q_] = 107.04 + (r_[q_] - 7.6) / 3.2 * 1.32; print('49동 객석 끝', int(q_.sum()))  # 객석 북쪽 끝: 바깥 포장은 단을 따라 꺾이지 않고 고르게 오른다
-P_ = np.c_[XY, Y][TR]; n_ = np.cross(P_[:, 1] - P_[:, 0], P_[:, 2] - P_[:, 0]); s_ = np.hypot(n_[:, 0], n_[:, 1]) / np.maximum(np.abs(n_[:, 2]), 1e-9); q_ = np.isin(np.array(tcls), [code[k] for k in ('side', 'paved', 'lot')]) & (g[TR[:, 0]] == 2) & (s_ > .5) & (np.hypot(P_[:, :, 0].mean(1) - 187, P_[:, :, 1].mean(1) + 382.5) > 13); tcls = [code['wall' if b > 1.2 else 'grass'] if a else c for a, b, c in zip(q_, s_, tcls)]  # 끝내 급한 자투리는 포장이 아니라 비탈이나 옹벽이다
+P_ = np.c_[XY, Y][TR]; n_ = np.cross(P_[:, 1] - P_[:, 0], P_[:, 2] - P_[:, 0]); s_ = np.hypot(n_[:, 0], n_[:, 1]) / np.maximum(np.abs(n_[:, 2]), 1e-9); q_ = np.isin(np.array(tcls), [code[k] for k in ('side', 'foot', 'paved', 'lot')]) & (g[TR[:, 0]] == 2) & (s_ > .5) & (np.hypot(P_[:, :, 0].mean(1) - 187, P_[:, :, 1].mean(1) + 382.5) > 13); tcls = [code['wall' if b > 1.2 else 'grass'] if a else c for a, b, c in zip(q_, s_, tcls)]  # 끝내 급한 자투리는 포장이 아니라 비탈이나 옹벽이다
 for ids in MERGED:  # 상판 밑의 땅은 끝까지 상판보다 낮게
     w, sd = (next(w for w in ways if w['id'] == i) for i in ids[:2]); L = LineString(w['c']); j = np.where((g == 2) & shapely.intersects_xy(L.buffer(w['w'] / 2 + sd['w'], cap_style='flat').buffer(.06), XY[:, 0], XY[:, 1]))[0]; ss = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(w['c'], w['c'][1:])])]; Y[j] = np.minimum(Y[j], np.interp(shapely.line_locate_point(L, shapely.points(XY[j])), ss, w['h']) - .6)
 # ---- 7. 수직면(연석·챌판·옹벽) ----

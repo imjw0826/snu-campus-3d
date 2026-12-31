@@ -1102,7 +1102,7 @@ def gate(m):
         m.slab(x, y, 0, 0.6, 0.57, 2.35, "c7c8c2")
 
 
-SHEER, BRACE = "747f7c", "939e9a"
+SHEER, BRACE = "848d90", "a5b1ae"
 
 
 def museum(m):
@@ -1205,7 +1205,7 @@ def museum(m):
         m.slab(30.04, y, 0, 0.1, 0.13 if 1 < y < 19 else 0.3, 24, "b9c4bf")
     for j in range(0, 5, 2 if m.lod else 1):
         m.slab(30.02, 10.07, -12 + j * 6, 0.05, 19.85, 0.24, BRACE)
-    mid, head, back = 14.1, 19.75, -29.35
+    mid, head, back = 14.1, 19.75, -29.9
 
     def foot(z):
         return 8.6 + (z + 12) * 3.2 / 24
@@ -1215,14 +1215,14 @@ def museum(m):
         pt(back, foot(11.8) - 0.25, 11.8),
         pt(back, 20, 11.8),
         pt(back, 20, -11.8),
-        "65706d",
+        "7d868a",
     )
     m.span((-29.75, foot(-12.05), -12.05), (-29.75, foot(12.05), 12.05), 0.6, 0.5, "a9b3ae")
     for y, h in ((mid, 0.42), (head, 0.5)):
-        m.slab(-29.75, y, 0, 0.6, h, 24.1, "a9b3ae")
+        m.slab(-29.8, y, 0, 0.5, h * 0.7, 24.1, "b3bfbb")
     for j in range(7):
         z = -11.85 + j * 3.95
-        m.slab(-29.75, (foot(z) + head) / 2, z, 0.56, head - foot(z), 0.34, "a9b3ae")
+        m.slab(back, (foot(z) + head) / 2, z, 0.05, head - foot(z), 0.34, "aebbb7")
         if j == 6:
             continue
         for lower in (True, False):
@@ -1230,11 +1230,27 @@ def museum(m):
             ends = (z + 0.3, z + 3.65)
             low = [foot(v) + lo if lower else lo for v in ends]
             a, b = (hi, low[1]) if j % 2 == 0 else (low[0], hi)
-            m.span((-29.7, a, z + 0.3), (-29.7, b, z + 3.65), 0.42, 0.42, "a9b3ae")
+            # The frame stands behind the channel glass, so it lies flat under its ribs.
+            t = 0.21 * hypot(3.35, b - a) / 3.35
+            x = back - 0.02
+            m.quad(
+                pt(x, a - t, z + 0.3),
+                pt(x, b - t, z + 3.65),
+                pt(x, b + t, z + 3.65),
+                pt(x, a + t, z + 0.3),
+                "aebbb7",
+            )
         if not m.lod:
-            for i in range(1, 6):
-                v = z + i * 3.95 / 6
-                m.slab(back - 0.03, (foot(v) + head) / 2, v, 0.05, head - foot(v), 0.05, "76817d")
+            for i in range(12):
+                v = z + (i + 0.5) * 3.95 / 12
+                low, x = foot(v), back - 0.035
+                m.quad(
+                    pt(x, low, v - 0.02),
+                    pt(x, low, v + 0.02),
+                    pt(x, head, v + 0.02),
+                    pt(x, head, v - 0.02),
+                    "8b9698",
+                )
     # A slanting window opens towards the corner at the right of the front.
     view = ((9.0, 15.1), (11.75, 15.5), (11.75, 17.4), (9.0, 16.3))
     m.quad(*(pt(-30.12, y, z) for z, y in view), "4c6470")

@@ -30,6 +30,7 @@ STYLES = {
     "blind": ("75898f", "e2e2dc", (0.5,), 0.3, None, "d3cdc0", None, 0),
     "brown": ("6c7f86", "625850", (0.5,), None, None, "b0a596", None, 0),
     "dorm": ("4f7b7a", "e2e5e0", (0.5,), 0.3, None, "d8d4c8", None, 0),
+    "dorm906": ("4f7b7a", "d9dad2", (0.5,), 0.3, None, "a08a70", None, 0),
     "tower": ("55707a", "3f484a", (), None, None, "a89785", None, 0),
     "slim": ("6b7f86", "dcdcd8", (), 0.4, None, "bdbdb8", None, 0),
     "balcony": ("5f9290", "dfe2dc", (0.34, 0.67), 0.36, None, None, None, 0),

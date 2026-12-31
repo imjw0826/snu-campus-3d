@@ -97,8 +97,8 @@ for bz in np.arange(-1720, 2160, 150.):  # 나머지 동네는 구역마다 방�
                 u += w + RO.uniform(1.4, 3.0)
 LOTS = np.array(LOTS); _ld = np.maximum.reduce([X0 - LOTS[:, 0], LOTS[:, 0] - X1, Z0 - LOTS[:, 2], LOTS[:, 2] - Z1]); LOTS = LOTS[np.argsort(_ld)[:4600]]; np.save(W + 'out/town.npy', LOTS); print('동네 집', len(_ld), '→', len(LOTS), '거리', _ld.min().round(), np.sort(_ld)[:4600].max().round())
 # 가장자리 숲을 더 촘촘히, 큰길에는 가로수
-x, z = RO.uniform(X0 - 300, X1 + 300, 60000), RO.uniform(Z0 - 300, Z1 + 300, 60000); _nr = np.maximum.reduce([X0 - x, x - X1, Z0 - z, z - Z1]); k = (_nr > 1) & (RO.random(len(x)) > (_nr / 300) ** .7) & (ndv(x, z) > .5) & ~OCC[_oi(x, z)]; x, z = x[k], z[k]; k = cKDTree(FT[:, [0, 2]]).query(np.c_[x, z])[0] > 3.2; x, z = x[k][:10500], z[k][:10500]; wv = winter(x, z); pn = RO.random(len(x)) < np.clip((wv - .30) / .25, .08, .92)
-FT = np.concatenate([FT, np.c_[x, _fs(YF, x, z) - .3, z, RO.uniform(8.5, 13, len(x)), np.where(pn, 2, np.where(RO.random(len(x)) < .55, 0, 3))]]); st19 = []
+x, z = RO.uniform(X0 - 300, X1 + 300, 60000), RO.uniform(Z0 - 300, Z1 + 300, 60000); _nr = np.maximum.reduce([X0 - x, x - X1, Z0 - z, z - Z1]); k = (_nr > 1) & (RO.random(len(x)) > (_nr / 300) ** .7) & (ndv(x, z) > .5) & ~OCC[_oi(x, z)]; x, z = x[k], z[k]; k = cKDTree(FT[:, [0, 2]]).query(np.c_[x, z])[0] > 3.2; x, z = x[k][:10500], z[k][:10500]; wv = winter(x, z); pn = clus(x, z, RO.random(len(x)), 90, 5.) < np.clip((wv - .30) / .25, .08, .92)
+FT = np.concatenate([FT, np.c_[x, _fs(YF, x, z) - .3, z, RO.uniform(8.5, 13, len(x)), np.where(pn, 2, np.where(clus(x, z, RO.random(len(x)), 70, 31.) < .55, 0, 3))]]); st19 = []
 for g, wd, big, *_ in LINES:
     if big: st19 += [(p.x - (q.y - p.y) / .5 * o, p.y + (q.x - p.x) / .5 * o) for s in np.arange(5, min(g.length, 330) - 1, 9) for p, q in [(g.interpolate(s), g.interpolate(s + .5))] for o in (-wd / 2 - .8, wd / 2 + .8)]
 st19 = np.array([q for q in st19 if So.contains(Point(q))] or np.zeros((0, 2))); FT = FT[~OCC[_oi(FT[:, 0], FT[:, 2])]]

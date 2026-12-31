@@ -291,13 +291,13 @@ def dormitory(m, p, lo, hi, count, wall, blank=None, door=None, voids=None, plat
                         ("blind", shade), lambda shade=shade: dorm_light(shade), e, u, y + 0.87, 0, w, 1.57
                     )
             else:
-                row(m, e, y + 0.95, 1.42, spots, "dorm")
+                row(m, e, y + 0.95, 1.42, spots, "dorm906" if m.n == "906" else "dorm")
             if m.lod or m.n not in ("904", "905", "906"):
                 continue
             for i, (a, b) in enumerate(itertools.pairwise(spots)):
                 # Timber fills the gap between two lights, always in the same columns.
                 if (j % plates == 0 and i % 4 < 2) or (j % 3 == 1 and i % 4 == 3):
-                    face(m, e, a[0] + 0.8, b[0] - 0.8, y + 0.95, y + 2.37, 0.03, "5c4c48")
+                    face(m, e, a[0] + 0.8, b[0] - 0.8, y + 0.95, y + 2.37, 0.03, "6b513d")
         if not m.lod and e.w > 12 and m.n != "901":
             for u in (spots[0][0] - 1.36, spots[-1][0] + 1.36):
                 e.box(m, u, (lo + hi) / 2, 0.09, 0.13, hi - lo, 0.13, "4b403a")
@@ -685,11 +685,14 @@ def student(m):
     elif arcade:
         # Rendered wall behind the piers, with ordinary windows and steel doors.
         m.block(base, -10, 0, "a99f8d")
-        m.block(base, 0, ground, "d0c2a8", underside=False)
+        m.block(base, 0, ground, "b9ad98" if n == "906" else "d0c2a8", underside=False)
+        if n == "906":
+            # Plastered ceiling over the walk, darker than the brick above it.
+            m.block(m.p, ground - 0.08, ground - 0.01, "8a8172")
         for e in edges(base):
             if e.w > 3:
                 spots = evenly(e.w, 5, 1.7, margin=0.4)
-                row(m, e, 1.05, 1.5, spots, "dorm")
+                row(m, e, 1.05, 1.5, spots, "dorm906" if n == "906" else "dorm")
                 if not m.lod:
                     for u, _ in spots[1::3]:
                         spot = geo.Point(e.xy(u + 2.1))
@@ -703,7 +706,7 @@ def student(m):
             for i in range(2, int(e.w), 5):
                 if not m.cut.intersects(geo.Point(e.xy(i)).buffer(0.7)):
                     e.box(m, i, (ground - 6) / 2, -0.46, 0.64, ground + 6, 0.64, IVORY)
-    wall = CAST if family else "bb9d7d"
+    wall = CAST if family else "bf9f78" if n == "906" else "bb9d7d"
     p = m.p
     if family:
         p = m.p.intersection(m.rect(0, 0, m.w, m.d + 1))
@@ -814,7 +817,7 @@ def student(m):
             bar = m.rect(20, 0, 72.6, 80)
             dormitory(m, shell.difference(bar), ground, height, m.count - 1, wall, voids=voids)
             dormitory(
-                m, shell.intersection(bar), ground, height, m.count - 1, "a5694a", voids=voids, plates=2
+                m, shell.intersection(bar), ground, height, m.count - 1, "8f6c4c", voids=voids, plates=2
             )
         else:
             dormitory(m, shell, ground, height, m.count - 1, wall, voids=voids)

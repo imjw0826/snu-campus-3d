@@ -264,15 +264,20 @@ def tower_skin(m, tower, h, levels):
 
 
 def engineering_entrance(m):
+    from elevations import face
     from landmarks import portal
 
     # Main west entrance at the mapped 301 door, below the central glazing.
     e = Wall(*m.axis.xy(-44, -20.35), -m.axis.c, -m.axis.s)
     portal(m, -44, -20.35, (0, -1), 0, 13)
     for u in (-8.3, 8.3):
-        e.box(m, u, 1.84, 0.09, 3.4, 3.72, 0.29, "47616b")
+        e.box(m, u, 1.84, 0.09, 3.4, 3.72, 0.29, "323536")
     for u in (*range(-10, -6), *range(7, 11)):
-        e.box(m, u, 1.86, 0.29, 0.064, 3.73, 0.16, "b3bcbc")
+        e.box(m, u, 1.86, 0.29, 0.064, 3.73, 0.16, "6a7071")
+    # n-fdcaf4da: everything under the porch reads dark, with black posts by the doors.
+    e.box(m, 0, 4.2, 0.12, 20, 1.9, 0.5, "2a2c2c")
+    for u in (-6.75, 6.75):
+        e.box(m, u, 1.84, 0.3, 0.42, 3.72, 0.4, "232525")
     if not m.lod:
         for u in (-5, -3, -1, 1, 3, 5):
             e.box(m, u, 1.14, 0.432, 0.056, 0.72, 0.087, "d6d6c8")
@@ -287,11 +292,12 @@ def engineering_entrance(m):
             e.box(m, u + side * 0.92, 31.8, 0.46, 0.15, 53.2, 0.86, "34414b")
         for k in range(14):
             y = 5.2 + k * 3.8
-            e.box(m, u, y + 0.76, 0.33, 1.6, 1.25, 0.14, "57717f")
+            face(m, e, u - 0.8, u + 0.8, y + 0.135, y + 1.385, 0.4, "57717f")
             e.box(m, u, y + 1.38, 0.68, 1.84, 0.18, 1.15, "454b4e")
             e.box(m, u, y + 1.25, 1.22, 1.84, 0.5, 0.14, "30363a")
     for k in range(1, 14):
-        e.box(m, 0, 5.2 + k * 3.8 + 0.5, 0.17, 17.2, 0.34, 0.06, "3a4045")
+        y = 5.7 + k * 3.8
+        face(m, e, -8.6, 8.6, y - 0.17, y + 0.17, 0.2, "3a4045")
     # Sloping glass canopy, eight lights wide, spreading towards the fascia.
     pt = m.axis.pt
     wall, eave = 8.72, 10.4
@@ -299,7 +305,7 @@ def engineering_entrance(m):
         [(-44 + s * eave, 4.48, -27.48) for s in (-1, 1)],
         [(-44 + s * wall, 8.41, -19.88) for s in (-1, 1)],
     )
-    m.quad(pt(*hips[0][0]), pt(*hips[0][1]), pt(*hips[1][1]), pt(*hips[1][0]), "8d9f9b")
+    m.quad(pt(*hips[0][0]), pt(*hips[0][1]), pt(*hips[1][1]), pt(*hips[1][0]), "7d918b")
     for i in range(0, 9, 2 if m.lod else 1):
         x, X = -44 - eave + i * eave / 4, -44 - wall + i * wall / 4
         m.span((x, 4.59, -27.48), (X, 8.52, -19.88), 0.16, 0.11, "33444b")
@@ -312,7 +318,7 @@ def engineering_entrance(m):
     for s in (-1, 1):
         a, b = pt(-44 + s * eave, 4.48, -27.48), pt(-44 + s * wall, 8.41, -19.88)
         c = pt(-44 + s * (eave + 0.35), 4.2, -19.88)
-        m.quad(a, b, c, c, "93a5a0")
+        m.quad(a, b, c, c, "7d918b")
         for p, q in ((a, b), (b, c), (c, a)):
             m.beam(p, q, 0.13, 0.13, "33444b")
     bevel_box(m, e, 0, 4.01, 7.17, 21.1, 1.07, 0.39, 0.071, "283639")
@@ -349,7 +355,7 @@ def glazing(m, e, width, floor, d):
                 floor + 0.12,
                 floor + 2.49,
                 d,
-                "2d2f30" if m.n in CURTAINED else "46585f" if m.n in ("103", "940") else "7197a4",
+                "2d2f30" if m.n in CURTAINED else "46585f" if m.n in ("103", "301", "940") else "7197a4",
                 (0.41, 0.54, 0.89, 0.62),
             )
             for y, h in ((1.07, 0.075), (1.2, 0.025)):

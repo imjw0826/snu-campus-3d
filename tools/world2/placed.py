@@ -674,6 +674,19 @@ for Q_ in PORCH:
     print('porch', np.round(at(0, d1), 1), n_, 'risers', round(rs, 3))
 x0, x1, z0, z1, ya, yb = STEP59; n_ = 7
 for k in range(1, n_ + 1): u = x0 + (x1 - x0) * (k - 1) / n_; tread([(u, z0), (u + (x1 - x0) / n_ + (.03 if k < n_ else .5), z0), (u + (x1 - x0) / n_ + (.03 if k < n_ else .5), z1), (u, z1)], ya + (yb - ya) * k / n_ + (.004 if k == n_ else 0), .35)
+# 38동 서쪽: 바깥 보도의 높이를 유리까지 그대로 잇는 비탈 포장. 북쪽 1층 바닥으로는 단을 내려가고 남쪽 끝은 난간으로 막는다
+L38, D38 = DECK38; s_ = np.linspace(0, L38, 26); h_ = np.array([gf(*_s38(s, -.9)) for s in s_]); h_ = np.maximum.accumulate(np.convolve(np.r_[h_[0], h_, h_[-1]], [.25, .5, .25], 'valid')) + .02; q3 = lambda s, o, y: (_s38(s, o)[0], y, _s38(s, o)[1])
+for a, b, ya, yb in zip(s_, s_[1:], h_, h_[1:]):
+    q = [q3(a, -.35, ya), q3(b, -.35, yb), q3(b, D38, yb), q3(a, D38, ya)]; quad(*q, code['side']); quad(*q[::-1], code['side']); NAVX.extend([q[0], q[1], q[2], q[0], q[2], q[3]])
+    quad(q3(a, -.35, ya - .5), q3(b, -.35, yb - .5), q3(b, -.35, yb), q3(a, -.35, ya), code['greystone'])
+_y = 114.46; _k = max(2, math.ceil((h_[1] - _y) / .16)); _h = lambda v: float(np.interp(v, s_, h_))  # 38동 1층 바닥 높이까지 내려가는 단. 너비와 수는 추정
+for k in range(1, _k): tread([_s38(1.0, D38 - .05 + .32 * (k - 1)), _s38(4.0, D38 - .05 + .32 * (k - 1)), _s38(4.0, D38 + .32 * k), _s38(1.0, D38 + .32 * k)], _h(2.5) - (_h(2.5) - _y) * k / _k, .5)
+for a_, b_ in ((.1, .9), (4.1, 5.6)): railing([_s38(a_, D38 - .1), _s38(b_, D38 - .1)], [_h(a_), _h(b_)], 1.05, 'metal', 1.5, 4, 0)
+beam(q3(0, D38 - .08, h_[0] - .81), q3(5.8, D38 - .08, h_[0] + (h_[3] - h_[0]) * 5.8 / s_[3] - .81), .16, 1.6, code['greystone']); beam(q3(-.02, -.35, h_[0] - .81), q3(-.02, D38, h_[0] - .81), .16, 1.6, code['greystone'])  # 땅속까지 내려 끝이 떠 보이지 않게 한다
+beam(q3(L38, -.35, h_[-1] - 2.6), q3(L38, D38, h_[-1] - 2.6), .24, 5.2, code['deck']); railing([_s38(L38 - .15, .2), _s38(L38 - .15, D38 - .1)], [h_[-1]] * 2, 1.05, 'metal', 1.5, 4, 0); print('38 deck', np.round(h_[[0, 2, 12, 25]], 2), _k)
+# 58동 현관 바닥: 붉은 띠가 밝은 판을 두르는 무늬가 문까지 이어진다(사진 058/web-google-02·03)
+_in = [rect58(t + .1, t + 1.70, d + .075, d + 1.065) for t in np.arange(20.7, 32.8, 1.8) for d in np.arange(-9.12, 8.6, 1.14)]; _bx = rect58(20.7, 33.1, -9.1, 8.4)
+flatdec(_bx.difference(unary_union(_in)), 79.835, 'redpave'); flatdec(unary_union(_in).intersection(_bx), 79.835, 'granite')
 np.save(W + 'navx.npy', np.array(NAVX, float).reshape(-1, 3))
 # 86동 앞 찻길 글씨 '치과병원'(거리 사진 266°)
 from PIL import Image as Im_, ImageDraw as Id_, ImageFont as If_
