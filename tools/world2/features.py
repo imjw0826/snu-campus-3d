@@ -182,9 +182,9 @@ paint(_dl, code['white'], up=.007)
 for x_, z_ in ((-11, 2.6), (-12.4, 1.2), (-10.4, -2.4), (-11.9, -2.9), (-13.2, -.9), (11.2, 2.7), (12.5, 1.1), (11.0, -2.6), (12.3, -2.2), (13.4, .3)):  # 정문 다리 둘레의 낮은 돌기둥
     p_ = (gx0 + x_, gz0 + z_)
     if road.distance(Point(p_)) > .6: beam((p_[0], gf(*p_) - .1, p_[1]), (p_[0], gf(*p_) + (.75 if x_ % 2 < 1 else .95), p_[1]), .42, .42, code['deck'], (1, 0, 0))
-# 30-2동 앞 둥근 광장: 밝은 돌과 짙은 돌의 동심원(사진). 가운데와 크기는 추정
-_rc = Point(-98.8, 300.6); _p3 = V[TRI[np.isin(TC, [code[k] for k in ('side', 'ped', 'foot', 'paved')])]]; _p3 = _p3[np.hypot(_p3[:, 0, 0] + 98.8, _p3[:, 0, 1] - 300.6) < 14]; _tr3 = STRtree(shapely.polygons(_p3[:, :, :2])); _wk = unary_union([LY[k] for k in ('side', 'ped', 'foot', 'paved')]).difference(unary_union([LY['road'].buffer(.3), LD['solid'].buffer(.15)])).intersection(_rc.buffer(4.6)); _wk = next((q for q in getattr(_wk, 'geoms', [_wk]) if q.distance(_rc) < .5), Polygon()); _rs = lambda r0, r1: _rc.buffer(r1, 40).difference(_rc.buffer(r0, 40) if r0 else Polygon()).intersection(_wk)  # 상점 앞 걷는 자리에만 깐다
-for _r, _c in ((_rs(0, .8), 'darkstone'), *((_rs(.8 + .95 * k, .8 + .95 * (k + 1)), 'greystone' if k % 2 == 0 else 'darkstone') for k in range(4))): paint([t for g in getattr(_r, 'geoms', [_r]) if g.geom_type == 'Polygon' for t in shapely.constrained_delaunay_triangles(g).geoms], code[_c], _tr3, _tr3.geometries, _p3)
+# 30-2동 북쪽 갈림길: 밝은 돌과 짙은 돌의 동심원을 길바닥에 깐다(사진 30-2/web-google-02에서 굽은 창 앞 길 한가운데에 있다. 가운데와 크기는 추정)
+_rc = Point(-100.4, 293.9); _rs = lambda r0, r1: _rc.buffer(r1, 40).difference(_rc.buffer(r0, 40) if r0 else Polygon()).intersection(LY['road'].buffer(-.12))
+for k_, c_ in ((0, 'greystone'), (1, 'darkstone')): paint([t for r_ in range(k_, 7, 2) for q in [_rs(.9 * r_ + .6 * (r_ > 0), .9 * r_ + 1.5)] for g in getattr(q, 'geoms', [q]) if g.geom_type == 'Polygon' for t in shapely.constrained_delaunay_triangles(g).geoms], code[c_])
 on([Point(ROUND18[0]).buffer(ROUND18[1] - .1, 24).difference(Point(ROUND18[0]).buffer(.8, 12))], 'greystone'); on([Point(ROUND18[0]).buffer(r_ + .16, 24).difference(Point(ROUND18[0]).buffer(r_ - .16, 24)) for r_ in (1.5, 2.6, 3.7)], 'darkstone', .012)
 # 58동 앞마당: 붉은 벽돌 사이에 밝은 판석을 격자로 깐 길(사진)
 A58, B58 = np.array((-44.6, -625.2)), np.array((-24., -623.6)); t58 = (B58 - A58) / np.hypot(*(B58 - A58)); n58 = np.array((-t58[1], t58[0])); at58 = lambda t, d: tuple(A58 + t58 * t + n58 * d); rect58 = lambda t0, t1, d0, d1: Polygon([at58(t0, d0), at58(t1, d0), at58(t1, d1), at58(t0, d1)])
