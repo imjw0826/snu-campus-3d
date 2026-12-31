@@ -390,7 +390,7 @@ np.savez(W + 'ground.npz', G=G2.astype('f4'), G1=G1.astype('f4'), step=GS)
 pickle.dump(dict(layers=layers, walls=wl, solid=solid, passages=[(w['id'], b['id'], list(g.coords), w['w'], w['type']) for w, b, g in passages], water=WLEV, camp=camp, bollard=bollard, open=unary_union(OPEN)), open(W + 'layers.pkl', 'wb'))
 # ---- 5. 평면 분할 ----
 band_poly = WLN.buffer(.3, cap_style='flat', join_style='mitre').difference(unary_union([corr, stair, solid, water]))
-edges = [region.boundary, clean(walk_, .02).boundary] + [g.boundary for g in layers.values() if not g.is_empty] + [solid.boundary, band_poly.boundary] + [q[3].boundary for q in ENDS] + [p.boundary.intersection(tier.buffer(.01)) for p, _ in TIERP] + ([STAIR0.boundary.intersection(tier.buffer(.01))] if not tier.is_empty else [])  # 단 안에 놓인 계단은 옆선을 남겨야 디딤판이 갈린다
+edges = [region.boundary, clean(walk_, .02).boundary] + [g.boundary for g in layers.values() if not g.is_empty] + [solid.boundary, band_poly.boundary] + [q[3].boundary for q in ENDS] + [p.boundary.intersection(tier.buffer(.01)) for p, _ in TIERP] + [p.boundary for (p, _), q in zip(FLATP, FLAT) if q[0] == 'foot302'] + ([STAIR0.boundary.intersection(tier.buffer(.01))] if not tier.is_empty else [])  # 단 안에 놓인 계단은 옆선을 남겨야 디딤판이 갈린다
 hard = unary_union([bu, cor, layers['paved']]).buffer(10); hp = [q for q in polys(hard)]; ht = STRtree(hp); wood_near = built.buffer(160); wt = STRtree(polys(wood_near))
 def quad():
     cells = [(x, z, 32.) for x in np.arange(X0, X1, 32) for z in np.arange(Z0, Z1, 32)]; out = []
@@ -580,7 +580,8 @@ for it in range(1400):
     Y += 1.4 * np.bincount(I_[h_], v_[h_], n_) / np.maximum(np.bincount(I_[h_], minlength=n_), 1)
 Y = Y[M] + of; mv = np.flatnonzero((np.abs(Y - Yb) > .02) & (g == 2))
 spread(mv, (Y - Yb)[mv]); log('paved flattened', len(mv))
-P_ = np.c_[XY, Y][TR]; n_ = np.cross(P_[:, 1] - P_[:, 0], P_[:, 2] - P_[:, 0]); s_ = np.hypot(n_[:, 0], n_[:, 1]) / np.maximum(np.abs(n_[:, 2]), 1e-9); q_ = np.isin(np.array(tcls), [code[k] for k in ('side', 'paved', 'lot')]) & (g[TR[:, 0]] == 2) & (s_ > .5); tcls = [code['wall' if b > 1.2 else 'grass'] if a else c for a, b, c in zip(q_, s_, tcls)]  # 끝내 급한 자투리는 포장이 아니라 비탈이나 옹벽이다
+e_ = XY - np.array((187, -382.5)); r_ = e_ @ np.array((.1045, -.9945)); q_ = np.isin(g, (1, 2)) & (np.abs(e_ @ np.array((.9945, .1045))) < .06) & (r_ > 7.5) & (r_ < 10.9); Y[q_] = 107.04 + (r_[q_] - 7.6) / 3.2 * 1.32; print('49동 객석 끝', int(q_.sum()))  # 객석 북쪽 끝: 바깥 포장은 단을 따라 꺾이지 않고 고르게 오른다
+P_ = np.c_[XY, Y][TR]; n_ = np.cross(P_[:, 1] - P_[:, 0], P_[:, 2] - P_[:, 0]); s_ = np.hypot(n_[:, 0], n_[:, 1]) / np.maximum(np.abs(n_[:, 2]), 1e-9); q_ = np.isin(np.array(tcls), [code[k] for k in ('side', 'paved', 'lot')]) & (g[TR[:, 0]] == 2) & (s_ > .5) & (np.hypot(P_[:, :, 0].mean(1) - 187, P_[:, :, 1].mean(1) + 382.5) > 13); tcls = [code['wall' if b > 1.2 else 'grass'] if a else c for a, b, c in zip(q_, s_, tcls)]  # 끝내 급한 자투리는 포장이 아니라 비탈이나 옹벽이다
 for ids in MERGED:  # 상판 밑의 땅은 끝까지 상판보다 낮게
     w, sd = (next(w for w in ways if w['id'] == i) for i in ids[:2]); L = LineString(w['c']); j = np.where((g == 2) & shapely.intersects_xy(L.buffer(w['w'] / 2 + sd['w'], cap_style='flat').buffer(.06), XY[:, 0], XY[:, 1]))[0]; ss = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(w['c'], w['c'][1:])])]; Y[j] = np.minimum(Y[j], np.interp(shapely.line_locate_point(L, shapely.points(XY[j])), ss, w['h']) - .6)
 # ---- 7. 수직면(연석·챌판·옹벽) ----

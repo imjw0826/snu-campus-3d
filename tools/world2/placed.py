@@ -595,6 +595,11 @@ for a, b, y_ in DECKBED:
     a, b = np.array(a), np.array(b); l_ = math.dist(a, b); beam((a[0], y_ + .2, a[1]), (b[0], y_ + .2, b[1]), 1.05, .44, code['granite']); CARS.append(LineString([a, b]).buffer(.55, cap_style='flat'))
     for s_ in np.arange(.4, l_ - .2, .62):
         for o_ in (-.24, .24): q = a + (b - a) * (s_ + o_ * .5) / l_; BED.append((q[0], y_ + .36, q[1] + o_, .72, 4))
+WALLHEDGE = []
+for a, b in WALLBED:  # 벽 앞 콘크리트 화단: 땅을 따라 한 칸씩 높이를 바꾸고 산울타리를 얹는다
+    a, b = np.array(a), np.array(b); l_ = math.dist(a, b); m_ = max(1, round(l_ / 2.8)); CARS.append(LineString([a, b]).buffer(.45, cap_style='flat'))
+    for i in range(m_):
+        p, q = a + (b - a) * i / m_, a + (b - a) * (i + 1) / m_; y_ = max(float(gf(*p)), float(gf(*q))) + .42; beam((p[0], y_ - .4, p[1]), (q[0], y_ - .4, q[1]), .86, .8, code['deck']); H_ = []; hedge([tuple(p + (q - p) * .06), tuple(q - (q - p) * .06)], .62, H_); WALLHEDGE += [(x_, y_ - .06, z_, h_, k_) for x_, _, z_, h_, k_ in H_]
 for p_, y_ in PLANT:  # 화단: 돌아가며 심은 낮은 관목
     q_ = Polygon(p_).difference(road.buffer(.5)).buffer(-.55); b_ = q_.bounds if not q_.is_empty else (0, 0, 0, 0); isl = p_ is ISLE[0][0]
     for x_ in np.arange(b_[0], b_[2] + .1, .85):
@@ -628,6 +633,8 @@ _cp = lambda k: shapely.affinity.translate(shapely.affinity.rotate(box(-2.2, -.8
 for i in range(len(CARD) - 1, -1, -1):
     q_ = _cp(CARD[i])
     if any(abs(k[0] - CARD[i][0]) < 5 and abs(k[2] - CARD[i][2]) < 5 and _cp(k).intersection(q_).area > .05 for k in CARD[:i]): p_ = Point(CARD[i][0], CARD[i][2]); CARD.pop(i); j = min(range(len(CARS)), key=lambda j: CARS[j].centroid.distance(p_)); CARS[j].centroid.distance(p_) < .3 and CARS.pop(j); print('겹친 차', p_)
+for s_, k_, c_ in ((3.4, 0, 3), (8.6, 1, 6)):  # 16-1동 데크 밑에 세운 차(사진 16-1/web-google-01. 자리와 대수는 추정)
+    q_ = np.array((-115.1, -302.6)) + np.array((.664, .748)) * s_ + np.array((.748, -.664)) * 2.0; CARD.append([round(float(q_[0]), 2), 76.64, round(float(q_[1]), 2), round(math.atan2(.748, .664), 3), 0, k_, c_])
 pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); pickle.dump(CARD, open(W + 'card.pkl', 'wb')); log('parked cars', nc)
 
 pickle.dump([np.array(r_.coords).tolist() for r_ in RAILS], open(W + 'rails.pkl', 'wb'))
@@ -667,7 +674,7 @@ for i, ch in enumerate('치과병원'):
         for g_ in getattr(P_, 'geoms', [P_]):
             if g_.area > 20: P86 += [Polygon([f86(p) for p in t.exterior.coords]) for t in shapely.constrained_delaunay_triangles(g_).geoms]
 paint(P86, code['white']); print('86 글씨', len(P86))
-HEDGE_T = np.concatenate([HEDGE_T, [(x_, float(gf(x_, z_)) - .1, z_, h_, k_) for x_, z_, h_, k_ in BEDTREES]])
+HEDGE_T = np.concatenate([HEDGE_T, [(x_, float(gf(x_, z_)) - .1, z_, h_, k_) for x_, z_, h_, k_ in BEDTREES] + WALLHEDGE])
 # 줄기가 굽고 옆으로 퍼진 소나무: 작은 수관 여럿을 가지 끝에 얹는다(정문 화단은 사진 gate/a5, 자하연 물가는 001/n-ed38594d. 모양은 추정)
 def widepine(x_, z_, h, r, lean=(0, 0), n=7, seed=0):
     R_ = np.random.default_rng(seed); y_ = float(gf(x_, z_)); L_ = np.array(lean, float); P_ = [np.array([x_, y_ - .2, z_]), np.array([x_ + .28 * r * .3 + L_[0] * .25, y_ + h * .24, z_ - .1 * r + L_[1] * .25]), np.array([x_ - .10 * r + L_[0] * .6, y_ + h * .42, z_ + .10 * r + L_[1] * .6])]; add = []

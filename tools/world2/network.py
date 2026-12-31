@@ -22,6 +22,8 @@ BLD = [b for b in BLD if b['id'] not in OPEN | SAME | UNDER | GONE] + [dict(id=b
 for b in BLD:
     if b['id'] in GROW: b['poly'] = unary_union([b['poly'], Polygon(GROW[b['id']])]).buffer(.05).buffer(-.05)
 for b in BLD:
+    if b['id'] in CUTBACK: b['poly'] = b['poly'].difference(unary_union([Polygon(q) for q in CUTBACK[b['id']]]))
+for b in BLD:
     if b['id'] in NAMED: b['number'], b['name'] = NAMED[b['id']]
 TOP = [b for b in BLD if not b['parent']]
 def width(e):
