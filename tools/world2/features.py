@@ -16,7 +16,7 @@ for f_ in ('observed.py', 'observed_surface.py'): exec(open(os.path.dirname(os.p
 TIERS += [(p, w_[4], 'retain') for p, w_ in zip(WELLP, WELL)] + [(p, y, 'timber') for p, y in TIMBER] + [(q['p'], q['y'], q['c']) for q in PODIUM] + [(p, y, 'grass') for p, y in PLANT] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND]; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads'] + net['aprons']]
 def gf(x, z): r = map_coordinates(G, [(np.atleast_1d(z).astype(float) - Z0) / GS, (np.atleast_1d(x).astype(float) - X0) / GS], order=1, mode='nearest'); return r if np.ndim(x) else float(r[0])
 b0 = lambda x, z: map_coordinates(H0, [(np.asarray(z, float) - float(dem['z0'])) / 2.5, (np.asarray(x, float) - float(dem['x0'])) / 2.5], order=1, mode='nearest')
-for n in ['white', 'yellow', 'metal', 'dark', 'deck', 'wood_deck', 'lamp', 'far', 'fartown', 'green', 'redpave', 'guard', 'darkstone', 'rock', 'canopy', 'greystone', 'fin', 'glass', 'shutter', 'timber', 'carwhite', 'cardark', 'carblue', 'tyre', 'signblue', 'clear', 'granite', 'orange', 'guidepink', 'guideblue', 'bluestone', 'bluestone2', 'fall', 'corten']: code.setdefault(n, len(code))
+for n in ['white', 'yellow', 'metal', 'dark', 'deck', 'wood_deck', 'lamp', 'far', 'fartown', 'green', 'redpave', 'guard', 'darkstone', 'rock', 'canopy', 'greystone', 'fin', 'glass', 'shutter', 'timber', 'carwhite', 'cardark', 'carblue', 'tyre', 'signblue', 'clear', 'granite', 'orange', 'guidepink', 'guideblue', 'bluestone', 'bluestone2', 'fall', 'corten', 'slate']: code.setdefault(n, len(code))
 THINB = {code[k] for k in ('orange', 'yellow', 'metal', 'dark', 'lamp', 'green', 'fin', 'canopy', 'glass', 'shutter', 'wood_deck', 'tyre', 'guard', 'kerb', 'retain', 'wall', 'clear')}
 P3, C3, N3 = [], [], []   # 삼각형 묶음: 꼭짓점, 재질, 법선(없으면 면에서)
 def tri3(a, c, n=None):
@@ -191,7 +191,7 @@ A58, B58 = np.array((-44.6, -625.2)), np.array((-24., -623.6)); t58 = (B58 - A58
 stones = [rect58(t + .16, t + 1.62, d + .14, d + 1.0) for t in np.arange(0, 20.4, 1.8) for d in (-3.42, -2.28, -1.14, 0, 1.14, 2.28)]
 on([rect58(0, 20.6, -3.45, 3.45).difference(unary_union(stones))], 'redpave')
 # 미술관 앞 광장: 돌판 사이에 잔디 칸을 섞는다(사진 151/web-google-04. 칸 크기는 추정)
-mq = Polygon(MUSEUM); mu = np.array((.454, .891)); mv = np.array((-.891, .454)); mr = np.random.default_rng(12); on([q for i in range(-16, 17) for j in range(-14, 15) if (i + j) % 2 == 0 and mr.random() < .9 for c in [np.array(mq.centroid.coords[0]) + mu * i * 1.25 + mv * j * 1.55] for q in [Polygon([c + mu * .6 * a + mv * .75 * b for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])] if mq.contains(q)], 'grass')
+mq = Polygon(MUSEUM); m0 = np.array((-184., -663.)); mu = np.array((.454, .891)); mv = np.array((-.891, .454)); mr = np.random.default_rng(12); on([q for i in range(-30, 17) for j in range(-14, 15) if (i + j) % 2 == 0 and mr.random() < min(.80, .98 + i * .032) for c in [m0 + mu * i * 1.25 + mv * j * 1.55] for q in [Polygon([c + mu * .6 * a + mv * .75 * b for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])] if mq.contains(q)], 'grass')
 # 운동장 선: 종합운동장 레인과 경기장, 다른 잔디 축구장
 gt_ = np.flatnonzero(np.isin(TC, [code[k] for k in ('turf', 'tartan', 'court', 'sandcourt', 'park', 'lot')])); GP_ = V[TRI[gt_]]; GT_ = shapely.polygons(GP_[:, :, :2]); gtree = STRtree(GT_); line_ = lambda gs: paint([t for g in gs for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' for t in shapely.constrained_delaunay_triangles(q).geoms], code['white'], gtree, GT_, GP_)
 line_([oval(ST_R + .15 + i * ST_W).boundary.buffer(.035) for i in range(7)] + [LineString([STAD(-ST_H, ST_R), STAD(-ST_H, ST_R + 6 * ST_W)]).buffer(.05)])
@@ -473,6 +473,15 @@ for a, l in PONDS:
         q = np.array(q); m_ = RNG.integers(5, 9); a_, b_ = RNG.uniform(.08, .92, m_), RNG.uniform(.15, .85, m_); p = q[0] + (q[1] - q[0]) * a_[:, None] + (q[3] - q[0]) * b_[:, None]; SH = np.concatenate([SH, np.c_[p[:, 0], np.full(m_, y - .04), p[:, 1], RNG.uniform(.6, 1.05, m_), np.full(m_, 4)]])
     bank = a.buffer(4.6).difference(a.buffer(.9)).difference(unary_union([block.buffer(.5), solidp.buffer(.8)])); b_ = bank.bounds; x, z = RNG.uniform(b_[0], b_[2], 900), RNG.uniform(b_[1], b_[3], 900); k = shapely.contains_xy(bank, x, z) & (map_coordinates(nn, [(z - Z0) / 5, (x - X0) / 5], order=1, mode='wrap') > -.35); x, z = x[k][:210], z[k][:210]; SH = np.concatenate([SH, np.c_[x, gf(x, z) - .1, z, RNG.uniform(.6, 1.5, len(x)), np.full(len(x), 4)]])
     pq = np.array([(-10.2, -93.5, 6.5), (-3.2, -66.6, 6), (33.5, -72.5, 7), (12.6, -87.6, 6)]); T = np.concatenate([T, np.c_[pq[:, 0], gf(pq[:, 0], pq[:, 1]) - .12, pq[:, 1], pq[:, 2], np.full(len(pq), 2)]])
+# 물가 비탈의 덤불(사진 001/n-ed38594d: 물과 건물 사이를 낮은 수풀이 여러 겹 가른다)과 길가에서 숲이 시작되는 줄(자리와 밀도는 추정)
+def thicket(zone, step, lo, h0, h1, gap, cut=None):
+    global SH
+    b_ = zone.bounds; shapely.prepare(zone); a, b = np.meshgrid(np.arange(b_[0], b_[2], step), np.arange(b_[1], b_[3], step)); a = (a + RNG.uniform(-.45, .45, a.shape) * step).ravel(); b = (b + RNG.uniform(-.45, .45, b.shape) * step).ravel(); k = shapely.contains_xy(zone, a, b); a, b = a[k], b[k]; n_ = map_coordinates(nn, [(b - Z0) / 5.5, (a - X0) / 5.5], order=1, mode='wrap'); k = n_ > lo
+    if cut: k &= map_coordinates(SLP, [(b - Z0) / GS, (a - X0) / GS], order=1) > cut
+    a, b, n_ = a[k], b[k], n_[k]; k = cKDTree(SH[:, [0, 2]]).query(np.c_[a, b])[0] > gap; a, b, n_ = a[k], b[k], n_[k]; SH = np.concatenate([SH, np.c_[a, gf(a, b) - .1, b, (h0 + (h1 - h0) * np.clip((n_ - lo) / 1.4, 0, 1)) * RNG.uniform(.8, 1.2, len(a)), np.full(len(a), 4)]]); return len(a)
+_no = unary_union([block.buffer(.7), LY['trail'].buffer(1), LY['paved'].buffer(.6), solidp.buffer(1), unary_union(LD['walls']).buffer(.8), clear])
+log('못 둘레 덤불', [thicket(a.buffer(12).difference(a.buffer(2.6)).difference(_no), 1.1, -.75, .6, 1.8, .62) for a, l in PONDS])
+_rd = unary_union([LY[k] for k in ('road', 'side')]); log('숲 가장자리 덤불', thicket(LY['wood'].buffer(1.5).difference(LY['wood'].buffer(-3.2)).intersection(_rd.buffer(9)).difference(unary_union([_no, _rd.buffer(1.4)])), 1.7, .15, .7, 1.6, 1.2, .10))
 # 벽 밑 좁은 풀밭 띠에는 낮은 덤불을 촘촘히 둔다
 R7 = np.random.default_rng(77); zn = LD['solid'].buffer(1.7).difference(unary_union([LD['solid'].buffer(.42), block.buffer(.28), LY['paved'].buffer(.25), unary_union(LD['walls']).buffer(.6), clear])); shapely.prepare(zn); _g = np.array([(a + R7.uniform(-.3, .3), b + R7.uniform(-.3, .3)) for a in np.arange(X0, X1, 1.5) for b in np.arange(Z0, Z1, 1.5)]); _g = _g[shapely.contains_xy(zn, _g[:, 0], _g[:, 1])]; _g = _g[map_coordinates(nn, [(_g[:, 1] - Z0) / 9.4, (_g[:, 0] - X0) / 8.6], order=1) > .1]; _g = _g[cKDTree(SH[:, [0, 2]]).query(_g)[0] > .9]; SH = np.concatenate([SH, np.c_[_g[:, 0], gf(_g[:, 0], _g[:, 1]) - .05, _g[:, 1], R7.uniform(.42, .78, len(_g)), np.full(len(_g), 4)]]); log('wall shrubs', len(_g))
 # 건물 앞 작은 나무: 사진마다 벽 앞이 나무로 가려진다. 벽에서 2.8~5.5m, 포장에서 1m 이상 떨어진 풀밭에 6.5m 간격(자리는 추정)
@@ -524,7 +533,7 @@ P = V[TRI][:, :, [0, 2, 1]]; fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
 vn = np.zeros((len(V), 3)); wall = TC == code['wall']
 for k in range(3): np.add.at(vn, TRI[~wall][:, k], fn[~wall])
 vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-9)[:, None]; N = vn[TRI]; N[wall] = (fn / np.maximum(l, 1e-9)[:, None])[wall][:, None]; m = TC == code['stair']; N[m] = [0, 1, 0]
-tri3(P[okt], 0, N[okt]); VT = M['tid'].astype(int); dk = np.array([bool(ways[q['wi']]['t'].get('stone')) for q in STP] + [False]); tcode = np.array([code[c__] for _, _, c__ in TIERS]); isdark = lambda t: np.where(t >= 900001, tcode[np.clip(t - 900001, 0, len(tcode) - 1)] == code['darkstone'], (t > 0) & dk[np.minimum(t // 1000, len(STP))]); t_ = VT[TRI[:, 0]]; C3[-1] = np.where(TC == code['stair'], np.where(t_ >= 900001, tcode[np.clip(t_ - 900001, 0, len(tcode) - 1)], np.where(isdark(t_), code['greystone'], TC)), TC)[okt]
+tri3(P[okt], 0, N[okt]); VT = M['tid'].astype(int); dk = np.array([bool(ways[q['wi']]['t'].get('stone')) for q in STP] + [False]); tcode = np.array([code[c__] for _, _, c__ in TIERS]); isdark = lambda t: np.where(t >= 900001, tcode[np.clip(t - 900001, 0, len(tcode) - 1)] == code['darkstone'], (t > 0) & dk[np.minimum(t // 1000, len(STP))]); t_ = VT[TRI[:, 0]]; C3[-1] = np.where(TC == code['stair'], np.where(t_ >= 900001, tcode[np.clip(t_ - 900001, 0, len(tcode) - 1)], np.where(isdark(t_), code['slate'], TC)), TC)[okt]
 q1, q2, qc = [], [], []
 hs = {'kerb': 0, 'riser': 0, 'retain': 0}; RET = []
 q3 = []
@@ -533,7 +542,7 @@ for (a1, b1, a2, b2, d, f1, f2), sd in zip(VQ, M['vside']):
     if V[a1, 2] + V[b1, 2] < V[a2, 2] + V[b2, 2]: a1, b1, a2, b2, f1, f2 = a2, b2, a1, b1, f2, f1; sd = -sd
     q3.append(sd)
     # f2 가 낮은 쪽. 낮은 면에서 보이게 감는다. a→b 방향은 ku<kv 정렬이라 면의 위치로 판정
-    A, B, C_, D_ = V[a1][[0, 2, 1]], V[b1][[0, 2, 1]], V[b2][[0, 2, 1]], V[a2][[0, 2, 1]]; cf = (FC[f1], FC[f2]); nm = 'riser' if code['stair'] in cf and d < .32 else 'kerb' if d < .3 else 'retain'; hs[nm] += 1; q1.append((A, B, C_, D_)); q2.append(f2); qc.append(code[('darkstone' if max(VT[a1], VT[a2]) >= 900001 else 'greystone') if nm != 'kerb' and (code['stair'] == cf[0] and isdark(VT[a1]) or code['stair'] == cf[1] and isdark(VT[a2])) else nm])
+    A, B, C_, D_ = V[a1][[0, 2, 1]], V[b1][[0, 2, 1]], V[b2][[0, 2, 1]], V[a2][[0, 2, 1]]; cf = (FC[f1], FC[f2]); nm = 'riser' if code['stair'] in cf and d < .32 else 'kerb' if d < .3 else 'retain'; hs[nm] += 1; q1.append((A, B, C_, D_)); q2.append(f2); qc.append(code['darkstone' if nm != 'kerb' and (code['stair'] == cf[0] and isdark(VT[a1]) or code['stair'] == cf[1] and isdark(VT[a2])) else nm])
     if d > .3 and code['stair'] in cf and max(VT[a1], VT[a2]) >= 900001 and code['timber'] in (tcode[np.clip(VT[a1] - 900001, 0, len(tcode) - 1)] if VT[a1] >= 900001 else -1, tcode[np.clip(VT[a2] - 900001, 0, len(tcode) - 1)] if VT[a2] >= 900001 else -1): qc[-1] = code['fin']
     if nm == 'retain': RET.append((d, math.dist(A[[0, 2]], B[[0, 2]]), *A, FC[f1], FC[f2]))
 first = {}; 

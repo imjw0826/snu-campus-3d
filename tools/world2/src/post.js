@@ -28,7 +28,7 @@ void main() { vec3 c = texture2D( t, v ).rgb;
   if ( k.x > 0. ) { float D = lin( texture2D( d, v ).r ), s = 0., w = 1e-4; for ( int i = 0; i < 4; i++ ) { vec2 q = texture2D( a, v + px * ( vec2( i & 1, i >> 1 ) - .5 ) ).rg; float m = 1e-3 + max( 0., 1. - abs( q.g - D ) / ( .04 * D + .05 ) ); s += q.r * m; w += m; } float o = s / w; float l = dot( c, vec3( .3, .6, .1 ) ); o = mix( o, 1., .45 * smoothstep( .25, 1.1, l ) ); c *= mix( vec3( o ), vec3( 1. ), vec3( .06, .03, 0. ) ); }
   c += texture2D( g, v ).rgb * k.y; gl_FragColor = vec4( c, 1. );
   #include <tonemapping_fragment>
-  c = gl_FragColor.rgb; float y = dot( c, vec3( .2126, .7152, .0722 ) ); float gr = clamp( ( c.g - max( c.r, c.b ) ) / max( c.g, .02 ), 0., 1. ); c = max( mix( vec3( y ), c, 1.26 - .26 * smoothstep( .05, .55, gr ) ), 0. ); c.r += .085 * gr * c.g; c.b += .02 * gr * c.g; gl_FragColor.rgb = c;
+  c = gl_FragColor.rgb; float y = dot( c, vec3( .2126, .7152, .0722 ) ); float gr = clamp( ( c.g - max( c.r, c.b ) ) / max( c.g, .02 ), 0., 1. ); c = max( mix( vec3( y ), c, 1.26 - .26 * smoothstep( .05, .55, gr ) ), 0. ); c.r += .045 * gr * c.g; c.b += .035 * gr * c.g; gl_FragColor.rgb = c;
   #include <colorspace_fragment>
   c = gl_FragColor.rgb; c = mix( c, c * c * ( 3. - 2. * c ), .80 ); c += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5 ) / 255.; gl_FragColor = vec4( c, 1. ); }`);
   }

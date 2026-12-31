@@ -17,7 +17,7 @@ if (LITE) Object.assign(TIER, { dpr: 1, near: 1024, far: 1024, keep: 8, detail: 
 const MID = LITE ? 1024 : 2048;
 const $ = s => document.querySelector(s), canvas = $('#view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('shot') });
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.22; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false; const post = new Post(renderer, TIER);
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .25, 9000); scene.fog = new THREE.FogExp2(0xffffff, .000072); scene.fog.color.setRGB(.74, .80, .87);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .25, 9000); scene.fog = new THREE.FogExp2(0xffffff, .000072); scene.fog.color.setRGB(.60, .71, .86);
 const dpr = Math.min(devicePixelRatio, TIER.dpr); let dirty = true; let sized = ''; const size = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, k = w + ',' + h + ',' + dpr; camera.aspect = w / h; camera.updateProjectionMatrix(); if (k === sized) return; sized = k; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); post.size(); dirty = true; }; new ResizeObserver(size).observe(canvas); size();
 const bar = $('#bar i'), prog = v => bar.style.width = v * 100 + '%';
 const [H, tex] = await Promise.all([load('world.bin', v => prog(v * .8)), textures(renderer, TIER.tex)]); prog(.86);

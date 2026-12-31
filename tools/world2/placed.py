@@ -616,6 +616,10 @@ def rdp_(r, a, b, e):
     d = r[b] - r[a]; l = np.linalg.norm(d); v = r[a + 1:b] - r[a]; k = np.linalg.norm(v - np.outer(np.clip(v @ d / (l * l + 1e-9), 0, 1), d), axis=1) if l > 1e-6 else np.linalg.norm(v, axis=1); i = int(k.argmax())
     return [] if k[i] < e else rdp_(r, a, a + 1 + i, e) + [a + 1 + i] + rdp_(r, a + 1 + i, b, e)
 os.makedirs(W + 'out', exist_ok=True); json.dump(dict(rails=[v for r_ in RAIL3 for q_ in [(lambda g: g if len(g) > 1 else [])(list(LineString(r_).simplify(.12).coords))] for v in ([np.diff(np.round(np.array(q_) * 10).astype(int), axis=0, prepend=0).ravel().tolist()] if q_ else [])], walks=WALKS, routes=[np.round(simp(r_), 2).ravel().tolist() for r_ in ROUTES]), open(W + 'out/life.json', 'w')); print('walks', len(WALKS), 'routes', [len(simp(r_)) for r_ in ROUTES], os.path.getsize(W + 'out/life.json') >> 10, 'KB')
+_cp = lambda k: shapely.affinity.translate(shapely.affinity.rotate(box(-2.2, -.85, 2.2, .85), k[3], origin=(0, 0), use_radians=True), k[0], k[2])  # 서로 겹쳐 선 차는 하나만 남긴다
+for i in range(len(CARD) - 1, -1, -1):
+    q_ = _cp(CARD[i])
+    if any(abs(k[0] - CARD[i][0]) < 5 and abs(k[2] - CARD[i][2]) < 5 and _cp(k).intersection(q_).area > .05 for k in CARD[:i]): p_ = Point(CARD[i][0], CARD[i][2]); CARD.pop(i); j = min(range(len(CARS)), key=lambda j: CARS[j].centroid.distance(p_)); CARS[j].centroid.distance(p_) < .3 and CARS.pop(j); print('겹친 차', p_)
 pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); pickle.dump(CARD, open(W + 'card.pkl', 'wb')); log('parked cars', nc)
 
 pickle.dump([np.array(r_.coords).tolist() for r_ in RAILS], open(W + 'rails.pkl', 'wb'))
@@ -663,4 +667,7 @@ def widepine(x_, z_, h, r, lean=(0, 0), n=7, seed=0):
     for i in range(n):
         a = i * 2.4 + R_.uniform(-.3, .3); q = r * (0 if i == 0 else .55 + .35 * (i % 2)); e = P_[2] + [math.cos(a) * q + L_[0] * .4, h * (.22 if i == 0 else .10 - .05 * (i % 2)), math.sin(a) * q + L_[1] * .4]; m = (P_[2] + e) / 2 + [0, .12, 0]; tube(P_[2], m, .085, .06, code['darkstone'], 6); tube(m, e, .06, .035, code['darkstone'], 6); add.append((e[0], e[1] - h * .30, e[2], h * R_.uniform(.60, .74), 2))
     return add
-HEDGE_T = np.concatenate([HEDGE_T, widepine(-326., -746.5, 6.2, 3.0, seed=3), widepine(-8.6, -79.6, 5.6, 1.8, (3.0, 1.2), 5, 5), widepine(21.5, -56.8, 5.8, 1.8, (-.8, -2.8), 5, 8)])
+for c_, ra_, rb_ in BED38:
+    q_ = shapely.affinity.rotate(shapely.affinity.scale(Point(*c_).buffer(1, 10), ra_, rb_), 8).difference(solidp.buffer(.3)); wall(LineString(q_.exterior.coords), -.2, .22, .16, 'greystone'); on([q_.buffer(-.08)], 'wood', .05); r38 = np.random.default_rng(38); HEDGE_T = np.concatenate([HEDGE_T, [(x_, float(gf(x_, z_)) - .02, z_, r38.uniform(.65, 1.0), 4) for x_, z_ in ((c_[0] + ra_ * .62 * math.cos(a_) * k_, c_[1] + rb_ * .55 * math.sin(a_) * k_) for a_, k_ in [(i_ * .9, .55 + .45 * (i_ % 2)) for i_ in range(7)]) if q_.buffer(-.2).contains(Point(x_, z_))]])
+on([shapely.affinity.rotate(box(x_ - .55, z_ - .55, x_ + .55, z_ + .55), 14) for x_, z_ in ROW38], 'wood', .012)
+HEDGE_T = np.concatenate([HEDGE_T, widepine(-326., -746.5, 6.2, 3.0, seed=3), widepine(-8.6, -79.6, 5.6, 1.8, (3.0, 1.2), 5, 5), widepine(21.5, -56.8, 5.8, 1.8, (-.8, -2.8), 5, 8), widepine(4.6, -96.2, 6.0, 1.9, (.6, 2.8), 5, 13), widepine(36.4, -68.5, 5.6, 1.8, (-2.8, .4), 5, 21)])
