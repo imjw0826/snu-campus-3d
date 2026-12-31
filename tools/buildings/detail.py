@@ -89,11 +89,15 @@ HANGUL = {
     "연": "20100104153544413020 8085 5282 5484 171989",
     "구": "108084 0696 5659",
     "소": "4004 4184 5558 0898",
+    "간": "105014 8085 8393 171989",
+    "이": "20100106183846423020 8089",
+    "식": "3005 3165 8085 178789",
+    "당": "41111545 8085 8393 466677786949383746",
     "원": "3021234353615030 0565 3537 9087 7494 171999",
 }
 
 
-def lettering(m, frame, label, u, y, d, height, tint):
+def lettering(m, frame, label, u, y, d, height, tint, *, flat=False):
     if m.lod:
         return
     for i, ch in enumerate(label):
@@ -112,6 +116,19 @@ def lettering(m, frame, label, u, y, d, height, tint):
                 for x, t in zip(line[::2], line[1::2])
             ]
             for a, b in itertools.pairwise(pts):
+                if flat:
+                    # Painted strokes for signs only read from far below.
+                    run = [(q[0] - frame.x) * frame.c + (q[2] - frame.z) * frame.s for q in (a, b)]
+                    dx, dy = run[1] - run[0], b[1] - a[1]
+                    t = step * 0.45 / max(1e-6, (dx * dx + dy * dy) ** 0.5)
+                    m.quad(
+                        frame.pt(run[0] - dy * t, a[1] + dx * t, d),
+                        frame.pt(run[0] + dy * t, a[1] - dx * t, d),
+                        frame.pt(run[1] + dy * t, b[1] - dx * t, d),
+                        frame.pt(run[1] - dy * t, b[1] + dx * t, d),
+                        tint,
+                    )
+                    continue
                 start = len(m.indices)
                 m.beam(a, b, step * 0.88, step * 0.65, tint)
                 # The side of each stroke towards the wall is never seen.
@@ -122,6 +139,12 @@ def lettering(m, frame, label, u, y, d, height, tint):
                 if depth:
                     k = start + 6 * depth.index(min(depth))
                     del m.indices[k : k + 6]
+                # Nor are its two ends, a couple of centimetres across.
+                way = [q - p for p, q in zip(a, b)]
+                for k in range(len(m.indices) - 6, start - 1, -6):
+                    along = [sum(m.vertices[i][j] * way[j] for j in range(3)) for i in m.indices[k : k + 6]]
+                    if max(along) - min(along) < 1e-3 * sum(v * v for v in way) ** 0.5:
+                        del m.indices[k : k + 6]
 
 
 def bevel_box(m, e, u, y, d, w, h, t, r, col):

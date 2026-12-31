@@ -147,11 +147,11 @@ def unit(style):
     return m
 
 
-def skin(m, p, lo, hi, count, wall, style, pitch=3.3, short=2.6):
+def skin(m, p, lo, hi, count, wall, style, pitch=3.3, short=2.6, skip=None):
     m.block(p, lo, hi, wall, ROOF)
     dy = (hi - lo) / count
     for e in edges(p):
-        if e.w < short:
+        if e.w < short or (skip and skip(e)):
             continue
         bays = max(1, round(e.w / pitch))
         w = e.w / bays
@@ -1281,13 +1281,15 @@ def deck915(m):
 
 
 def research(m):
+    import fronts
+
     n = m.n
     if n == "49":
         # Cut all floors at the narrow reentrant corner. The old mitred
         # parapet spanned the gap by the stage, above the exposed stair.
         throat = geo.LineString([(193 - m.x, -378 - m.z), (206 - m.x, -367 - m.z)]).buffer(3.2, cap_style=3)
         p = m.p.difference(throat)
-        m.base(p, 4, 1.22, True)
+        fronts.arcade49(m, p)
         skin(m, p, 4, 11.7, 2, "d2cfc6", "sand", 4.05)
         skin(m, p, 11.7, 18.6, 2, "bfc5c4", "glass", 2.17)
         m.block(p.buffer(0.22, join_style=3), 18.6, 19.1, "d6d5cf", "82947e")
@@ -1328,8 +1330,12 @@ def research(m):
     elif n == "57-1":
         administration(m)
     elif n == "113":
+        trim, m.trim = m.trim, "77766f"
         m.base(m.p, 4.2, 1.5, True)
-        skin(m, m.p, 4.2, 17.6, 3, "bcb8ac", "ribbon")
+        m.trim = trim
+        skin(m, m.p, 4.2, 17.6, 3, "a5a298", "ribbon", skip=lambda e: fronts.facing(m, e)[0] > 0.9)
+        fronts.curtain113(m, max(edges(m.p.simplify(0.6)), key=lambda e: fronts.facing(m, e)[0] * e.w))
+        fronts.corner113(m)
         f = frontage(m, -10, -555, 14)
         f.box(m, 0, 4.03, 1.82, 16, 0.48, 4.7, "bebbb2")
         f.box(m, 0, 11, 0.25, 15, 12.9, 0.5, "5f8f88")

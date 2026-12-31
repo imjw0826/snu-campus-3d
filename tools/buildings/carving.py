@@ -115,7 +115,16 @@ def engineering28(m):
     core = m.p.buffer(-2.6).intersection(rect(*low).buffer(-3.6)).buffer(-3).buffer(3, quad_segs=3)
     # The piloti floor is one level all round; the pavement outside is graded to it.
     m.block(m.p, -9, -0.6, "a9a8a2")
-    carved(m, m.p, -0.6, deck, [hall], STONE, roof="b3b1a9")
+    # web-naver-01: the long window runs on round the front, right of the doors.
+    more = []
+    for e in edges(m.p.simplify(0.3)):
+        x, z = e.xy(e.w / 2)
+        u = (x - a.x) * a.c + (z - a.z) * a.s
+        if e.w > 5.5 and -5 < u < 13 and e.c * a.c + e.s * a.s > 0.6:
+            more.append((e, e.w / 2, e.w - 1.1, 0.1 if u < 4 else 0.75, 3.35, 1.1))
+    carved(m, m.p, -0.6, deck, [hall, *more], STONE, roof="b3b1a9")
+    for e, u, w, lo, hi, d in more:
+        panes(m, e, u - w / 2, u + w / 2, lo + 0.05, hi, d - 0.04, 1.5, transom=2.45)
     door = (f.x - front.x) * front.c + (f.z - front.z) * front.s
     door = min(max(door, 5), 2.6 + wide - 2.6)
     for l, r in ((2.6, door - 2.4), (door + 2.4, 2.6 + wide)):
@@ -131,6 +140,14 @@ def engineering28(m):
         for i in range(n):
             e.box(m, i * e.w / n, (deck + soffit) / 2, 0.05, 0.08, soffit - deck, 0.12, "343a3c")
         e.box(m, e.w / 2, 6.3, 0.03, e.w, 0.07, 0.12, "343a3c")
+    # The stair climbs behind that glass as a dark slope.
+    run = max(
+        (e for e in edges(core) if e.c * a.c + e.s * a.s > 0.9),
+        key=lambda e: e.w,
+    )
+    m.beam(
+        run.pt(run.w * 0.5, deck + 0.4, 0.09), run.pt(run.w - 0.3, soffit - 0.7, 0.09), 0.16, 0.75, "2f3638"
+    )
     u0, u1, d0, d1 = low
     solid = m.p.buffer(-0.5)
     for u, d, lean in (
@@ -159,7 +176,15 @@ def engineering28(m):
     slits(m, court, -12.6, 13, y0, y1)
     slits(m, east, -5.2, 7, y0, y1)
     slits(m, east, 5.6, 6, y0, y1)
-    panes(m, court, -3.4, 8.6, *big, 1.45, 1.7, transom=soffit + 3.1)
+    # The glass turns: deep on the left, nearly flush on the right, tied by black rails.
+    panes(m, court, -3.4, 3.4, *big, 1.45, 1.7, transom=soffit + 3.1)
+    panes(m, court, 3.4, 8.6, *big, 0.3, 1.3, transom=soffit + 3.1)
+    turn = Wall(*court.xy(3.4, -0.85), -a.s, a.c)
+    face(m, turn, -0.6, 0.6, *big, 0.02, PANE)
+    for y, t in ((big[0] - 0.2, 0.62), (big[1] + 0.06, 0.2)):
+        court.box(m, 2.6, y, 0.03, 12.4, t, 0.12, "2b3134")
+    for u in (-3.5, 3.4, 8.7):
+        court.box(m, u, sum(big) / 2, 0 if u != 3.4 else -0.28, 0.16, big[1] - big[0], 0.14, "2b3134")
     panes(m, street, 2.6, 7.8, *big, 0.55, 1.7, transom=soffit + 1.6)
     panes(m, west, -2.6, 4.6, *big, 0.55, 1.8, transom=soffit + 3.1)
     # A dark glazed joint parts the two boxes.

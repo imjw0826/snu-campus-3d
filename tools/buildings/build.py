@@ -588,7 +588,7 @@ class Model(Mesh):
         else:
             floor = -10.5 if self.n == "62-1" else -6
             self.vertices = [(x, -depth if y <= floor else y, z) for x, y, z in self.vertices]
-        if self.lod or depth < 11 or self.n in ("62-1", "301", "302"):
+        if self.lod or depth < 11 or self.n in ("55", "62-1", "301", "302"):
             return
         for e in edges(self.p):
             if e.w < 4:
@@ -1127,9 +1127,13 @@ def museum(m):
         m.slab(-8.62, 1.7, 1.1 + i * 0.667, 0.1, 3.1, 0.09, "eef0ec")
     pt = m.axis.pt
     m.slab(0, 20.16, 0, 60.6, 0.42, 24.65, "cdd2cf")
-    for x, X, y, Y in [(-30, -8, 8.6, 3.7), (-8, 30, 3.7, 0.15)]:
-        m.quad(pt(x, y, -12), pt(X, Y, -12), pt(X, Y, 12), pt(x, y, 12), "8f918c")
+    # The lifted edge rises to the right, so the lower tier narrows across the front.
+    lift = {-1: 8.3, 1: 11.5}
+    for x, X, front, Y in [(-30, -8, 1, 3.7), (-8, 30, 0, 0.15)]:
+        near = lift if front else {-1: 3.7, 1: 3.7}
+        m.quad(pt(x, near[-1], -12), pt(X, Y, -12), pt(X, Y, 12), pt(x, near[1], 12), "8f918c")
         for s in [-1, 1]:
+            y = near[s]
             z = s * 12
             m.quad(pt(x, y, z), pt(X, Y, z), pt(X, 20, z), pt(x, 20, z), SHEER)
             if m.lod:
@@ -1187,21 +1191,36 @@ def museum(m):
         m.slab(30.04, y, 0, 0.1, 0.13 if 1 < y < 19 else 0.3, 24, "b9c4bf")
     for j in range(0, 5, 2 if m.lod else 1):
         m.slab(30.02, 10.07, -12 + j * 6, 0.05, 19.85, 0.24, BRACE)
-    foot, mid, head, back = 8.95, 14.1, 19.75, -29.35
-    m.quad(pt(back, 8.7, -11.8), pt(back, 8.7, 11.8), pt(back, 20, 11.8), pt(back, 20, -11.8), "65706d")
-    for y, h in ((foot, 0.5), (mid, 0.42), (head, 0.5)):
+    mid, head, back = 14.1, 19.75, -29.35
+
+    def foot(z):
+        return 8.6 + (z + 12) * 3.2 / 24
+
+    m.quad(
+        pt(back, foot(-11.8) - 0.25, -11.8),
+        pt(back, foot(11.8) - 0.25, 11.8),
+        pt(back, 20, 11.8),
+        pt(back, 20, -11.8),
+        "65706d",
+    )
+    m.span((-29.75, foot(-12.05), -12.05), (-29.75, foot(12.05), 12.05), 0.6, 0.5, "a9b3ae")
+    for y, h in ((mid, 0.42), (head, 0.5)):
         m.slab(-29.75, y, 0, 0.6, h, 24.1, "a9b3ae")
     for j in range(7):
         z = -11.85 + j * 3.95
-        m.slab(-29.75, (foot + head) / 2, z, 0.56, head - foot, 0.34, "a9b3ae")
+        m.slab(-29.75, (foot(z) + head) / 2, z, 0.56, head - foot(z), 0.34, "a9b3ae")
         if j == 6:
             continue
-        for lo, hi in ((foot + 0.3, mid - 0.25), (mid + 0.25, head - 0.3)):
-            a, b = (hi, lo) if j % 2 == 0 else (lo, hi)
+        for lower in (True, False):
+            lo, hi = (0.3, mid - 0.25) if lower else (mid + 0.25, head - 0.3)
+            ends = (z + 0.3, z + 3.65)
+            low = [foot(v) + lo if lower else lo for v in ends]
+            a, b = (hi, low[1]) if j % 2 == 0 else (low[0], hi)
             m.span((-29.7, a, z + 0.3), (-29.7, b, z + 3.65), 0.42, 0.42, "a9b3ae")
         if not m.lod:
             for i in range(1, 6):
-                m.slab(back - 0.03, (foot + head) / 2, z + i * 3.95 / 6, 0.05, head - foot, 0.05, "76817d")
+                v = z + i * 3.95 / 6
+                m.slab(back - 0.03, (foot(v) + head) / 2, v, 0.05, head - foot(v), 0.05, "76817d")
     # A slanting window opens towards the corner at the right of the front.
     view = ((9.0, 15.1), (11.75, 15.5), (11.75, 17.4), (9.0, 16.3))
     m.quad(*(pt(-30.12, y, z) for z, y in view), "4c6470")
@@ -1661,17 +1680,24 @@ def cafe111(m, p):
     m.block(room, 0, 3.65, "3c5358", underside=False)
     m.block(m.rect(-6.5, 0, 2.85, 8.68), 0, 3.65, brick, underside=False)
     m.block(p.buffer(0.45, join_style=2), 3.65, 4.05, steel)
-    m.facade(p, 4.05, 7.45, 1, "shop", "5b5049", "6f665d")
+    m.facade(p, 4.05, 7.45, 1, "shop", "4a4a48", "565a5a")
     m.block(p.buffer(0.75, join_style=2), 7.45, 7.72, steel, "8f9290")
     front = Wall(*m.axis.xy(0, 3.3), m.axis.c, m.axis.s)
     if m.lod:
         return
     for e in edges(p):
-        for i in range(round(e.w / 1.0) + 1):
-            if i % 3 != 2:
-                e.box(m, min(i, e.w - 0.1), 5.75, 0.2, 0.09, 3.35, 0.26, "9a7352")
-        for k in range(5):
-            e.box(m, e.w / 2, 6.3 + k * 0.2, 0.27, e.w, 0.05, 0.12, "a98663")
+        # n-a7e2270c, n-c59913a3: weathered posts all along, slats only in the upper
+        # third, and clear glass where the corner opens to the road.
+        ends = [(x - m.axis.x) * m.axis.c + (z - m.axis.z) * m.axis.s for x, z in (e.xy(0), e.xy(e.w))]
+        n = max(2, round(e.w / 1.55))
+        for i in range(n + 1):
+            e.box(m, i * e.w / n, 5.75, 0.24, 0.11, 3.35, 0.34, "685a4e")
+        if min(ends) > 6:
+            continue
+        l = 3.6 if ends[0] > ends[1] and ends[0] > 6 else 0
+        r = e.w - (3.6 if ends[1] > ends[0] and ends[1] > 6 else 0)
+        for k in range(6):
+            e.box(m, (l + r) / 2, 6.28 + k * 0.16, 0.2, r - l, 0.05, 0.1, "b08a5e")
     for e in edges(room):
         count = max(1, round(e.w / 1.25))
         for i in range(count + 1):
@@ -1679,7 +1705,16 @@ def cafe111(m, p):
         for y in (0.1, 0.95, 2.55):
             e.box(m, e.w / 2, y, 0.04, e.w, 0.07, 0.1, "2e3336")
     # Thin sign board under the soffit; the tenant's name is left off.
-    front.box(m, 0.2, 3.2, 0.5, 8.6, 0.42, 0.12, "272523")
+    from detail import lettering
+
+    front.box(m, 0.2, 3.2, 0.5, 8.6, 0.5, 0.12, "272523")
+    lettering(m, front, "CAFE", -1.4, 3.2, 0.58, 0.4, "e9dcb8")
+    end = Wall(*m.axis.xy(7.9, 0), m.axis.s, -m.axis.c)
+    lettering(m, end, "CAFE", 0, 3.85, 0.49, 0.26, "f0efe8")
+    # The round plate behind the upper glass, blank because its tenant is unchecked.
+    disc = [front.pt(5.6 + 0.62 * cos(i * pi / 8), 5.85 + 0.62 * sin(i * pi / 8), 1.22) for i in range(17)]
+    for a, b in itertools.pairwise(disc):
+        m.quad(front.pt(5.6, 5.85, 1.22), a, b, b, "e8dfc4")
     # The door stands forward of the glass, level with the terrace of the corner.
     from precincts import entry
 
