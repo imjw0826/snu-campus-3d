@@ -164,7 +164,7 @@ for p_, y0, y1, yg in LOUV:
             quad((a[0], yg, a[1]), (b[0], yg, b[1]), (b[0], y0, b[1]), (a[0], y0, a[1]), code['glass']); quad((b[0], yg, b[1]), (a[0], yg, a[1]), (a[0], y0, a[1]), (b[0], y0, b[1]), code['glass'])
             for i in range(1, int(l_ / 1.6) + 1): q = a + t * min(l_ - .05, i * 1.6); beam((q[0], yg, q[1]), (q[0], y0, q[1]), .09, .14, code['dark'], (t[0], 0, t[1]))
 for p_, y_ in STOPS: hold(p_, y_)
-beam((WALL300[0][0], 175.4, WALL300[0][1]), (WALL300[1][0], 175.4, WALL300[1][1]), .22, 2.5, code['deck']); hold([np.array(v) for v in WALL300], 174.45)
+hold([np.array(v) for v in WALL300], 174.45)
 for Q_ in PODIUM:
     e_ = Polygon(Q_['p']).buffer(-.14, join_style='mitre').exterior.difference(unary_union([box(*q) for q in Q_['open']]))
     for g in getattr(shapely.line_merge(e_) if e_.geom_type != 'LineString' else e_, 'geoms', [e_]):
