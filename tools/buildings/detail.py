@@ -324,6 +324,11 @@ def engineering_entrance(m):
         e.box(m, 0, -0.09 - 0.152 * i, 1.55 + i * 0.51, 12 + i * 0.43, 0.19, 3.17 + i * 0.56, "bab7ad")
 
 
+# The renderer hangs bedroom curtains behind every pane of these halls, so their
+# shared doors use a neutral dark tone that it does not read as glass.
+CURTAINED = {str(n) for n in (*range(900, 907), *range(915, 920), *range(921, 927), *range(931, 937))}
+
+
 def glazing(m, e, width, floor, d):
     """Pair doors at the centre, fixed sidelights in the wider vestibules."""
     if m.lod:
@@ -344,7 +349,7 @@ def glazing(m, e, width, floor, d):
                 floor + 0.12,
                 floor + 2.49,
                 d,
-                "46585f" if m.n in ("103", "940") else "7197a4",
+                "2d2f30" if m.n in CURTAINED else "46585f" if m.n in ("103", "940") else "7197a4",
                 (0.41, 0.54, 0.89, 0.62),
             )
             for y, h in ((1.07, 0.075), (1.2, 0.025)):

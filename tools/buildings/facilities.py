@@ -452,21 +452,31 @@ def accents(m):
                         e.box(m, j + 1.1, 5.85, 0.5, 0.36, 3.1, 1.1, "d3c9b9")
     elif n == "65":
         # web-naver-01: a deep dark porch under a ribbed metal band, stone on its
-        # left, and the plum panel wall of the hall above.
-        m.slab(37.2, 4.1, 0, 2, 4.2, 18, "2f383a")
+        # left, and the plum panel wall of the hall above. The doors stand at the
+        # back of the void; its depth is estimated.
+        m.slab(33.15, 3.83, 0, 0.3, 3.2, 17.2, "2f383a")
         m.slab(40.2, 6.05, 0, 8, 1.25, 24, "35393b")
-        m.slab(40.2, 2.06, 0, 6, 0.37, 18, "aeaa9d")
-        portal(m, 38.35, 0, (1, 0), 2.23, 7)
+        m.slab(38.1, 2.06, 0, 10.2, 0.37, 17.4, "aeaa9d")
+        portal(m, 33.45, 0, (1, 0), 2.23, 7)
         m.slab(39.8, 3.5, 9.6, 4.6, 3.9, 1.7, "a9a493")
         m.slab(35.4, 9.1, -4.4, 3.2, 4.9, 15, "6b5753")
         if not m.lod:
+            from elevations import face
+            from punched import local
+
+            band = local(m, 44.235, 0, "x", 1)
             for i in range(41):
-                m.slab(44.21, 6.05, -11.9 + i * 0.595, 0.05, 1.22, 0.05, "24282a")
+                u = -11.9 + i * 0.595
+                face(m, band, u - 0.03, u + 0.03, 5.44, 6.66, 0, "232526")
+            # Dark lining over the doors and stone cheeks on both sides of the void.
+            m.slab(33.36, 5.02, 0, 0.3, 0.86, 17.2, "262829")
+            for s in (-1, 1):
+                m.slab(36.1, 3.83, s * 8.5, 5.4, 3.24, 0.24, "a9a493")
             for i in range(1, 9):
                 m.slab(37.01, 6.7 + i * 0.53, -4.4, 0.03, 0.03, 15, "4d3d3b")
             for z in (-7.5, -6, -4.6, 4.6, 6, 7.5):
-                m.slab(38.24, 3.75, z, 0.1, 3.2, 0.09, "8d9694")
-        for z in (-10, 10):
+                m.slab(33.34, 3.83, z, 0.1, 3.2, 0.09, "8d9694")
+        for z in (-10, 10) if not m.lod else ():
             m.slab(41.2, 2.5, z, 4.8, 1.4, 1.32, "8b8271")
             m.slab(41.2, 3.25, z, 4.65, 0.27, 1.21, "79835b")
     if n == "16":

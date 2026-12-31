@@ -637,7 +637,7 @@ for i in range(len(CARD) - 1, -1, -1):
     if any(abs(k[0] - CARD[i][0]) < 5 and abs(k[2] - CARD[i][2]) < 5 and _cp(k).intersection(q_).area > .05 for k in CARD[:i]): p_ = Point(CARD[i][0], CARD[i][2]); CARD.pop(i); j = min(range(len(CARS)), key=lambda j: CARS[j].centroid.distance(p_)); CARS[j].centroid.distance(p_) < .3 and CARS.pop(j); print('겹친 차', p_)
 for s_, k_, c_ in ((3.4, 0, 3), (8.6, 1, 6)):  # 16-1동 데크 밑에 세운 차(사진 16-1/web-google-01. 자리와 대수는 추정)
     q_ = np.array((-115.1, -302.6)) + np.array((.664, .748)) * s_ + np.array((.748, -.664)) * 2.0; CARD.append([round(float(q_[0]), 2), 76.64, round(float(q_[1]), 2), round(math.atan2(.748, .664), 3), 0, k_, c_])
-for z_, k_, c_ in ((994.0, 1, 0), (997.8, 0, 5)): CARD.append([40.6, 174.46, z_, 0, 0, k_, c_])  # 300동 데크 밑 주차 자리(대수는 추정)
+for z_, k_, c_ in ((998.4, 0, 5),): CARD.append([40.6, 174.46, z_, 0, 0, k_, c_])  # 300동 데크 밑 주차 자리(대수는 추정)
 pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); pickle.dump(CARD, open(W + 'card.pkl', 'wb')); log('parked cars', nc)
 
 pickle.dump([np.array(r_.coords).tolist() for r_ in RAILS], open(W + 'rails.pkl', 'wb'))
@@ -662,6 +662,18 @@ if _f:
     railing([at(-.1, .1), at(-.1, 1.8), at(4.1, 1.8)], [y0] * 3, 1.0, 'metal', 1.4, 2, 0)
     for s in (0, 4.0): beam((*np.insert(np.array(at(s, 1.65)), 1, g_ - .3),), (*np.insert(np.array(at(s, 1.65)), 1, y0 - .28),), .3, .3, code['deck'], (1, 0, 0))
     print('113 stair', n_, 'steps', round(rs, 3), 'foot', np.round(at(s_, .9), 1), round(g_, 2))
+# 문 앞 참과 단: 아래 단일수록 넓은 판을 겹쳐 땅에 묻는다. 땅이 높은 쪽은 단이 저절로 가려진다
+def navtop(g, y): NAVX.extend((x_, y, z_) for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > .01 for t_ in shapely.constrained_delaunay_triangles(q).geoms for x_, z_ in np.array(t_.exterior.coords)[:3])
+for Q_ in PORCH:
+    at = lambda s, d: _sd(Q_['o'], Q_['n'], s, d); (s0, s1), (d0, d1) = Q_['s'], Q_['d']; y0 = Q_['y']; st = Q_.get('st'); a_, b_ = st or (s0, s1); lo = min(gf(*at(s, d1 + .7)) for s in np.linspace(a_, b_, 7)); n_ = max(1, math.ceil((y0 - lo - .04) / .16)); rs = (y0 - lo) / n_ if n_ < 5 else .16; done = Polygon([at(s0, d0), at(s1, d0), at(s1, d1), at(s0, d1)])
+    plate([at(s0, d0), at(s1, d0), at(s1, d1), at(s0, d1)], y0, y0 - lo + .5, code['stair']); navtop(done, y0)
+    for k in range(1, n_):
+        w_ = Q_['run'] * k; o_ = 0 if st else w_; p_ = [at(a_ - o_, d1 - .05 if st else d0), at(b_ + o_, d1 - .05 if st else d0), at(b_ + o_, d1 + w_), at(a_ - o_, d1 + w_)]; plate(p_, y0 - rs * k, .6, code['stair']); g_ = Polygon(p_).difference(done)
+        navtop(unary_union([t_ for t_ in shapely.constrained_delaunay_triangles(g_).geoms if gf(t_.centroid.x, t_.centroid.y) < y0 - rs * k + .02]) if g_.geom_type == 'Polygon' else g_, y0 - rs * k); done = done.union(Polygon(p_))
+    for r_ in Q_.get('rail', []): railing([at(*q) for q in r_], [y0] * len(r_), 1.05, 'metal', 1.5, 4, 0)
+    print('porch', np.round(at(0, d1), 1), n_, 'risers', round(rs, 3))
+x0, x1, z0, z1, ya, yb = STEP59; n_ = 7
+for k in range(1, n_ + 1): u = x0 + (x1 - x0) * (k - 1) / n_; tread([(u, z0), (u + (x1 - x0) / n_ + (.03 if k < n_ else .5), z0), (u + (x1 - x0) / n_ + (.03 if k < n_ else .5), z1), (u, z1)], ya + (yb - ya) * k / n_ + (.004 if k == n_ else 0), .35)
 np.save(W + 'navx.npy', np.array(NAVX, float).reshape(-1, 3))
 # 86동 앞 찻길 글씨 '치과병원'(거리 사진 266°)
 from PIL import Image as Im_, ImageDraw as Id_, ImageFont as If_

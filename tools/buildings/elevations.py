@@ -316,7 +316,9 @@ def recess(m, f, w, depth):
 def distant_entry(m, f, width, depth, rise=0, grade=0):
     """Keep an identifiable entrance while the close mesh streams in."""
     y = grade + rise
-    face(m, f, -width / 2, width / 2, y, y + 3, -depth, "385965")
+    from detail import CURTAINED
+
+    face(m, f, -width / 2, width / 2, y, y + 3, -depth, "2d2f30" if m.n in CURTAINED else "385965")
     for u in (-width / 2, 0, width / 2):
         face(m, f, u - 0.055, u + 0.055, y, y + 3, 0.05 - depth, "aab2b2")
     face(m, f, -width / 2, width / 2, y + 2.4, y + 2.51, 0.05 - depth, "aab2b2")
@@ -478,18 +480,10 @@ def lobby(m, f, depth):
                 "5e413c",
             )
     if n == "66":
+        # No photograph shows this door: two plain posts carry the end of the bridge.
         for s in (-1, 1):
-            f.box(m, s * 2.81, lintel / 2, 2.08, 0.46, lintel, 0.42, LIME)
-            m.beam(f.pt(0, lintel + 1.48, 1.15), f.pt(s * 3.41, lintel + 0.04, 1.15), 0.22, 2.92, "e5e3da")
-        m.quad(
-            f.pt(-3.18, lintel, 2.4),
-            f.pt(3.18, lintel, 2.4),
-            f.pt(0.02, lintel + 1.33, 2.4),
-            f.pt(-0.02, lintel + 1.33, 2.4),
-            "d8d6cc",
-        )
-        lettering(m, f, "66", 0, lintel + 0.78, 2.56, 0.45, STEEL)
-    if projection:
+            f.box(m, s * 2.81, 2.08, 2.08, 0.46, 4.16, 0.42, LIME)
+    if projection and n != "66":
         tint = {"17": "373238", "142": "764b48", "54": "8e9294", "68-1": "434a4c"}.get(n, LIME)
         if n == "68-1":
             for i in range(12):
