@@ -6,6 +6,7 @@ from math import cos, pi, sin
 import shapely as geo
 from detail import lettering
 from elevations import LIME, STEEL, face
+from fronts import ends312, undercroft300
 from landmarks import portal
 from mesh import Mesh, Wall, edges
 from shapely.affinity import scale, translate
@@ -102,6 +103,7 @@ def engineering300(m):
     face(m, e, -3.1, 3.1, deck, deck + 3.5, 0.03, "3d5057")
     for u in (-3, -1, 1, 3):
         e.box(m, u, deck + 1.76, 0.09, 0.1, 3.5, 0.22, "bcb9b1")
+    undercroft300(m)
     # Pedestrian deck and stairs are separate terrain meshes.
 
 
@@ -259,6 +261,15 @@ def bridge312(m):
         m.block(wing, h, h + 0.06, white, "939d9a")
         for e in edges(wing):
             if e.w < 2.5:
+                continue
+            if wing is low and -e.s * m.axis.s + e.c * m.axis.c > 0.9 and e.w > 5:
+                # Bridge side: a blank panel beside one window bay.
+                ends312(m, e, levels, floor, white)
+                for k in range(levels):
+                    row(m, e, floor * k + 0.75, 2.05, [(2.9, 4.0)], "brown")
+                if not m.lod:
+                    e.box(m, 5.4, h / 2 + 0.5, 0.42, 0.36, h + 1, 0.46, "a3abb2")
+                    rail(m, e, h + 0.66, 0, "8d9499")
                 continue
             blank = e.w < 11
             bays = max(1, round(e.w / 6))

@@ -9,6 +9,7 @@ import itertools
 import shapely as geo
 from detail import lettering
 from elevations import ROOF, distant_entry, face
+from fronts import observatory47
 from landmarks import IVORY, portal
 from mesh import Mesh, Wall, edges
 from precincts import entry, frontage
@@ -1057,8 +1058,8 @@ def porthole(segments=12):
 
 
 def panel_halls(m):
-    # 41 is clad in grey metal; 45 and 47 are bare concrete (rv-naver-2025-09).
-    wall = {"41": "a4a8ab", "45": "a3a29c", "47": "8f8e88"}[m.n]
+    # 41 is clad in grey metal; 45 is bare concrete (rv-naver-2025-09).
+    wall = {"41": "a4a8ab", "45": "a3a29c"}[m.n]
     h = 3.8 + 3.6 * (m.count - 1) + 0.9
     shell(m, m.p, h, wall)
     coping(m, m.p, h, "8f9496", 0.18, 0.08)
@@ -1080,9 +1081,7 @@ def panel_halls(m):
         group=3,
         gap=0.12,
         least=5,
-        only=lambda e: (
-            not ((m.n == "41" and short(e)) or (m.n == "47" and (side(m, "z", 1)(e) or side(m, "x", -1)(e))))
-        ),
+        only=lambda e: not (m.n == "41" and short(e)),
     )
     if not m.lod:
         rise, bay, line = (0.95, 2.8, "7c8184") if m.n == "41" else (1.85, 3.7, "7d7c76")
@@ -1113,38 +1112,6 @@ def panel_halls(m):
                 e.box(m, -0.67, j * 0.95, 0.51, 2.23, 0.024, 0.04, "8f9290")
         entry(m, local(m, 13.4, 6.12), 1.9, verified=True)
         return
-    if m.n == "47":
-        # The observation hall has a concrete fin at the south end,
-        # deep bands of silver sash on the road side, and a solid stair bay.
-        m.slab(-7, h / 2 - 3, 4.6, 4.4, h + 8, 3.6, "8a8983")
-        m.slab(-11.3, 3.64, 0.21, 1.56, 19.4, 0.39, "8a8983")
-        for f, left, right, pitch in (
-            (local(m, 0, 6.3), -4.86, 10.72, 1.36),
-            (local(m, -11.28, 0, "x", -1), -5.86, -0.37, 1.14),
-            (local(m, -11.28, 0, "x", -1), 0.69, 5.87, 1.22),
-        ):
-            width = right - left
-            for k in range(3):
-                y = k * 3.7
-                end = right if k or width < 10 else 5.1
-                face(m, f, left, end, y + 0.6, y + 3.13, 0.05, "718993")
-                if m.lod:
-                    continue
-                for level in (0.59, 2.68, 3.14):
-                    f.box(m, (left + end) / 2, y + level, 0.13, end - left, 0.1, 0.19, "c6cbca")
-                count = round((end - left) / pitch)
-                for j in range(count + 1):
-                    f.box(m, left + j * (end - left) / count, y + 1.87, 0.19, 0.09, 2.59, 0.24, "d2d5d1")
-                f.box(m, (left + right) / 2, y + 3.55, 0.24, width + 0.16, 0.46, 0.62, "c7c9c6")
-            if not m.lod:
-                for u in (left, right):
-                    f.box(m, u, 7.75, 0.29, 0.19, 8.34, 0.71, IVORY)
-        if not m.lod:
-            for x in (-8.56, -5.47):
-                m.slab(x, 1.26, 6.64, 0.95, 0.83, 0.62, "858885")
-                m.slab(x, 1.26, 6.99, 0.79, 0.65, 0.1, "484e4e")
-            for i in range(3):
-                m.slab(-7, 1.9 + 3.6 * i, 6.42, 0.7, 1.7, 0.1, "5a6e76")
     m.entry()
 
 
@@ -1245,7 +1212,8 @@ MODELS = {
     "950": vaccine,
     "25-1": science251,
     **dict.fromkeys(("931", "932", "933", "934", "935"), family),
-    **dict.fromkeys(("41", "45", "47"), panel_halls),
+    **dict.fromkeys(("41", "45"), panel_halls),
+    "47": observatory47,
     **dict.fromkeys(("18", "19"), corps),
 }
 

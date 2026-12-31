@@ -1571,6 +1571,8 @@ def utilities(m):
 def bank(m, h):
     # 44-1-web-google-01: a bowed white front, slatted steel sunshades over both
     # window bands, columns before the bank, and a tilted green glass roof.
+    from fronts import awning44, shops44, slats44
+
     def arc(x):
         return -10.4 + 0.004 * x * x
 
@@ -1588,20 +1590,16 @@ def bank(m, h):
             face(m, e, 0, w, y, y + 1.95, 0.04, "5b7680")
             top = y + 2.05
             if m.lod:
-                e.box(m, w / 2, top, 0.55, w, 0.14, 1.1, "b9b8b2")
+                e.box(m, w / 2, top, 0.8, w, 0.14, 1.6, "b9b8b2")
                 continue
-            e.box(m, w / 2, y - 0.05, 0.08, w, 0.1, 0.2, "c9cbc8")
-            e.box(m, 0, y + 0.98, 0.1, 0.13, 1.96, 0.16, "e4e4df")
-            e.box(m, w / 2, y + 0.98, 0.08, 0.07, 1.96, 0.1, "8d9294")
-            m.beam(e.pt(0.05, top + 0.12, 0), e.pt(0.05, top - 0.12, 1.3), 0.07, 0.1, "d6d5cf")
-            for j in range(6):
-                e.box(m, w / 2, top + 0.08 - j * 0.045, 0.2 + j * 0.21, w, 0.035, 0.1, "a19c95")
+            m.instance("44-awning", awning44, e, w / 2, y, 0, w, 1)
         if not m.lod:
-            # Slats hang down over the ground floor glazing.
-            for j in range(5):
-                e.box(m, w / 2, 3.7 - j * 0.17, 0.35 + j * 0.16, w, 0.04, 0.09, "8f8a84")
+            m.instance("44-slats", slats44, e, w / 2, 0, 0, w, 1)
         if i % (1 if m.lod else 2) == 0 and i:
             m.slab(b, 1.6, arc(b) + 0.5, 0.55, 4.6, 0.55, "d5d5d0")
+    from punched import local
+
+    shops44(m, lambda x: local(m, x, -8.7, "z", -1))
     m.block(m.rect(-4, 0.4, 37, 12), h, h + 2.5, "7b929a", ROOF)
     glass = [(17.5, 4.6, -9), (17.5, 4.6, 7.6), (-24, 2.55, 7.6), (-24, 2.55, -9)]
     m.quad(*(pt(x, h + y + 0.16, z) for x, y, z in glass), "74a67e")

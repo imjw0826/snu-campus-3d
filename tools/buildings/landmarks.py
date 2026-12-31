@@ -498,7 +498,9 @@ def research(m):
     for x, z in ((-25, 34), (-16, 34), (-25, 44), (-16, 44), (-11.2, 44), (-9.9, 37.6), (2.6, 37.6)):
         column(m, x, z, 7.6, 0.59)
     # The front deck opens around the stair, which stays under the overhang.
-    m.slab(-12, 4.35, 36.4, 34, 0.57, 5.8, "aaa499")
+    m.slab(-12, 4.35, 35.55, 34, 0.57, 4.1, "aaa499")
+    for x, w in ((-19.1, 19.8), (3.15, 3.7)) if not m.lod else ():
+        m.slab(x, 4.35, 38.45, w, 0.57, 1.7, "aaa499")
     for x, w in ((-19.9, 18.2), (3.2, 3.6)):
         m.slab(x, 4.35, 42.9, w, 0.57, 7.2, "aaa499")
         m.slab(x, 4.73, 45, w, 0.23, 2.7, "738554")
@@ -1265,10 +1267,16 @@ def pitched(m):
 def finish(m):
     n = m.n
     if n == "39":
-        # Set back between the piers: the road runs right along this face.
-        stairs(m, -4, 48.3, 10.4, 4.63, -9)
-        for x in (-9.3, 1.3):
-            m.span((x, 0.2, 48.3), (x, 4.83, 39.3), 1.1, 0.24, "aaa499")
+        # The first step stands three metres back from the road (web-naver-02):
+        # steel rails on the left, a solid concrete parapet on the right.
+        stairs(m, -4, 46.0, 10.4, 4.63, -8.4)
+        m.span((1.3, 0.3, 46.0), (1.3, 4.93, 37.6), 1.25, 0.26, "aaa499")
+        if not m.lod:
+            m.span((-9.3, -0.15, 46.0), (-9.3, 4.48, 37.6), 0.4, 0.24, "aaa499")
+        for y in (0.45, 0.68, 0.91, 1.14) if not m.lod else ():
+            m.span((-9.3, y, 46.0), (-9.3, y + 4.63, 37.6), 0.05, 0.05, "8f9496")
+        for i in range(7 if not m.lod else 0):
+            m.slab(-9.3, 0.55 + i * 0.772, 46 - i * 1.4, 0.06, 1.2, 0.06, "8f9496")
         m.doors.append(m.axis.pt(-2.5, 4.63, 32.1))
         m.slab(-2.5, 6, 31.7, 9, 2.8, 0.43, GLASS)
         m.slab(-2.5, 4.5, 32.3, 7, 0.27, 3.5, "d4c9b5")

@@ -428,15 +428,17 @@ def chemical(m):
     inner.box(m, 0, 2, 0.05, 6.5, 3.9, 0.12, "41565c")
     for u in (-2.45, 2.45):
         m.block(geo.Point(f.xy(u, -0.35)).buffer(0.3, quad_segs=2 if m.lod else 4), 0, 3.95, "b4b5b1")
-    f.box(m, 0, 4.15, 0.12, 6.8, 0.42, 0.5, dark)
+    f.box(m, 0, 4.2, 0.75, 8.4, 0.5, 1.9, dark)
+    if not m.lod:
+        f.box(m, 0, 3.93, 0.75, 8.2, 0.05, 1.8, "d9d6cc")
     if not m.lod:
         m.block(hall.intersection(m.p), 0, 0.04, "a9a79f", underside=False)
     entry(m, f, 3.6, depth=2.1)
     sign = max((e for e in edges(m.p) if e.c > 0.5), key=lambda e: e.z)
-    lettering(m, sign, "ICP", sign.w - 10.35, 9.35, 0.1, 0.78, SIGN_BLUE)
-    lettering(m, sign, "화학공정 신기술연구소", sign.w - 5, 9.35, 0.1, 0.68, SIGN_BLUE)
+    lettering(m, sign, "ICP", sign.w - 10.9, 9.35, 0.1, 0.86, SIGN_BLUE)
+    lettering(m, sign, "화학공정 신기술연구소", sign.w - 4.9, 9.35, 0.1, 0.72, SIGN_BLUE)
     number = max((e for e in edges(upper) if e.c > 0.5), key=lambda e: e.z)
-    lettering(m, number, "311", number.w - 1.9, high - 0.75, 0.1, 0.95, "5b6063")
+    lettering(m, number, "311", number.w - 2.1, high - 0.62, 0.1, 1.05, "3f4548")
 
 
 MODELS = {"105": institute, "86": dental, "311": chemical, "331": garage331}

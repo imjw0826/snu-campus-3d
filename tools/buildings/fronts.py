@@ -367,3 +367,249 @@ def panels8(m, e, storeys, deck, step, brick):
             e.box(m, (l + r) / 2, y + step / 2, 0.17, r - l - 0.1, step - 0.2, 0.34, brick)
             for u in (l + 0.03, r - 0.03) if not m.lod else ():
                 e.box(m, u, y + step / 2, 0.18, 0.05, step - 0.2, 0.36, "232425")
+
+
+def undercroft300(m):
+    """Street level of 300 under its rust-red decks, after the 2021 magazine views.
+
+    A glazed front stands back behind black posts, with an open parking bay
+    south of it. World coordinates; floor 174.45 m above sea level. Depth and
+    clear width are estimates.
+    """
+    floor, low, high = 0.26, 2.46, 4.0
+    concrete, black = "8a8883", "2d2e30"
+
+    def rect(x, X, z, Z):
+        return geo.box(x - m.x, z - m.z, X - m.x, Z - m.z)
+
+    def west(x, z):
+        return Wall(x - m.x, z - m.z, 0, 1)
+
+    for p, top in (
+        ()
+        if m.lod
+        else (
+            (rect(40.7, 44.2, 983.65, 983.9), low),
+            (rect(41.5, 43.4, 991.9, 992.15), low),
+            (rect(43.1, 43.35, 992.15, 999.7), high),
+            (rect(41.5, 43.35, 999.7, 999.95), high),
+            (rect(39.5, 41.5, 999.7, 999.95), low),
+        )
+    ):
+        m.block(p, -2.5, top, concrete, underside=False)
+    e = west(42.5, 987.9)
+    face(m, e, -4, 4, floor, low, 0.02, "3d525c")
+    if m.lod:
+        face(m, west(43.1, 995.9), -3.7, 3.7, 0, high, 0.02, "55565a")
+        return
+    from detail import glazing
+
+    glazing(m, e, 3.4, floor, 0.05)
+    e.box(m, 0, low - 0.12, 0.12, 8, 0.24, 0.24, black)
+    e.box(m, 0, floor + 0.06, 0.05, 8, 0.12, 0.1, black)
+    for u in (-3.95, -2.85, -1.75, 1.75, 2.85, 3.95):
+        e.box(m, u, (floor + low) / 2, 0.08, 0.09, low - floor, 0.16, black)
+    for x, z, top in (
+        (40.95, 984.1, low),
+        (40.95, 987.9, low),
+        (40.95, 991.6, low),
+        (40.0, 995.9, low),
+    ):
+        m.block(geo.Point(x - m.x, z - m.z).buffer(0.2, quad_segs=2), -1, top, black, underside=False)
+    # Strip lights under the decks, and a dark kerb round the bay.
+    for x, z, y in ((41.5, 986, low), (41.5, 990, low), (42.3, 994.2, high), (42.3, 997.7, high)):
+        west(x, z).box(m, 0, y - 0.06, 0, 2.4, 0.05, 0.12, "fbf4e2")
+    west(43.1, 995.9).box(m, 0, floor + 0.45, 0.02, 7.4, 0.9, 0.04, "55565a")
+
+
+def ends312(m, e, levels, floor, white):
+    """312/web-naver-01: the stepped ends are blank panels between deep slate bands.
+
+    Which end the photograph shows is an estimate; one window bay stays.
+    """
+    slate = "66727f"
+    for k in range(1, levels + 1):
+        e.box(m, e.w / 2, floor * k - 0.36, 0.2, e.w + 0.5, 0.86, 0.4, slate)
+        if not m.lod:
+            e.box(m, e.w / 2, floor * k - 0.36, 0.42, e.w + 0.5, 0.16, 0.06, "4c545b")
+    if m.lod:
+        return
+    for y in range(1, levels * 4):
+        if y % 4:
+            face(m, e, 0, e.w, y * floor / 4, y * floor / 4 + 0.035, 0.014, "a3a29c")
+    for u in (0.35, e.w - 0.35):
+        e.box(m, u, levels * floor / 2 + 0.5, 0.42, 0.42, levels * floor + 1, 0.5, "a3abb2")
+
+
+def observatory47(m):
+    """047/rv-naver from099deg and from151deg.
+
+    A tall concrete blade carries the number at the north end of the road front.
+    South of it a silver bay hangs over a shaded corner on one post, and beyond
+    that a blind concrete wall stands back with its condensers.
+    """
+    raw, silver = "8f8e88", "c3c7c6"
+    h = 3.8 + 3.6 * (m.count - 1) + 0.9
+    south, bay, north = -8.2, 3.6, 6.4
+
+    def rect(x, X, z, Z):
+        return m.rect((x + X) / 2, (z + Z) / 2, X - x, Z - z)
+
+    back = rect(-11.3, south, 4.7, 6.4)
+    void = rect(south, -4.3, 3.1, 6.4)
+    body = m.p.difference(back)
+    m.block(m.p, -9, 0, raw)
+    if m.lod:
+        m.block(body, 0, h, raw, ROOF)
+    else:
+        m.block(body.difference(void), 0, 3.3, raw)
+        m.block(body, 3.3, h, raw, ROOF)
+    if not m.lod:
+        m.block(body.buffer(0.12, join_style=2), h, h + 0.35, "9b9b96", ROOF, underside=False)
+
+    def wall(x, z, side):
+        from punched import local
+
+        return local(m, x, z, *side)
+
+    road = wall(0, 6.2, ("z", 1))
+    rear = wall(0, -6.2, ("z", -1))
+    end = wall(-11.2, 0, ("x", -1))
+    out = 0.55
+    # Hanging bay: sill panels, two window bands, one plain panelled strip.
+    road.box(m, (south + north) / 2, (3.3 + h) / 2, out / 2, north - south, h - 3.3, out, silver)
+    f = wall(0, 6.2 + out, ("z", 1))
+    n = 4
+    pitch = (bay - south - 0.5) / n
+    for y in (4.5, 8.15):
+        face(m, f, south + 0.35, bay - 0.15, y, y + 1.95, 0.03, "506872")
+        for j in range(n + 1 if not m.lod else 0):
+            f.box(m, south + 0.35 + j * pitch, y + 0.98, 0.07, 0.14, 1.95, 0.14, "d6d8d6")
+        for j in range(n if not m.lod else 0):
+            f.box(m, south + 0.35 + (j + 0.42) * pitch, y + 0.8, 0.06, 0.06, 1.6, 0.08, "8d9394")
+        if not m.lod:
+            f.box(m, (south + bay) / 2, y + 1.62, 0.06, bay - south - 0.5, 0.07, 0.1, "d6d8d6")
+    for y in (3.55, 4.3, 6.75, 7.9, 10.4) if not m.lod else ():
+        f.box(m, (south + north) / 2, y, 0.05, north - south, 0.07, 0.1, "9ea3a3")
+    if not m.lod:
+        for j in range(1, 8):
+            face(m, f, bay + 0.1, north, 3.6 + j, 3.63 + j, 0.02, "8f9595")
+        for u in (bay, bay + 1.4):
+            face(m, f, u, u + 0.04, 3.4, h, 0.02, "8f9595")
+    # Shaded corner: a raking inner wall and the single post.
+    if not m.lod:
+        m.block(m.rect(south + 0.35, 6.45, 0.45, 0.45), -0.5, 3.3, raw, underside=False)
+    inner = wall(-6.2, 6.25 if m.lod else 3.1, ("z", 1))
+    face(m, inner, -1.9, 1.9, 0, 3.3, 0.02, "55554f")
+    if not m.lod:
+        face(m, inner, -0.6, 1.0, 0, 2.3, 0.05, "2a2d2f")
+    for l, r in ((-3.2, 0.2), (0.6, north - 0.4)):
+        face(m, road, l, r, 0.7, 3.1, 0.05, "42565e")
+        for j in range(4 if not m.lod else 0):
+            road.box(m, l + (r - l) * j / 3, 1.9, 0.09, 0.1, 2.4, 0.14, silver)
+        if not m.lod:
+            road.box(m, (l + r) / 2, 0.68, 0.1, r - l + 0.1, 0.1, 0.2, silver)
+            road.box(m, (l + r) / 2, 2.4, 0.09, r - l, 0.07, 0.1, silver)
+    # Blade with a raked head, higher than the roof and forward of the bay.
+    top, tip = h + 2.7, h + 1.0
+    blades = (
+        (north, north + 0.75, 1.5, 8.25, top, tip),
+        (-11.9, -11.2, -0.35, 0.35, h + 0.5, h + 0.5),
+    )
+    for x0, x1, z0, z1, a, b in blades[:1] if m.lod else blades:
+        # The road edge rakes back as it rises; the head slopes to the front.
+        head = z1 - 0.7 if z1 > 1 else z1
+        pts = [(z0, -6), (z1, -6), (head, b), (z0 + (z1 - z0) * 0.35, a), (z0, a)]
+        pt = m.axis.pt
+        for x, flip in ((x0, False), (x1, True)):
+            ring = [pt(x, y, z) for z, y in (pts if not flip else pts[::-1])]
+            m.quad(ring[0], ring[1], ring[2], ring[3], raw)
+            m.quad(ring[0], ring[3], ring[4], ring[4], raw)
+        for (z, y), (w, v) in itertools.pairwise([*pts, pts[0]]):
+            m.quad(pt(x1, y, z), pt(x1, v, w), pt(x0, v, w), pt(x0, y, z), "9a9993")
+    # The number faces the road on the flank that drivers meet from the south.
+    flank = wall(north, 7.2, ("x", -1))
+    lettering(m, flank, "47", 0, h - 0.35, 0.05, 0.85, "3f4446")
+    # North remainder, rear and south end.
+    for y in () if m.lod else (4.6, 8.2):
+        face(m, road, 7.6, 10.7, y, y + 1.7, 0.05, "3a3d3e")
+        for j in range(8):
+            face(m, road, 7.6, 10.7, y + 0.1 + j * 0.22, y + 0.17 + j * 0.22, 0.09, "7d746b")
+    from punched import evenly, row
+
+    sides = ((rear, 22.4), (wall(11.2, 0, ("x", 1)), 12.4))
+    for f, w in sides[:1] if m.lod else sides:
+        g = Wall(*f.xy(-w / 2), f.c, f.s, w)
+        for y in (4.6, 8.2) if m.lod else (0.9, 4.6, 8.2):
+            row(m, g, y, 1.6, evenly(w, 5.6, 1.25, 3, 0.12), "strip")
+    for l, r in ((-5.9, -0.6), (0.8, 4.3)):
+        for y in (0.9, 4.6, 8.2) if l > 0 else (4.6, 8.2):
+            face(m, end, l, r, y, y + 1.9, 0.05, "506872")
+            if not m.lod:
+                for j in range(4):
+                    end.box(m, l + (r - l) * j / 3, y + 0.95, 0.09, 0.1, 1.9, 0.14, silver)
+                end.box(m, (l + r) / 2, y - 0.3, 0.12, r - l + 0.2, 0.55, 0.24, silver)
+    face(m, end, -5.9, -0.6, 0, 3.0, 0.03, "3a3c3b")
+    if not m.lod:
+        k = wall(-9.7, 4.7, ("z", 1))
+        for u, y in ((-0.7, 2.6), (0.6, 2.6), (-0.7, 1.6)):
+            k.box(m, u, y, 0.25, 0.95, 0.8, 0.45, "c9cac6")
+            face(m, k, u - 0.32, u + 0.32, y - 0.3, y + 0.3, 0.49, "4b4f50")
+        for e in edges(m.p):
+            for y in (1.2, 2.4, 4.8, 6.0, 8.4, 9.6):
+                face(m, e, 0, e.w, y, y + 0.03, 0.014, "7d7c76")
+    m.entry()
+
+
+def shops44(m, wall):
+    """44-1/web-google-01: a dark fascia over the bank and doors between the columns.
+
+    `wall(x)` returns the bowed ground-floor wall at a survey coordinate.
+    """
+    if m.lod:
+        return
+    for x, name, tint in ((-12.3, "BANK", "1f2f45"), (-7.9, "", "5a5d5c"), (5.3, "", "5a5d5c")):
+        e = wall(x)
+        e.box(m, 0, 2.98, 1.0, 3.8, 0.62, 0.3, tint)
+        if name:
+            lettering(m, e, name, 0, 2.98, 1.16, 0.4, "eef0ee")
+        # Pair of doors standing proud of the glazing in a plain steel frame.
+        face(m, e, -0.95, 0.95, 0.05, 2.45, 0.32, "4a6069")
+        for u in (-1, 0, 1):
+            e.box(m, u, 1.25, 0.34, 0.09, 2.5, 0.12, "dcdedb")
+        e.box(m, 0, 2.52, 0.34, 2.1, 0.12, 0.14, "dcdedb")
+        for u in (-0.14, 0.14):
+            e.box(m, u, 1.15, 0.42, 0.04, 0.7, 0.05, "e6e6e0")
+        for u in (-1.5, 1.5):
+            face(m, e, u - 0.32, u + 0.32, 0.5, 2.3, 0.3, "b9bdb9" if not name else "8fb0b0")
+
+
+def awning44():
+    """One bay of 44-1: sash frame, two brackets' worth of steel and six sunshade slats."""
+    m = Mesh()
+    f = Wall(0, 0, 1, 0)
+    top = 2.05
+    f.box(m, 0, -0.05, 0.08, 1, 0.1, 0.2, "c9cbc8")
+    f.box(m, -0.5, 0.98, 0.1, 0.059, 1.96, 0.16, "e4e4df")
+    f.box(m, 0, 0.98, 0.08, 0.032, 1.96, 0.1, "8d9294")
+    m.beam((-0.48, top + 0.16, 0), (-0.48, top - 0.14, 1.75), 0.05, 0.1, "d6d5cf")
+    m.beam((-0.48, top - 0.75, 0.05), (-0.48, top - 0.12, 1.5), 0.03, 0.06, "d6d5cf")
+    for j in range(6):
+        blade(m, top + 0.065 - j * 0.045, 0.22 + j * 0.29, 0.14, "8d8880")
+    return m
+
+
+def blade(m, y, d, t, col):
+    """Sunshade slat, seen from below and in front only."""
+    near, far = d + t / 2, d - t / 2
+    m.quad((-0.5, y, far), (0.5, y, far), (0.5, y, near), (-0.5, y, near), col)
+    m.quad((-0.5, y, near), (0.5, y, near), (0.5, y + 0.05, near), (-0.5, y + 0.05, near), col)
+
+
+def slats44():
+    """Slats that hang down over the ground-floor glazing of 44-1."""
+    m = Mesh()
+    for j in range(6):
+        blade(m, 3.68 - j * 0.15, 0.35 + j * 0.2, 0.12, "8f8a84")
+    m.beam((-0.48, 3.74, 0.1), (-0.48, 2.9, 1.42), 0.04, 0.08, "d6d5cf")
+    return m
