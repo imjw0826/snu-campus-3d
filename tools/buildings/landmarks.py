@@ -704,6 +704,8 @@ def stairs(m, x, z, w, h, run):
 
 
 def basement(m):
+    if m.n == "55":
+        return  # web-naver-01: the brick runs down into the planting.
     # A continuous lower course remains visible only on the downhill side.
     for e in edges(m.p):
         if e.w < 5:
@@ -778,14 +780,15 @@ def business(m):
     portal(m, 7.4, -25.29, (0, -1), 0, 6.3)
     m.slab(8, -3.94, -26.2, 20, 8.15, 3.92, "afafa5")
     m.slab(7.4, 5.21, -26.5, 21.2, 0.26, 2.94, "cfcbbf")
-    m.block(tower, 5.26, 31.3, "303132", "686d71")
+    # web-google-01: black glass that mirrors the sky; the joints barely show.
+    m.block(tower, 5.26, 31.3, "1d2734", "686d71")
     for e in edges(tower):
         if m.lod:
             continue
         for y in range(6, 32, 2):
-            e.box(m, e.w / 2, y, 0.032, e.w, 0.043, 0.076, "48494b")
+            e.box(m, e.w / 2, y, 0.02, e.w, 0.035, 0.05, "252e3a")
         for j in range(2, 30, 2):
-            e.box(m, j, 18.28, 0.036, 0.041, 26, 0.082, "4b4c4f")
+            e.box(m, j, 18.28, 0.02, 0.035, 26, 0.05, "252e3a")
     # Inclined limestone blade flanking the glass and the column-supported overhang.
     m.span((28.2, -7, -19), (25.4, 32.2, -19), 2.82, 15, "c6c3b9")
     m.slab(22, 15.8, -27.56, 9.4, 32.6, 1.85, "c0bdb5")
@@ -1054,14 +1057,16 @@ BRASS = "514638"
 
 
 def arts(m):
-    m.block(m.p, -8, 6.1, "d8cbb6", ROOF)
+    from fronts import prism74, wing74
+
+    wing74(m)
     # web-google-01: white wall with three deep slits right of the timber steps,
     # a long glazed wing falling back on the left.
     for i, e in enumerate(edges(m.p)):
         fx, fz = -e.s * m.axis.c + e.c * m.axis.s, e.c * m.axis.c + e.s * m.axis.s
         front, wing = fz < -0.9 and fx > 0, fz < -0.9 and fx < 0
         if front:
-            slits = [(e.w - 13.4, 1), (e.w - 7.2, 1.25), (e.w - 3.4, 1.25)]
+            continue
         elif wing:
             e.box(m, e.w / 2 + 1, 2.4, 0.06, e.w - 3, 4.1, 0.2, "3e5358")
             for j in range(0 if m.lod else 14):
@@ -1086,6 +1091,7 @@ def arts(m):
         m.beam(a, top, 0.23, 0.24, IVORY)
         for step in range(1, 5):
             m.beam(tuple(x + (y - x) * step / 5 for x, y in zip(a, b)), top, 0.07, 0.08, "b3bdbc")
+    prism74(m)
     stairs(m, -8, -17.5, 15, 2.45, 5)
     m.slab(-8, 3.95, -12.85, 10, 3.3, 0.73, "3b5358")
     portal(m, -8, -13.25, (0, -1), 2.45, 4.4)

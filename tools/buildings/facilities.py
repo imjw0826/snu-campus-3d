@@ -407,10 +407,10 @@ def accents(m):
     if n == "15":
         m.slab(-25, 12, 0, 8, 24, 19, "aeaaa1")
         m.slab(-25, 11.7, 9.65, 4, 23.4, 0.7, "405768")
-        m.slab(0, h + 0.56, 0, 81, 0.48, 20, IVORY)
-        for s in (-1, 1):
-            for x in range(-36, 38, 6):
-                m.slab(x, h / 2, s * 8.7, 0.37, h, 0.76, "b6ac98")
+        m.slab(0, h + 0.26, 0, 81, 0.5, 20.4, IVORY)
+        from fronts import columns15
+
+        columns15(m)
     elif n == "20":
         for e in edges(m.p):
             if e.w < 22:
