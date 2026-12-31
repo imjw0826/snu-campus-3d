@@ -400,7 +400,7 @@ def _gates():
         if b['poly'].contains(Point(f + n * .5)): n = -n
         out.append((f, n, float(gf(*(f + n * 1.8))), b['number'])); seen.add(b['number'])
     return out
-GATES = _gates(); nb_ = 0
+GATES = _gates(); nb_ = 0; RACKS = []
 for f0, n, y, num in GATES:
     if num not in ('900', '901', '902', '903', '904', '905', '906', '919', '917', '931', '302', '83', '220', '500', '7', '71-2', '921'): continue
     f_ = Point(f0); t = np.array([-n[1], n[0]])
@@ -418,6 +418,9 @@ for f0, n, y, num in GATES:
             for w_ in (w0, w1):
                 an = np.linspace(0, 6.2832, 11); ring_ = [tuple(np.array(w_) + np.array([n[0] * .32 * math.cos(v), .32 * math.sin(v), n[1] * .32 * math.cos(v)])) for v in an]; [beam(a, b, .03, .03, code['tyre']) for a, b in zip(ring_, ring_[1:])]
             s_ = at(u, -.1, .82); hd = at(u, .42, .92); bb = at(u, .05, .32); [beam(a, b, .03, .035, cc) for a, b in ((bb, s_), (bb, hd), (s_, hd), (w0, s_), (w0, bb), (hd, w1))]; beam(at(u, -.22, .88), at(u, .02, .88), .11, .05, code['dark']); beam(at(u - .25, .4, .98), at(u + .25, .4, .98), .03, .03, code['dark'], (n[0], 0, n[1]))
+        pd_ = [q + t * a + n * b for a, b in ((-3.3, -1.25), (3.3, -1.25), (3.3, 1.35), (-3.3, 1.35))]; plate([(float(a[0]), float(a[1])) for a in pd_], g_ + .02, max(.12, g_ - min(ys) + .3), code['greystone']); RACKS.append(Polygon(pd_))  # 바퀴가 놓이는 수평 받침
+        pw_ = shapely.ops.nearest_points(Polygon(pd_), unary_union([LY[k_] for k_ in ('foot', 'side', 'ped', 'paved')]))
+        if .1 < pw_[0].distance(pw_[1]) < 6: on([LineString(pw_).buffer(1.1, cap_style='square').difference(unary_union([Polygon(pd_), LY['foot'], LY['side'], LY['ped'], LY['paved'], LY['road'], solidp]))], 'greystone')  # 보행로까지 잇는 바닥
         CARS.append(F_); nb_ += 1; break
 log('bike racks', nb_); _t = lambda u, v: (475.85 + .43 * v - .9 * u, -160.27 + .9 * v + .43 * u); on([Polygon([_t(-.6, 1.0), _t(.6, 1.0), _t(.6, 1.6), _t(-.6, 1.6)]), Polygon([_t(-.15, 1.6), _t(.15, 1.6), _t(.15, 4.6), _t(-.15, 4.6)])], 'yellow', .012)  # 902동 점자 진입
 # 동 번호 안내판: 문 앞마당 옆 귀퉁이(모양과 자리는 추정). 글자는 얇은 막대로 쓴다
@@ -665,7 +668,7 @@ def widepine(x_, z_, h, r, lean=(0, 0), n=7, seed=0):
     R_ = np.random.default_rng(seed); y_ = float(gf(x_, z_)); L_ = np.array(lean, float); P_ = [np.array([x_, y_ - .2, z_]), np.array([x_ + .28 * r * .3 + L_[0] * .25, y_ + h * .24, z_ - .1 * r + L_[1] * .25]), np.array([x_ - .10 * r + L_[0] * .6, y_ + h * .42, z_ + .10 * r + L_[1] * .6])]; add = []
     for i in range(2): tube(P_[i], P_[i + 1], .19 - .04 * i, .15 - .04 * i, code['darkstone'], 8)
     for i in range(n):
-        a = i * 2.4 + R_.uniform(-.3, .3); q = r * (0 if i == 0 else .55 + .35 * (i % 2)); e = P_[2] + [math.cos(a) * q + L_[0] * .4, h * (.22 if i == 0 else .10 - .05 * (i % 2)), math.sin(a) * q + L_[1] * .4]; m = (P_[2] + e) / 2 + [0, .12, 0]; tube(P_[2], m, .085, .06, code['darkstone'], 6); tube(m, e, .06, .035, code['darkstone'], 6); add.append((e[0], e[1] - h * .30, e[2], h * R_.uniform(.60, .74), 2))
+        a = i * 2.4 + R_.uniform(-.3, .3); q = r * (0 if i == 0 else .55 + .35 * (i % 2)); e = P_[2] + [math.cos(a) * q + L_[0] * .4, h * (.22 if i == 0 else .10 - .05 * (i % 2)), math.sin(a) * q + L_[1] * .4]; m = (P_[2] + e) / 2 + [0, .12, 0]; tube(P_[2], m, .085, .06, code['darkstone'], 6); tube(m, e, .06, .035, code['darkstone'], 6); add.append((e[0], e[1] - h * .30, e[2], h * R_.uniform(.60, .74), 250))
     return add
 for c_, ra_, rb_ in BED38:
     q_ = shapely.affinity.rotate(shapely.affinity.scale(Point(*c_).buffer(1, 10), ra_, rb_), 8).difference(solidp.buffer(.3)); wall(LineString(q_.exterior.coords), -.2, .22, .16, 'greystone'); on([q_.buffer(-.08)], 'wood', .05); r38 = np.random.default_rng(38); HEDGE_T = np.concatenate([HEDGE_T, [(x_, float(gf(x_, z_)) - .02, z_, r38.uniform(.65, 1.0), 4) for x_, z_ in ((c_[0] + ra_ * .62 * math.cos(a_) * k_, c_[1] + rb_ * .55 * math.sin(a_) * k_) for a_, k_ in [(i_ * .9, .55 + .45 * (i_ % 2)) for i_ in range(7)]) if q_.buffer(-.2).contains(Point(x_, z_))]])
