@@ -287,6 +287,13 @@ def fold_tower(m, box, levels, wall, sills, turn=False):
             y += 1.2
 
 
+def ground_glare(m, e, l, r, d):
+    """Paving mirrored in the foot of dark glass; it fades out at hip height."""
+    from elevations import face
+
+    face(m, e, l, r, 0.26, 1.35, d, "4d4f48", (1.1, 1.1, 0.5, 0.5))
+
+
 def archive(m):
     # The raised reading pavilion sits on a planted one-storey archive podium.
     m.block(m.p, -8, 4.5, "62625e", "98988a")
@@ -298,6 +305,8 @@ def archive(m):
         if e.w > 16:
             e.box(m, e.w / 2, 4.05, 0.28, e.w, 0.9, 0.5, "85847e")
             e.box(m, e.w / 2, 1.73, 0.15, e.w * 0.86, 2.98, 0.25, "2a3237")
+            if not m.lod:
+                ground_glare(m, e, e.w * 0.07, e.w * 0.93, 0.29)
             for i in range(2, int(e.w) - 1, 3):
                 # The eastern porch has its own glazing and mullions.
                 x, z = e.xy(i)
@@ -325,13 +334,26 @@ def archive(m):
         if not m.lod:
             # Reflections only in the panes beside the doors.
             m.slab(35.2, 1.85, 5.5 + (z - 5.5) * 0.66, 0.06, 2.9, 4.6, "26333a")
+            from elevations import face
+
+            sheet = Wall(*m.axis.xy(35.24, z), m.axis.s, -m.axis.c)
+            ground_glare(m, sheet, -6, 6, 0)
+            for y in (0.8, 1.3, 1.8, 2.3, 2.8):
+                face(m, sheet, -6, 6, y - 0.018, y + 0.018, 0.03, "5d625f")
         m.slab(35.25, 0.06, z, 0.5, 0.3, 12, "5c5c58")
         for i in range(9 if not m.lod else 0):
             m.slab(35.24, 1.75, z - 6 + 1.5 * i, 0.1, 3.3, 0.09, "5d625f")
         m.slab(35.1, 5.42, z, 1.5, 0.2, 12.3, "424648")
         if not m.lod:
-            for i in range(42):
-                m.slab(35.1, 5.58, z - 5.87 + i * 0.286, 1.45, 0.17, 0.16, "4b4e50")
+            pt = m.axis.pt
+            for i in range(36):
+                a, b = z - 5.95 + i * 0.334, z - 5.77 + i * 0.334
+                foot, top = [pt(35.83, 5.5, v) for v in (a, b)], [pt(35.83, 5.67, v) for v in (a, b)]
+                back = [pt(34.37, 5.5, v) for v in (a, b)], [pt(34.37, 5.67, v) for v in (a, b)]
+                m.quad(*foot, *reversed(top), "4b4e50")
+                m.quad(*top, *reversed(back[1]), "4b4e50")
+                for j in (0, 1):
+                    m.quad(foot[j], top[j], back[1][j], back[0][j], "4b4e50")
     # Broad stone fascia with three raised characters above the doors.
     m.slab(36.25, 4.12, 5.5, 0.5, 1.05, 25, "85847e")
     m.slab(36.3, 3.56, 5.5, 0.7, 0.12, 25.2, "5c5c58")
@@ -479,6 +501,10 @@ def linked_front(m, e, u, v):
     return True
 
 
+def passage39(m):
+    return m.rect(-3, 29, 15, 19)
+
+
 def research(m):
     # The aerial view shows a court behind the front range, so only a narrow
     # link crosses the stair. The front slot leaves a gap beside each wing.
@@ -489,13 +515,24 @@ def research(m):
         m.p.buffer(-1.75, join_style=2)
         .difference(m.rect(11, -39, 39, 18))
         .difference(m.rect(-14, 40, 36, 17))
+        .difference(passage39(m))
     )
     m.base(foot, 7.35)
     m.block(p, 7.35, 26.8, "8c887e", "94938c")
     for x in (-22, -8, 7, 23):
         for z in (-43, -35):
             column(m, x, z, 7.6, 0.59)
-    for x, z in ((-25, 34), (-16, 34), (-25, 44), (-16, 44), (-11.2, 44), (-9.9, 37.6), (2.6, 37.6)):
+    # web-naver-02: past the top step the way runs under the link, over the open court
+    # and under the main range. Its length and the glazed end are estimated.
+    m.block(passage39(m), -8, 4.62, "aaa499", "d9d2c2")
+    if not m.lod:
+        # Concrete on the left with two small lights, columns off the middle of the way.
+        m.slab(-10.35, 5.98, 29, 0.3, 2.74, 18.9, "8f8b82")
+        for z in (36.2, 33.6):
+            m.slab(-10.18, 6.2, z, 0.06, 0.9, 0.6, "2e3436")
+        for x, z in ((-0.3, 36.4), (-0.3, 24.6), (-7.6, 24.6)):
+            m.block(geo.Point(m.axis.xy(x, z)).buffer(0.5, quad_segs=3), 4.6, 7.4, "aaa79c")
+    for x, z in ((-25, 34), (-16, 34), (-25, 44), (-16, 44), (-11.2, 44), (-11.2, 37.6), (5.0, 37.6)):
         column(m, x, z, 7.6, 0.59)
     # The front deck opens around the stair, which stays under the overhang.
     m.slab(-12, 4.35, 35.55, 34, 0.57, 4.1, "aaa499")
@@ -827,7 +864,7 @@ def engineer_house(m):
                 pt(X, 5, s * 13),
                 pt(X, 16, 0),
                 pt(x, 16, 0),
-                "7f868e" if x == -8 else "b7b7af",
+                "7f868e" if x == -8 else "938e83",
             )
         if not m.lod:
             # Seams lie on top of the panel plane; grey-blue cells stay
@@ -855,7 +892,7 @@ def engineer_house(m):
             height = 11 * (1 - abs(j) / 13)
             m.slab(32.06 * s, 5 + height / 2, j, 0.18, height, 0.14, IVORY)
     m.slab(-1.2, 6.15, -15.3, 22, 0.55, 9.4, "d4d3c7")
-    m.slab(-1.2, 5.84, -15.3, 21.6, 0.1, 9, "a5a296")
+    m.slab(-1.2, 5.84, -15.3, 21.6, 0.1, 9, "77736a")
     if not m.lod:
         # web-google-01: the doors stand clear between the middle two posts.
         for x in (-12.4, -5.5, 3.1, 10):
@@ -1301,12 +1338,10 @@ def finish(m):
             m.span((-9.3, y, 46.0), (-9.3, y + 4.63, 37.6), 0.05, 0.05, "8f9496")
         for i in range(7 if not m.lod else 0):
             m.slab(-9.3, 0.55 + i * 0.772, 46 - i * 1.4, 0.06, 1.2, 0.06, "8f9496")
-        m.doors.append(m.axis.pt(-2.5, 4.63, 32.1))
-        m.slab(-2.5, 6, 31.7, 9, 2.8, 0.43, GLASS)
-        m.slab(-2.5, 4.5, 32.3, 7, 0.27, 3.5, "d4c9b5")
+        m.doors.append(m.axis.pt(-2.5, 4.63, 19.95))
+        m.slab(-2.5, 6, 19.55, 9, 2.8, 0.43, GLASS)
         for x in (-5.5, -3.5, -1.5, 0.5):
-            m.slab(x, 6, 32.1, 0.12, 2.76, 0.22, IVORY)
-        m.slab(-2.5, 7.19, 33, 7.3, 0.19, 2.8, "9cb4b6")
+            m.slab(x, 6, 19.95, 0.12, 2.76, 0.22, IVORY)
     if n == "220":
         # Lower street frontage, keep the mapped vehicle passage open.
         for e in edges(m.p):
@@ -1372,7 +1407,7 @@ def portal(m, x, z, normal, floor=0, width=4):
         m.doors.append(e.pt(0, floor, 0))
     from detail import CURTAINED
 
-    back = "262422" if m.n in CURTAINED else "232a2d" if m.n in ("103", "940") else "31505b"
+    back = "262422" if m.n in CURTAINED else "26292a" if m.n in ("103", "301", "940") else "31505b"
     e.box(m, 0, floor + 1.52, 0, width, 3.04, 0.34, back)
     if m.n not in ("301", "70", "103", "151"):
         e.box(m, 0, floor + 3.14, 0.39, width + 0.48, 0.21, 1.25, "a5a9a5")
