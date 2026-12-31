@@ -61,6 +61,7 @@ for w in net['ways']:
     L = LineString(w['c']); q = np.array([L.interpolate(s).coords[0] for s in np.arange(0, L.length, .5)]); q = q[(q[:, 0] > X0 + 1) & (q[:, 0] < X1 - 1) & (q[:, 1] > Z0 + 1) & (q[:, 1] < Z1 - 1)] if len(q) else q
     if len(q) < 2: continue
     h = height(q); dd = np.abs(np.diff(h)); dd[np.hypot(*np.diff(q, axis=0).T) > .8] = 0; tot += len(dd); lim = .75 if w['type'] == 'steps' else .55 if w['type'] in ('path', 'track') else .32
+    dd = np.where((shapely.contains_xy(LD['layers']['stair'], *q[:-1].T) | shapely.contains_xy(LD['layers']['stair'], *q[1:].T)) & (-71000 < w['id'] < -70000), 0, dd)  # 자동으로 이은 선이 계단 모서리를 스치는 곳
     for k in np.flatnonzero((dd > lim) & ~shapely.contains_xy(tz_, *q[:-1].T)): bad.append((round(float(dd[k]), 2), w['type'], w['id'], [round(float(v)) for v in q[k]]))
     if np.isnan(h).any():
         nn = q[np.isnan(h)]; k = nn[~shapely.contains_xy(SO, nn[:, 0], nn[:, 1])]
@@ -83,7 +84,7 @@ rep('건물 밑 통로가 막히거나 머리 높이 2.1m 미만', f"{len(bad)} 
 up = sorted(bury, reverse=True); print('둘레 지면 중앙값이 출입구보다 3m 넘게 높은 건물(1층 묻힘 후보):', len([b for b in up if b[0] > 3]), [(round(b[0], 1), b[1], b[2]) for b in up if b[0] > 3][:20]); dn = sorted(bury); print('3m 넘게 낮은 건물(기단 노출 후보):', len([b for b in dn if b[0] < -3]), [(round(b[0], 1), b[1], b[2]) for b in dn if b[0] < -3][:20])
 # 6. 계단: 평지에 놓인 단, 찻길 위 계단, 끊긴 끝, 길보다 넓은 폭, 문 앞 난간. OK_는 사진이나 도면으로 확인한 예외
 OK_ = {'납작': {167984623, 456487340, 'TERR'}, '끝': {482456410}}; ST_ = pickle.load(open(W + 'stairs.pkl', 'rb')); LY_ = LD['layers']; wy = net['ways']; ln_ = [LineString(wy[s_['wi']]['c']) for s_ in ST_]; er = {k: [] for k in ('납작', '찻길', '끝', '폭')}
-soft = shapely.STRtree([g for k in ('road', 'side', 'ped', 'foot', 'paved', 'park', 'lot', 'trail', 'site', 'court', 'sandcourt', 'sand', 'lawn') if k in LY_ for g in getattr(LY_[k], 'geoms', [LY_[k]]) if not g.is_empty]); hard = unary_union([LY_['road'], LY_['lot']]); shapely.prepare(hard); fl_ = shapely.STRtree([Polygon(p) for _, p, _ in FLAT] + [Polygon(p) for p, _ in TIMBER]); Ltr = shapely.STRtree(ln_); terr = Polygon([TERR(-24, -4), TERR(10, -4), TERR(10, 38), TERR(-24, 38)])
+soft = shapely.STRtree([g for k in ('road', 'side', 'ped', 'foot', 'paved', 'park', 'lot', 'trail', 'site', 'court', 'sandcourt', 'sand', 'lawn') if k in LY_ for g in getattr(LY_[k], 'geoms', [LY_[k]]) if not g.is_empty]); hard = unary_union([LY_['road'], LY_['lot']]); shapely.prepare(hard); fl_ = shapely.STRtree([Polygon(p) for _, p, _ in FLAT] + [Polygon(p) for p, _ in TIMBER] + [Polygon(q['p']) for q in PODIUM] + [Polygon(p) for p, _, c in TIER19 if c == 'ped']); Ltr = shapely.STRtree(ln_); terr = Polygon([TERR(-24, -4), TERR(10, -4), TERR(10, 38), TERR(-24, 38)])
 for i, s_ in enumerate(ST_):
     w = wy[s_['wi']]; L = ln_[i]; run = s_['s1'] - s_['s0']; rise = abs(s_['h'][-1] - s_['h'][0]); a, b = L.interpolate(s_['s0']), L.interpolate(s_['s1'])
     if not (X0 < a.x < X1 and Z0 < a.y < Z1) or w['t'].get('tunnel') == 'yes': continue
@@ -91,7 +92,7 @@ for i, s_ in enumerate(ST_):
     if rise < .085 * run and s_['k'] > 1 and w['id'] not in OK_['납작'] and not intr: er['납작'].append(at_)
     if run > 6 and (v := shapely.ops.substring(L, s_['s0'] + 2.6, s_['s1'] - 2.6).buffer(w['w'] / 2 - .2, cap_style='flat').intersection(hard).area) > 1: er['찻길'].append((*at_, round(v, 1)))
     for p in (a, b):
-        if min(p.distance(soft.geometries[soft.nearest(p)]), p.distance(fl_.geometries[fl_.nearest(p)]), min([ln_[j].distance(p) for j in Ltr.query(p.buffer(2)) if ST_[j]['wi'] != s_['wi']] or [9])) > .8 and shapely.distance(LD['solid'], p) > 1.2 and not intr and w['id'] not in OK_['끝'] and not any(j != i and ST_[j]['wi'] == s_['wi'] and ln_[j].distance(p) < .1 and (abs(ST_[j]['s0'] - L.project(p)) < 3 or abs(ST_[j]['s1'] - L.project(p)) < 3) for j in range(len(ST_))): er['끝'].append((w['id'], round(p.x), round(p.y)))
+        if min(p.distance(soft.geometries[soft.nearest(p)]), p.distance(fl_.geometries[fl_.nearest(p)]), min([ln_[j].distance(p) for j in Ltr.query(p.buffer(2)) if ST_[j]['wi'] != s_['wi']] or [9])) > .8 and shapely.distance(LD['solid'], p) > 1.2 and not (0 < (u_ := L.project(p) + (.6 if p is b else -.6)) < L.length and LY_['stair'].contains(L.interpolate(u_))) and not intr and w['id'] not in OK_['끝'] and not any(j != i and ST_[j]['wi'] == s_['wi'] and ln_[j].distance(p) < .1 and (abs(ST_[j]['s0'] - L.project(p)) < 3 or abs(ST_[j]['s1'] - L.project(p)) < 3) for j in range(len(ST_))): er['끝'].append((w['id'], round(p.x), round(p.y)))
     nb = [x['w'] for x in wy if x['walk'] and x['type'] in ('footway', 'pedestrian') and set(x['nodes']) & {w['nodes'][0], w['nodes'][-1]}] if w['id'] > 0 and w['w'] < 4 else []
     if nb and w['w'] > max(nb) + .3 and w['id'] not in WIDTH: er['폭'].append((*at_, w['w'], max(nb)))
 for k, v in er.items(): rep('계단 ' + k, f'{len(v)} {v[:8]}', not v)

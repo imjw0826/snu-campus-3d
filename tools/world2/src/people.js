@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { FIELD, GLSL } from './field.js';
+import { LOOK } from './folk.js';
+const lin = c => 'vec3( ' + c.map(v => (((v / 255 + .055) / 1.055) ** 2.4).toFixed(4)).join(', ') + ' )', pal = k => `vec3[12]( ${LOOK.map(l => lin(l[k])).join(', ')} )`; // 가까운 몸과 같은 옷 색
 // 사람: 몸과 옷을 고리(단면)로 이어 빚고, 관절각은 CPU에서 한 사람에 한 번만 셈해 넘긴다. 가까운 몇 명만 촘촘한 몸을 쓴다.
 // 뼈 0 몸통, 1·2 다리, 3·4 팔, 5 머리·목. 재질 0 살, 1 윗옷, 2 바지, 3 머리칼, 4 신, 5 가방, 6 긴 머리, 7 전화기, 8 긴 소매, 9 치마, 10 가방끈, 11 모자 달린 옷의 모자
 export const F = { fem: 1, long: 2, shorts: 4, skirt: 8, bag: 16, phone: 32, hair: 64, hood: 128, wide: 256, print: 512 };
@@ -55,6 +57,7 @@ export function crowd(n, hi) {
   const g = body(hi), at = ['pa', 'pb', 'pc', 'pd', 'pe', 'pf'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); g.instanceCount = 0;
   const m = new THREE.MeshStandardMaterial({ roughness: .86, side: THREE.DoubleSide }); m.onBeforeCompile = s => { Object.assign(s.uniforms, FIELD);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+const vec3 PT[ 12 ] = ${pal(0)}, PB[ 12 ] = ${pal(1)}, PH[ 12 ] = ${pal(2)};
 attribute vec2 bone; attribute vec4 pa, pb, pc, pd, pe, pf; varying vec3 vC, vP; varying vec3 vM; float h1( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
 bool fl( float k ) { return mod( floor( pb.y / k ), 2. ) > .5; } vec2 rt( vec2 q, float a ) { float c = cos( a ), s = sin( a ); return vec2( q.x * c + q.y * s, q.y * c - q.x * s ); }`)
       .replace('#include <beginnormal_vertex>', `
@@ -80,7 +83,8 @@ if ( b != 1. && b != 2. ) { float tw = pe.z * ( b == 5. ? .3 : b > 2.5 ? 1. : sm
 if ( hide ) bp = vec3( 0., 1.2, 0. ); bp *= pb.z; float cy = cos( pa.w ), sy = sin( pa.w ); mat2 Y = mat2( cy, sy, -sy, cy ); bp.xz = Y * bp.xz; objectNormal.xz = Y * objectNormal.xz;
 float c1 = h1( sd + 5. ), c2 = h1( sd + 6. ); vec3 topc = c1 < .22 ? vec3( .66, .65, .62 ) : c1 < .40 ? vec3( .030, .032, .037 ) : c1 < .52 ? vec3( .045, .065, .125 ) : c1 < .64 ? vec3( .27, .28, .29 ) : c1 < .74 ? vec3( .33, .43, .53 ) : c1 < .83 ? vec3( .47, .39, .28 ) : c1 < .90 ? vec3( .10, .14, .10 ) : c1 < .95 ? vec3( .36, .12, .11 ) : vec3( .50, .44, .50 );
 vec3 bot = c2 < .30 ? vec3( .045, .060, .100 ) : c2 < .58 ? vec3( .026, .026, .029 ) : c2 < .76 ? vec3( .20, .27, .37 ) : c2 < .90 ? vec3( .40, .34, .25 ) : vec3( .17, .17, .175 ); vec3 skin = mix( vec3( .50, .31, .215 ), vec3( .63, .43, .325 ), h1( sd + 7. ) );
-bool leg = m == 2. && bare; vC = m == 0. || leg ? skin : m == 1. || m == 8. || m == 11. ? topc : m == 2. || m == 9. ? bot : m == 4. ? ( h1( sd + 9. ) < .5 ? vec3( .60, .59, .57 ) : vec3( .035 ) ) : m == 5. || m == 10. ? mix( vec3( .030, .032, .038 ), vec3( .16, .17, .15 ), pow( h1( sd + 4. ), 3. ) ) : m == 7. ? vec3( .02 ) : mix( vec3( .016, .012, .010 ), h1( sd + 24. ) < .15 ? vec3( .17, .095, .050 ) : vec3( .060, .033, .020 ), pow( h1( sd + 10. ), h1( sd + 24. ) < .15 ? .6 : 3. ) );
+int id_ = int( pb.y / 1024. + .001 ) - 1; vec3 hairc = vec3( .03 ); if ( id_ >= 0 ) { topc = PT[ id_ ]; bot = PB[ id_ ]; hairc = PH[ id_ ]; }
+bool leg = m == 2. && bare; vC = m == 0. || leg ? skin : m == 1. || m == 8. || m == 11. ? topc : m == 2. || m == 9. ? bot : m == 4. ? ( h1( sd + 9. ) < .5 ? vec3( .60, .59, .57 ) : vec3( .035 ) ) : m == 5. || m == 10. ? mix( vec3( .030, .032, .038 ), vec3( .16, .17, .15 ), pow( h1( sd + 4. ), 3. ) ) : m == 7. ? vec3( .02 ) : hairc;
 vP = position; vM = vec3( leg ? 0. : m, sd, ( fl( 512. ) ? 1. : 0. ) + ( fl( 2. ) ? 2. : 0. ) );`)
       .replace('#include <begin_vertex>', 'vec3 transformed = bp + pa.xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL + `varying vec3 vC, vP; varying vec3 vM; float hh( vec3 p ) { p = fract( p * vec3( .1031, .1030, .0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
@@ -109,5 +113,5 @@ else if ( gM == 7. && vP.x > -.1775 ) diffuseColor.rgb = vec3( .12, .15, .19 );
 diffuseColor.rgb *= gM == 1. || gM == 2. || gM == 8. || gM == 9. ? .80 + 22. * fold( vP, gM, vM.y ) : 1.;`)
       .replace('#include <normal_fragment_maps>', `if ( gNear > 0. && ( gM == 1. || gM == 2. || gM == 8. || gM == 9. || gM == 11. || gM == 3. || gM == 6. ) ) { float h = fold( vP, gM, vM.y ); vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float d = dot( sx, r1 ) * ( gl_FrontFacing ? 1. : -1. ); vec3 gr = sign( d ) * ( dFdx( h ) * r1 + dFdy( h ) * r2 ); normal = normalize( abs( d ) * normal - gNear * .9 * gr ); }`)
       .replace('#include <aomap_fragment>', 'vec4 fl = field( vFogW, ( vec4( normal, 0. ) * viewMatrix ).xyz ); reflectedLight.indirectDiffuse *= mix( .16, 1., fl.a ) * fCan; reflectedLight.indirectDiffuse += diffuseColor.rgb * fl.rgb; float occ = gM == 2. ? mix( .62, 1., smoothstep( .84, .70, vP.y ) ) * mix( .75, 1., smoothstep( .0, .05, abs( vP.x ) ) ) : gM == 0. && vP.y > 1.38 ? mix( .68, 1., smoothstep( 1.47, 1.54, vP.y ) ) : gM == 1. ? 1. - .25 * smoothstep( .11, .17, abs( vP.x ) ) * smoothstep( 1.36, 1.25, vP.y ) * smoothstep( .85, 1., vP.y ) : 1.; reflectedLight.indirectDiffuse *= occ; reflectedLight.directDiffuse *= mix( 1., occ, .5 ); reflectedLight.indirectSpecular *= .3;'); };
-  m.customProgramCacheKey = () => 'men3'; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; return { mesh, at: at.map(a => a), arr: at.map(a => a.array), n: 0, max: n };
+  m.customProgramCacheKey = () => 'men4'; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; return { mesh, at: at.map(a => a), arr: at.map(a => a.array), n: 0, max: n };
 }

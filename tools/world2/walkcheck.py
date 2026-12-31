@@ -57,7 +57,8 @@ if __name__ == '__main__':
     for b in H['buildings']:
         if not b['number'] or not b['file']: continue
         if not b.get('w'): none.append(b['number']); continue
-        x, z = b['w'][:2]; e = b['e']; r = max(30, math.dist((x, z), e) + 15); s = np.array(list(flood(grid(x, z, r), x, z)) or [(1e4, 1e4, 0)]); d = np.hypot(s[:, 0] - e[0], s[:, 1] - e[1]).min()
+        x, z = b['w'][:2]; e = b['w'][2:4] if b['number'] in ('252', '254') else b['e'];  # 연결동은 문이 없어 다리 밑 통로까지 본다
+        r = max(30, math.dist((x, z), e) + 15); s = np.array(list(flood(grid(x, z, r), x, z)) or [(1e4, 1e4, 0)]); d = np.hypot(s[:, 0] - e[0], s[:, 1] - e[1]).min()
         if d > 2.5: bad.append((round(float(d), 1), b['number'], round(math.dist((x, z), e))))
     print('시작점 없음', none); print('시작점에서 현관 2.5m 안까지 걸어갈 수 없는 건물', len(bad), sorted(bad)[::-1])
     for wid, bid, l, w, t in LD['passages']:

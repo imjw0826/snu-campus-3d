@@ -31,6 +31,10 @@ S = S[np.unique(np.round(S[:, :3], 0), axis=0, return_index=True)[1]]
 # 항공사진에 없는 옛 공사 구덩이 값은 쓰지 않는다(정문 앞 지하도로): (x0, x1, z0, z1, 이 높이 아래)
 for a0, a1, b0_, b1, top in [(-392, -262, -885, -768, 54)]:
     C, S = [q[~((q[:, 0] > a0) & (q[:, 0] < a1) & (q[:, 1] > b0_) & (q[:, 1] < b1) & (q[:, 2] < top))] for q in (C, S)]
+# 낙성대 텃밭: 한 배포본에만 20m 깊이의 옛 구덩이가 남아 있다. 항공사진과 다른 배포본에는 평평한 밭이라 그쪽 등고선을 쓴다
+for a0, a1, b0_, b1 in [(412, 735, -1345, -1126)]:
+    q2 = np.concatenate([np.c_[q, np.full(len(q), float(e['r']['HEIGHT'])), np.full(len(q), 1.)] for e in N['dem2L'] for q in [dens(e['p'], 2.5)]]); in_ = lambda q: (q[:, 0] > a0) & (q[:, 0] < a1) & (q[:, 1] > b0_) & (q[:, 1] < b1)
+    C, S = np.concatenate([C[~in_(C)], q2[in_(q2) & (q2[:, 1] > z0)]]), S[~(in_(S) & (S[:, 2] < 52.5))]
 D = np.concatenate([C, S]); print('contour pts', len(C), 'moved', moved, 'spots', len(S))
 def solve(step, D, thin, screen, eps):
     nx, nz = int((x1 - x0) / step) + 1, int((z1 - z0) / step) + 1; n = nx * nz
