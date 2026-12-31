@@ -55,7 +55,7 @@ def porch22(m):
         u = -4.1 + i * 1.025
         front.box(m, u, (grade + top) / 2, 0.05, 0.07, top - grade, 0.09, "8f9694")
     front.box(m, 0, top - 0.42, 0.05, 8.2, 0.07, 0.09, "8f9694")
-    lettering(m, f, "22동", 0.6, top + 0.62, 1.53, 0.95, "2f4fa3")
+    lettering(m, f, "22동", 0.6, top + 0.62, 1.53, 0.72, "2f4fa3")
     entry(m, Wall(*f.xy(0, 0.94), f.c, f.s), 2.1, grade=grade, verified=True, sign=False)
 
 

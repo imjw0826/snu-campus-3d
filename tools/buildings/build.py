@@ -1320,51 +1320,62 @@ def kwanjeong(m):
                     for j in range(rows):
                         y = lo + 0.7 + j * 2.95 + 1.45 * (i % 2)
                         u = (i + 0.5) * w
-                        q = ((-0.8, 0), (0.8, 0), (0.8, 1.85), (-0.8, 1.85))
+                        half = 1.1 if e.w < 20 else 0.8
+                        q = ((-half, 0), (half, 0), (half, 1.85), (-half, 1.85))
                         m.quad(*(e.pt(u + a, y + b, 0.1) for a, b in q), "4b4c50")
         return
     from detail import lettering
     from elevations import face
     from precincts import entry
 
+    def flip(t):
+        t.vertices = [(-x, y, z) for x, y, z in t.vertices]
+        return t
+
     def scale(kind):
         # Two folded facets. Metal steps out over its lower half; the return
         # holds a light and a panel, half a module out of step next door.
         t = Mesh()
         near, far, step = 0.52, 0.05, 0.74
+        fold = 0.02
+        end = kind.startswith("end")
+        if end:
+            # n-e59c8a77, web-naver-02: glass shows between the panels from the plaza.
+            # On the short face the folds turn that way, shallower, with wider lights.
+            near, fold = 0.36, -0.12
 
         def leaf(lo, hi, out, tint):
-            t.quad((-0.5, lo, far), (0.02, lo, near + out), (0.02, hi, near + out), (-0.5, hi, far), tint)
+            t.quad((-0.5, lo, far), (fold, lo, near + out), (fold, hi, near + out), (-0.5, hi, far), tint)
 
-        if kind == "close":
+        if kind.endswith("close"):
             leaf(0, 1, 0, "bbae99")
-            t.quad((0.02, 0, near), (0.5, 0, far), (0.5, 1, far), (0.02, 1, near), "857b6b")
-            t.quad((-0.5, 0, 0), (0.5, 0, 0), (0.5, 0, far), (0.02, 0, near), "6d6559")
-            return t
-        light = kind == "light"
+            t.quad((fold, 0, near), (0.5, 0, far), (0.5, 1, far), (fold, 1, near), "857b6b")
+            t.quad((-0.5, 0, 0), (0.5, 0, 0), (0.5, 0, far), (fold, 0, near), "6d6559")
+            return flip(t) if end else t
+        light = kind != "deep"
         leaf(0, 0.5, 0, "cbbfad" if light else "b3a691")
         leaf(0.5, 1, 0.2, "bfb29d" if light else "d0c5b3")
-        t.quad((-0.5, 0.5, far), (0.02, 0.5, near), (0.02, 0.5, near + 0.2), (-0.5, 0.5, far), "3b352e")
-        t.quad((0.02, 0.5, 0.2), (0.02, 0.5, near + 0.2), (0.02, 1, near + 0.2), (0.02, 1, 0.2), "6a6154")
+        t.quad((-0.5, 0.5, far), (fold, 0.5, near), (fold, 0.5, near + 0.2), (-0.5, 0.5, far), "3b352e")
+        t.quad((fold, 0.5, 0.2), (fold, 0.5, near + 0.2), (fold, 1, near + 0.2), (fold, 1, 0.2), "6a6154")
         t.quad(
-            (0.02, step, near),
+            (fold, step, near),
             (0.5, step, far),
             (0.5, 1, far),
-            (0.02, 1, near),
+            (fold, 1, near),
             "7f7565" if light else "938876",
         )
         t.quad(
-            (0.02, 0, 0.2),
+            (fold, 0, 0.2),
             (0.5, 0, 0.03),
             (0.5, step, 0.03),
-            (0.02, step, 0.2),
+            (fold, step, 0.2),
             "4e79a8" if light else "466a90",
         )
-        t.quad((0.02, 0, 0.2), (0.02, 0, near), (0.02, step, near), (0.02, step, 0.2), "675e52")
-        t.quad((0.02, step, 0.2), (0.5, step, 0.03), (0.5, step, far), (0.02, step, near), "3b352e")
-        return t
+        t.quad((fold, 0, 0.2), (fold, 0, near), (fold, step, near), (fold, step, 0.2), "675e52")
+        t.quad((fold, step, 0.2), (0.5, step, 0.03), (0.5, step, far), (fold, step, near), "3b352e")
+        return flip(t) if end else t
 
-    def clad(e, lo, hi, rows, left=0, right=0):
+    def clad(e, lo, hi, rows, left=0, right=0, end=""):
         cols = round((e.w - left - right) / 2.42)
         w = (e.w - left - right) / cols
         # Solid closing courses above and below the perforated field.
@@ -1372,12 +1383,13 @@ def kwanjeong(m):
             u = left + (i + 0.5) * w
             shift = 0.5 * (i % 2)
             dy = (hi - lo) / (rows + 1.5)
-            m.instance("close", lambda: scale("close"), e, u, lo, 0.01, w, dy * (0.5 + shift))
+            shut = end + "close"
+            m.instance(shut, lambda: scale(end + "close"), e, u, lo, 0.01, w, dy * (0.5 + shift))
             m.instance(
-                "close", lambda: scale("close"), e, u, hi - dy * (1 - shift), 0.01, w, dy * (1 - shift)
+                shut, lambda: scale(end + "close"), e, u, hi - dy * (1 - shift), 0.01, w, dy * (1 - shift)
             )
             for j in range(rows):
-                tint = "light" if (i + 2 * j) % 5 < 3 else "deep"
+                tint = end or ("light" if (i + 2 * j) % 5 < 3 else "deep")
                 m.instance(
                     tint, lambda tint=tint: scale(tint), e, u, lo + dy * (0.5 + shift + j), 0.01, w, dy
                 )
@@ -1385,7 +1397,7 @@ def kwanjeong(m):
     for e in edges(bar):
         x = (e.xy(e.w / 2)[0] - m.axis.x) * m.axis.c + (e.xy(e.w / 2)[1] - m.axis.z) * m.axis.s
         if e.w < 20:
-            clad(e, 18, 34.5, 5)
+            clad(e, 18, 34.5, 5, end="end" if x > 0 else "")
             continue
         side = (e.c * m.axis.c + e.s * m.axis.s) > 0
         run = south - inner
@@ -1397,7 +1409,8 @@ def kwanjeong(m):
     for e in edges(block):
         x = (e.xy(e.w / 2)[0] - m.axis.x) * m.axis.c + (e.xy(e.w / 2)[1] - m.axis.z) * m.axis.s
         if e.w < 20:
-            clad(e, lift if x < inner + 1 else soffit, 18, 4 if x < inner + 1 else 6)
+            inside = x < inner + 1
+            clad(e, lift if inside else soffit, 18, 4 if inside else 6, end="" if inside else "end")
         elif (e.c * m.axis.c + e.s * m.axis.s) < 0:
             clad(e, soffit, 18, 6, 0, e.w - (south - notch))
             clad(e, lift, 18, 4, south - notch, 0)
@@ -1405,7 +1418,13 @@ def kwanjeong(m):
         m.slab(x, 35.1, -2.6, 0.5, 0.16, 18.4, "8d9091")
     # Standing-seam roof between the plant at both ends.
     for i in range(int((south + 61) / 1.5)):
-        m.slab(-61.5 + i * 1.5, 34.98, -2.6, 0.16, 0.2, 17.9, "8d9091")
+        x = -61.5 + i * 1.5
+        a, b, c, d = (
+            (m.axis.pt(u, y, -11.55), m.axis.pt(u, y, 6.35))
+            for u, y in ((x - 0.08, 34.9), (x - 0.08, 35.08), (x + 0.08, 35.08), (x + 0.08, 34.9))
+        )
+        for (p, P), (q, Q) in ((a, b), (b, c), (c, d)):
+            m.quad(p, P, Q, q, "8d9091")
     for x in (-57, south - 8):
         m.slab(x, 35.9, -2.6, 9, 2.2, 11, "a4a5a2")
         for i in range(4):
