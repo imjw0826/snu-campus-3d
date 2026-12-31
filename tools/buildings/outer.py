@@ -370,10 +370,10 @@ def chemical(m):
     m.block(m.p, -8, 0, "a5a49d")
     m.block(m.p.difference(hall), 0, 3.95, stone)
     m.block(m.p, 3.95, low, stone, ROOF)
-    m.block(m.p.buffer(0.06, join_style=2), low, low + 0.3, "d6d7d3", "64686a", underside=False)
+    m.block(m.p.buffer(0.06, join_style=2), low, low + 0.3, "d6d7d3", "7a9c86", underside=False)
     x0, z0 = -22.5 - m.x, 1240 - m.z
     upper = m.p.difference(geo.box(x0, z0, x0 + 40, z0 + 60))
-    green = "71a07f"
+    green = "7fac8c"
     m.block(upper, low, high, stone, green)
     m.block(upper.buffer(0.06, join_style=2), high, high + 0.3, "d6d7d3", green, underside=False)
 
@@ -420,10 +420,9 @@ def chemical(m):
     # Attic behind it.
     for x, z, X, Z, rise in ((-31, 1236, -23.6, 1250, 2.6), (-42.4, 1234.5, -37, 1243, 2.2)):
         m.block(geo.box(x - m.x, z - m.z, X - m.x, Z - m.z), high, high + rise, "b9bbb7", green)
-    # The aerial shows a row of white plant screens along the west edge.
-    for i in range(7):
-        x, z = -38.4 - m.x, 1207 + i * 3.8 - m.z
-        m.box(x, high + 0.95, z, 8.4, 1.3, 2.9, "dfe0dc")
+    from outskirts import north311
+
+    north311(m)
     # Entrance two metres inside the wall, between round columns.
     inner = Wall(*f.xy(0, -2.3), f.c, f.s)
     inner.box(m, 0, 2, 0.05, 6.5, 3.9, 0.12, "41565c")
