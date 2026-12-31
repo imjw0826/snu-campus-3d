@@ -546,7 +546,8 @@ def roadside_science(m):
         east.box(m, u, 2.8, 0.1, 0.1, 3.4, 0.14, "8d9694")
     east.box(m, 0, 4.55, 0.7, 6.6, 0.28, 1.5, "c2bdb5")
     entry(m, east, 3.2, depth=-0.12, verified=True, sign=False, grade=1.3)
-    lettering(m, east, "500", 0, 4.98, 0.6, 0.5, "4a4e50")
+    east.box(m, 0, 4.62, 1.5, 6.7, 0.78, 0.12, "d5d0c8")
+    lettering(m, east, "500", 0, 4.62, 1.6, 0.52, "3f4345")
     # Warning stripes along both sides of the one-way ramp.
     for x in (-40.77, -31.23):
         for y, tint in ((-0.9, "d9a63a"), (-0.74, "4a3a34")):

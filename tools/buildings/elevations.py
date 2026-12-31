@@ -96,7 +96,8 @@ def panel(n, variant):
                     "685951" if paired else "76716e",
                 )
             m.quad((a, lo, 0.03), (b, lo, 0.03), (b, lo, 0.23), (a, lo, 0.23), trim)
-            m.quad((a, hi, 0.03), (b, hi, 0.03), (b, hi, 0.2), (a, hi, 0.2), "504942")
+            m.quad((a, hi - 0.03, 0.045), (b, hi - 0.03, 0.045), (b, hi, 0.2), (a, hi, 0.2), "504942")
+            m.tone(0.45, 0.45, 0.85, 0.85)
             for t in (
                 (0.5,) if paired else (0.18, 0.82) if n == "16" else (0.01, 0.25, 0.49, 0.51, 0.75, 0.99)
             ):
@@ -129,9 +130,12 @@ def panel(n, variant):
     for s in (-1, 1):
         x = s * r
         face(m, e, min(x, 0.5 * s), max(x, 0.5 * s), lo, hi, 0.158, brick)
-        m.quad((x, lo, 0.038), (x, lo, 0.16), (x, hi, 0.16), (x, hi, 0.038), "4c4842")
+        v = x - s * 0.013
+        m.quad((v, lo, 0.045), (x, lo, 0.16), (x, hi, 0.16), (v, hi, 0.045), "4c4842")
+        m.tone(0.55, 1.2, 1, 0.4)
     m.quad((-r, lo, 0.034), (r, lo, 0.034), (r, lo - 0.024, 0.29), (-r, lo - 0.024, 0.29), trim)
-    m.quad((-r, hi, 0.034), (r, hi, 0.034), (r, hi, 0.18), (-r, hi, 0.18), "504e4a")
+    m.quad((-r, hi - 0.03, 0.045), (r, hi - 0.03, 0.045), (r, hi, 0.18), (-r, hi, 0.18), "504e4a")
+    m.tone(0.45, 0.45, 0.85, 0.85)
     lites = 6 if n == "24" else 3 if n in ("17", "20", "21", "23", "60") or variant == "clerestory" else 4
     for i in range(1, lites):
         x = -r + 2 * r * i / lites

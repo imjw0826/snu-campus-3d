@@ -385,8 +385,14 @@ def archive(m):
                 m.quad(pt(a, u), pt(b, u), pt(b, v), pt(a, v), "565754" if i % 2 else "595b58")
             m.beam(pt(a, 0), pt(b, 0), 0.85, 0.56, "484946")
             if not m.lod:
-                for j in range(6):
-                    m.beam(pt(a, j / 6), pt(a, (j + 1) / 6), 0.075, 0.095, "74736c")
+                w = 0.05 / (18.5 if side % 2 == 0 else 27)
+                rows = []
+                for j in range(7):
+                    (x, y, z), (X, Y, Z) = pt(a - w, j / 6), pt(a + w, j / 6)
+                    rows.append(((x, y, z), (x, y + 0.05, z), (X, Y + 0.05, Z), (X, Y, Z)))
+                for low, high in itertools.pairwise(rows):
+                    for k in range(3):
+                        m.quad(low[k], low[k + 1], high[k + 1], high[k], "74736c")
         for j in range(6):
             m.beam(pt(1, j / 6), pt(1, (j + 1) / 6), 0.37, 0.42, "454944")
     # web-google-01: gables stand above the hipped ends, so the ridge runs long.
@@ -1202,7 +1208,7 @@ def pitched(m):
     if m.n == "926":
         from elevations import face
 
-        m.block(m.p, 0, h, "61463f", ROOF)
+        m.block(m.p, 0, h, "443830", ROOF)
         for e in edges(m.p):
             if e.w < 18:
                 continue
@@ -1218,13 +1224,13 @@ def pitched(m):
                     start = 3.66
                 else:
                     start = 0
-                face(m, e, u - 0.68, u + 0.68, start + 0.24, h - 0.28, 0.05, "403634")
+                face(m, e, u - 0.68, u + 0.68, start + 0.24, h - 0.28, 0.05, "2a2524")
                 for k in range(int(start / 3.6), f):
                     y = k * 3.6
-                    face(m, e, u - 0.57, u + 0.57, y + 0.76, y + 3.15, 0.08, "536974")
+                    face(m, e, u - 0.57, u + 0.57, y + 0.76, y + 3.02, 0.08, "536974", (0.95, 1.1, 0.7, 0.55))
                     e.box(m, u, y + 2.54, 0.11, 1.12, 0.08, 0.14, "ada99c")
                     e.box(m, u, y + 0.62, 0.15, 1.32, 0.19, 0.42, "aba394")
-                e.box(m, j * w + (w + 1.6) / 2, (h + start) / 2, 0.25, w - 1.66, h - start, 0.58, "735044")
+                e.box(m, j * w + (w + 1.6) / 2, (h + start) / 2, 0.25, w - 1.66, h - start, 0.58, "4d3e33")
             e.box(m, e.w / 2, h - 0.09, 0.26, e.w, 0.27, 0.84, "958e83")
     else:
         m.facade(m.p, 0, h, f)
@@ -1457,8 +1463,8 @@ def hillside_window():
 
     m = Mesh()
     e = Wall(0, 0, 1, 0)
-    face(m, e, -0.36, 0.36, 1, 3.24, 0.06, "463e3b")
-    face(m, e, -0.33, 0.33, 1.09, 3.14, 0.09, "72949c")
+    face(m, e, -0.36, 0.36, 1, 3.24, 0.06, "463e3b", (0.9, 1.0, 0.55, 0.45))
+    face(m, e, -0.33, 0.33, 1.09, 3.02, 0.09, "72949c", (0.95, 1.1, 0.7, 0.6))
     e.box(m, 0, 2.1, 0.12, 0.023, 2.1, 0.1, "bdb5a6")
     e.box(m, 0, 1.05, 0.17, 0.74, 0.11, 0.44, "c3b8a5")
     return m
@@ -1613,9 +1619,12 @@ special.update({"141": pharmacy, "223": economics, "918": hillside, "67": dure, 
 
 def glass38(m):
     core = m.rect(0, 0, 61, 40)
-    m.block(core, -9, 5.56, "9c9c94")
-    m.facade(core, 5.56, 8.2, 1, "glass", "1f97a8", "8698a1")
-    m.facade(core.intersection(m.rect(0, -18, 57, 4)), 0, 5.56, 1, "shop", "59727a", IVORY)
+    # Behind the round columns the lower floors are glass as well, dark under the soffit.
+    m.block(core, -9, 0, "85867f")
+    m.facade(core, 0, 4.7, 1, "shop", "3d5f68", "8f9a99")
+    if not m.lod:
+        m.block(core, 4.7, 5.3, "1f5a63")
+    m.facade(core, 5.3, 8.2, 1, "glass", "2b7480", "7d8b90")
     for e in edges(m.p):
         for i in range(3, int(e.w), 8):
             x, z = e.xy(i, -0.84)
@@ -1627,7 +1636,7 @@ def glass38(m):
     skin(m, m.p, 8.67, 23.4, 4, "3fa3ad", "glass38", 2.8)
     for e in edges(m.p):
         for j in range(5):
-            e.box(m, e.w / 2, 8.68 + j * 3.68, 0.17, e.w, 0.2, 0.44, "c0ccc9")
+            e.box(m, e.w / 2, 8.68 + j * 3.68, 0.17, e.w, 0.13, 0.4, "93a8a8")
     m.top(m.p, 23.4, False)
     portal(m, 3, -20.54, (0, -1), 0, 5.6)
     m.slab(3, 3.39, -23, 7, 0.25, 6, "afbebd")
