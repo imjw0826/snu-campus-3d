@@ -420,7 +420,12 @@ for f0, n, y, num in GATES:
             s_ = at(u, -.1, .82); hd = at(u, .42, .92); bb = at(u, .05, .32); [beam(a, b, .03, .035, cc) for a, b in ((bb, s_), (bb, hd), (s_, hd), (w0, s_), (w0, bb), (hd, w1))]; beam(at(u, -.22, .88), at(u, .02, .88), .11, .05, code['dark']); beam(at(u - .25, .4, .98), at(u + .25, .4, .98), .03, .03, code['dark'], (n[0], 0, n[1]))
         pd_ = [q + t * a + n * b for a, b in ((-3.3, -1.25), (3.3, -1.25), (3.3, 1.35), (-3.3, 1.35))]; plate([(float(a[0]), float(a[1])) for a in pd_], g_ + .02, max(.12, g_ - min(ys) + .3), code['greystone']); RACKS.append(Polygon(pd_))  # 바퀴가 놓이는 수평 받침
         pw_ = shapely.ops.nearest_points(Polygon(pd_), unary_union([LY[k_] for k_ in ('foot', 'side', 'ped', 'paved')]))
-        if .1 < pw_[0].distance(pw_[1]) < 6: on([LineString(pw_).buffer(1.1, cap_style='square').difference(unary_union([Polygon(pd_), LY['foot'], LY['side'], LY['ped'], LY['paved'], LY['road'], solidp]))], 'greystone')  # 보행로까지 잇는 바닥
+        gap_ = pw_[0].distance(pw_[1]); v_ = max((np.array(pw_[1].coords[0]) - q) @ n, -((np.array(pw_[1].coords[0]) - q) @ n)); sg_ = 1 if (np.array(pw_[1].coords[0]) - q) @ n > 0 else -1
+        if .05 < gap_ < 2:  # 보행로 가장자리까지 받침을 넓힌다
+            a_ = [q + t * u + n * w_ for u, w_ in ((-3.3, sg_ * 1.2), (3.3, sg_ * 1.2), (3.3, sg_ * (v_ + 1.6)), (-3.3, sg_ * (v_ + 1.6)))]; e_ = Polygon(a_).difference(unary_union([LY[k_] for k_ in ('foot', 'side', 'ped', 'paved', 'road', 'stair')] + [solidp.buffer(.1)])); e_ = [g for g in getattr(e_, 'geoms', [e_]) if g.geom_type == 'Polygon' and g.distance(Polygon(pd_)) < .1 and g.area > .1]
+            for g in e_:
+                for c3 in shapely.constrained_delaunay_triangles(g.simplify(.03)).geoms: plate([(float(a), float(b)) for a, b in list(c3.exterior.coords)[:3]], g_ + .02, max(.12, g_ - min(ys) + .3), code['greystone'])
+                RACKS.append(g)
         CARS.append(F_); nb_ += 1; break
 log('bike racks', nb_); _t = lambda u, v: (475.85 + .43 * v - .9 * u, -160.27 + .9 * v + .43 * u); on([Polygon([_t(-.6, 1.0), _t(.6, 1.0), _t(.6, 1.6), _t(-.6, 1.6)]), Polygon([_t(-.15, 1.6), _t(.15, 1.6), _t(.15, 4.6), _t(-.15, 4.6)])], 'yellow', .012)  # 902동 점자 진입
 # 동 번호 안내판: 문 앞마당 옆 귀퉁이(모양과 자리는 추정). 글자는 얇은 막대로 쓴다
