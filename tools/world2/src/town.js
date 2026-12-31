@@ -1,0 +1,22 @@
+import * as THREE from 'three';
+// 경계 밖 동네: 집마다 네모 하나와 옥탑 하나. 창과 벽돌, 옥상 색은 셰이더가 그린다(집 자리와 층수는 추정)
+export function town(scene, [n, a]) {
+  const boxes = [new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0)], P = [], N = [], I = []; boxes.forEach((g, k) => { const p = g.attributes.position, m = g.attributes.normal, o = P.length / 4; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i), k); N.push(m.getX(i), m.getY(i), m.getZ(i)); } const x = g.index.array; for (let i = 0; i < x.length; i += 3) if (m.getY(x[i]) > -.5) I.push(x[i] + o, x[i + 1] + o, x[i + 2] + o); });
+  const mat = new THREE.MeshStandardMaterial({ roughness: .92, metalness: 0 });
+  mat.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; attribute vec4 lot; varying vec3 vL; flat varying vec4 vS; flat varying vec3 vNl; flat varying float vP;').replace('#include <begin_vertex>', 'vec3 transformed = part > .5 ? vec3( position.x * lot.x * .34 + lot.x * .22, lot.y + position.y * 2.5, position.z * lot.z * .42 ) : position * lot.xyz; vL = transformed; vS = lot; vNl = normal; vP = part;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; flat varying vec4 vS; flat varying vec3 vNl; flat varying float vP;\nfloat hh( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }').replace('#include <map_fragment>', `
+vec3 wall = vS.w < .5 ? vec3( .235, .105, .070 ) : vS.w < 1.5 ? vec3( .38, .30, .21 ) : vS.w < 2.5 ? vec3( .44, .43, .40 ) : vec3( .27, .19, .145 ); float id = hh( vS.xz ); wall *= .82 + .36 * id; vec3 col = wall;
+if ( vNl.y > .5 ) { vec2 e = vS.xz * .5 - abs( vL.xz ); float lip = vP > .5 ? 1. : smoothstep( .30, .42, min( e.x, e.y ) ); col = mix( vec3( .36, .355, .34 ), fract( id * 7. ) < .45 ? vec3( .085, .20, .125 ) : fract( id * 7. ) < .8 ? vec3( .27, .268, .25 ) : vec3( .20, .12, .09 ), lip ) * ( .85 + .25 * hh( floor( vL.xz / 1.7 ) ) ); }
+else { float u = abs( vNl.x ) > .5 ? vL.z : vL.x, L = abs( vNl.x ) > .5 ? vS.z : vS.x, nb = max( 2., floor( L / 2.9 ) ), top = vS.y - .9, fl = ( top - vL.y ) / 3.; vec2 q = vec2( ( u / L + .5 ) * nb, fl ), f = fract( q ), i = floor( q ), aw = fwidth( q ) + 1e-4; float k = hh( i + id * 31. ), wide = .27 + .12 * step( .55, k );
+  vec2 d = vec2( wide - abs( f.x - .5 ), .235 - abs( f.y - .47 ) ); float win = smoothstep( -aw.x, aw.x, d.x ) * smoothstep( -aw.y, aw.y, d.y ) * step( 0., fl ) * step( .16, k ) * ( 1. - vP ), fr = win * ( 1. - smoothstep( .02, .03 + aw.x, d.x ) * smoothstep( .02, .03 + aw.y, d.y ) );
+  col = mix( col, mix( vec3( .035, .05, .062 ), vec3( .16, .20, .235 ), smoothstep( .1, .6, f.y ) * .8 * hh( i + 4.7 ) ), win ); col = mix( col, vec3( .5, .5, .48 ), fr * .8 ); col *= 1. - .28 * smoothstep( .9, .99, f.y ) * step( 0., fl ) * ( 1. - win ); col *= .74 + .26 * smoothstep( 0., 3.4, vL.y ); }
+diffuseColor.rgb = col;`);
+  }; mat.customProgramCacheKey = () => 'town';
+  const at = (c, i) => a[c * n + i], cell = new Map(); for (let i = 0; i < n; i++) { const k = Math.floor(at(0, i) / 7000) + ',' + Math.floor(at(2, i) / 7000); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(i); }
+  const M = new THREE.Matrix4(), out = []; for (const L of cell.values()) {
+    const g = new THREE.BufferGeometry(), pos = new Float32Array(P.length / 4 * 3), part = new Float32Array(P.length / 4); for (let i = 0; i < part.length; i++) { pos.set(P.slice(i * 4, i * 4 + 3), i * 3); part[i] = P[i * 4 + 3]; } g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('part', new THREE.BufferAttribute(part, 1)); g.setIndex(I);
+    const lot = new Float32Array(L.length * 4), m = new THREE.InstancedMesh(g, mat, L.length), B = new THREE.Box3(), v = new THREE.Vector3(); L.forEach((i, k) => { v.set(at(0, i) / 10, at(1, i) / 10, at(2, i) / 10); M.makeRotationY(-at(6, i) / 1000).setPosition(v); m.setMatrixAt(k, M); lot.set([at(3, i) / 10, at(5, i) / 10, at(4, i) / 10, at(7, i)], k * 4); B.expandByPoint(v); });
+    g.setAttribute('lot', new THREE.InstancedBufferAttribute(lot, 4)); B.expandByScalar(30); m.boundingBox = B; m.boundingSphere = B.getBoundingSphere(new THREE.Sphere()); m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); out.push(m); }
+  return out;
+}

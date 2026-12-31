@@ -130,12 +130,12 @@ floors = {
     "917": 9,
     "919": 9,
     "920": 2,
-    "921": 5,
-    "922": 5,
-    "923": 5,
-    "924": 5,
-    "925": 5,
-    "926": 5,
+    "921": 4,
+    "922": 4,
+    "923": 4,
+    "924": 4,
+    "925": 4,
+    "926": 4,
     "931": 5,
     "932": 5,
     "933": 5,
@@ -2015,6 +2015,7 @@ def halls(m):
 
 def build(m):
     import outer
+    import outskirts
     import precincts
     import punched
 
@@ -2035,7 +2036,7 @@ def build(m):
         museum(m)
     elif m.b["id"] == "329398248":
         roadside_science(m)
-    elif outer.fit(m) or punched.fit(m) or precincts.refit(m) or elevations.refine(m):
+    elif outskirts.fit(m) or outer.fit(m) or punched.fit(m) or precincts.refit(m) or elevations.refine(m):
         pass
     elif n in special:
         special[n](m)
@@ -2050,6 +2051,7 @@ def build(m):
     from landmarks import finish
 
     finish(m)
+    outskirts.crown(m)
     side_doors(m)
     if n == "39" and not m.lod:
         # The low doorway left of the stair comes after the main door above it.
@@ -2144,6 +2146,8 @@ def coords(x, z):
 
 
 def main():
+    from outskirts import NAMES
+
     manifest = []
     for lod in (True, False):
         dest = out / "lod" if lod else out
@@ -2169,7 +2173,9 @@ def main():
             totals = [x + y for x, y in zip(totals, counts)]
             largest = max(largest, (counts[0], filename))
             if not lod:
-                name = (b["number"] + "동 " if b["number"] and m.n != "gate" else "") + b["name"]
+                name = (b["number"] + "동 " if b["number"] and m.n != "gate" else "") + NAMES.get(
+                    key, b["name"]
+                )
                 manifest.append(
                     {
                         "id": key,

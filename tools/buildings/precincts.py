@@ -592,7 +592,7 @@ def student(m):
         cut = recess(m, f, 5.66, 1.14 + inset)
         lower = m.p.difference(cut).difference(m.cut)
         soffit = 5.77 if n == "924" else 5.04
-        wall = "574038"
+        wall = "4f3b33"
         m.block(lower, -9, soffit - 6.5, wall)
         skin(m, lower, soffit - 6.5, soffit, 2, wall, "brick", 3.35)
         if inset:
@@ -600,8 +600,15 @@ def student(m):
             f = Wall(*f.xy(0, -inset), f.c, f.s)
         skin(m, m.p, soffit, 4.85 + 3.25 * (m.count - 1), m.count - 1, wall, "brick", 3.35)
         top = 4.85 + 3.25 * (m.count - 1)
-        for box in punched.wings(m):
-            punched.ridge(m, box, top, 0.24 * min(box[1] - box[0], box[3] - box[2]), "55504d", wall)
+        for i, box in enumerate(punched.wings(m)):
+            high = top
+            if n == "922" and i == 1:
+                # web-naver-01: the wing right of the doors is one storey taller.
+                high += 3.25
+                l, r, b, t = box
+                wing = m.p.intersection(m.rect((l + r) / 2, (b + t) / 2, r - l, t - b))
+                skin(m, wing, top, high, 1, wall, "brick", 3.35)
+            punched.ridge(m, box, high, 0.24 * min(box[1] - box[0], box[3] - box[2]), "55504d", wall)
         entry(m, f, 3.56, rise, 0.86, n != "925")
         if not m.lod:
             for side in [-1, 1]:

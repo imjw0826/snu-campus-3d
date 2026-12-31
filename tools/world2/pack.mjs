@@ -24,6 +24,7 @@ H.beams = H.beams.map(t => { const a = enc(new Uint8Array(raw.subarray(t.at, t.a
   H.grove = [N, ...S.map(d => push(planes(d))), push(W4)]; H.trees = H.trees.map(t => ({ o: t.o, n: t.n, sh: t.sh, max: t.max })); }
 { const at = (k, T) => { const [o, n] = H.nav[k]; return new T(raw.buffer.slice(raw.byteOffset + o, raw.byteOffset + o + n * T.BYTES_PER_ELEMENT)); }, R = at('runs', Uint16Array), C = at('cnt', Uint8Array), h = at('h', Int16Array), m = R.length / 3, D = new Int32Array(R.length), E_ = new Int32Array(h.length); for (let i = 1; i < h.length; i++) h[i] += h[i - 1];
   runs(R, D, m, true); heights(R, m, C, h, E_, true); H.nav.runs = [push(planes(D)), R.length]; H.nav.cnt = [push(C), C.length]; H.nav.h = [push(planes(E_)), h.length]; }
+H.town = [push(new Uint8Array(raw.subarray(H.town[0], H.town[0] + H.town[1] * 16))), H.town[1]];
 const head = Buffer.from(JSON.stringify(H)), pad = (4 - (head.length + 4) % 4) % 4, len = Buffer.alloc(4); len.writeUInt32LE(head.length + pad);
 const flat = Buffer.concat([len, head, Buffer.alloc(pad, 32), ...out.map(u => Buffer.from(u.buffer, u.byteOffset, u.length))]);
 const PY = process.env.W2_PY || os.homedir() + '/snu-w2-work/v/bin/python', all = execFileSync(PY, ['-c', 'import sys, deflate; sys.stdout.buffer.write(deflate.gzip_compress(sys.stdin.buffer.read(), 12))'], { input: flat, maxBuffer: 1 << 28 }); // 같은 gzip 형식을 더 작게 누른다(파이썬 deflate)

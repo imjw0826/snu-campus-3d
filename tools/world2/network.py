@@ -50,6 +50,7 @@ for e in E:
     if h in ('construction', 'proposed', 'elevator', 'platform'): continue
     if t.get('tunnel') == 'yes' and h not in WALK and (h.startswith('trunk') or t.get('layer', '0') in ('-1', '-2', '-3')) and e['id'] not in KEEP: continue  # 지하 고속도로
     if e['id'] in TRIM: e['p'] = list(e['p'][:-1]) + [TRIM[e['id']]]
+    for i_, q_ in EXTEND.get(e['id'], {}).items(): e['p'], e['nodes'] = ([*q_, *e['p']], [*[None] * len(q_), *e['nodes']]) if i_ == 0 else ([*e['p'], *q_], [*e['nodes'], *[None] * len(q_)])  # 길을 더 늘인다
     if e['id'] in SHIFT:  # 양 끝 마디는 두고 가운데만 옆으로 옮긴다
         q_, (dx_, dz_) = [tuple(q) for q in e['p']], SHIFT[e['id']]; a_, b_ = q_[0], q_[-1]; k_ = min(.25, 5 / LineString(q_).length); mid = [LineString(q_).interpolate(k_, normalized=True), *map(Point, q_[1:-1]), LineString(q_).interpolate(1 - k_, normalized=True)]
         e['p'] = [a_] + [(m.x + dx_, m.y + dz_) for m in mid] + [b_]; e['nodes'] = [e['nodes'][0], None, *e['nodes'][1:-1], None, e['nodes'][-1]]

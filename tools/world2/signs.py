@@ -6,7 +6,8 @@ from common import *
 import nav
 net = pickle.load(open(W + 'net.pkl', 'rb')); LD = pickle.load(open(W + 'layers.pkl', 'rb')); man = {m['id'].replace('way-', '').replace('relation-', 'r'): m for m in json.load(open(OUT + 'buildings/manifest.json'))}
 way = shapely.unary_union([LD['layers'][k] for k in ('road', 'side', 'ped', 'foot', 'paved')]); shapely.prepare(way); solid = LD['solid']; shapely.prepare(solid)
-SKIP = {'252', '253', '254', 'gate', '301', '30-2', '125-2', '300', '311', '312', '34', '28', '500'}  # 연결동과, 모형에 숫자가 이미 있는 동
+SKIP = {'252', '253', '254', 'gate', '301', '30-2', '125-2', '316', '300', '311', '312', '34', '28', '500'}  # 연결동과, 모형에 숫자가 이미 있는 동
+TOPY = {'942': 23.9}  # 이 높이 위 옥탑에는 붙이지 않는 동(다른 옥탑에 가린다)
 ONESIGN = {'331': (-1, 0)}  # 한 면에만 붙이는 동
 out = []; none = []
 import multiprocessing as mp
@@ -20,6 +21,7 @@ def place(b, mx, my, gmax):
     if not m or not num or num in SKIP or len(num) > 5 or not num.replace('-', '').isdigit(): return num, None
     T, C = nav.triangles(OUT + 'buildings/' + m['file'], colour=True); T = np.asarray(T).reshape(-1, 3, 3) + [m['origin']['x'], 0, m['origin']['z']]; C = np.asarray(C)[:, :3]
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); a = np.linalg.norm(n, axis=1); k = a > 1e-6; T, C, n = T[k], C[k], n[k] / a[k][:, None]
+    if num in TOPY: k = T[:, :, 1].max(1) < TOPY[num]; T, C, n = T[k], C[k], n[k]
     glass = (C[:, 0] * 1.28 <= C[:, 2]) & (C.mean(1) < .34); p = b['poly'] if isinstance(b['poly'], Polygon) else max(b['poly'].geoms, key=lambda q: q.area); ring = np.array(shapely.geometry.polygon.orient(p.simplify(.4), 1).exterior.coords); c0 = np.array(p.centroid.coords[0]); ent = np.array([m['origin']['x'] + m['entrance']['x'], m['origin']['z'] + m['entrance']['z']]); cand = []
     for u, v in zip(ring, ring[1:]):
         L = math.dist(u, v)

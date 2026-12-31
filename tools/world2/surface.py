@@ -16,7 +16,7 @@ net = pickle.load(open(W + 'net.pkl', 'rb')); ways, BLD = net['ways'], net['buil
 dem = np.load(W + 'dem.npz'); H0 = dem['H']; ST0 = 2.5; hx0, hz0 = float(dem['x0']), float(dem['z0'])
 base = lambda x, z: map_coordinates(H0, [(np.asarray(z) - hz0) / ST0, (np.asarray(x) - hx0) / ST0], order=1, mode='nearest')
 for f_ in ('observed.py', 'observed_surface.py'): exec(open(os.path.dirname(os.path.abspath(__file__)) + '/' + f_).read().replace('WIDTH.update({', 'WIDTH = dict({'))
-TIERS += [(p, w_[4], 'retain') for p, w_ in zip(WELLP, WELL)] + [(p, y, 'timber') for p, y in TIMBER] + [(q['p'], q['y'], q['c']) for q in PODIUM] + [(p, y, 'grass') for p, y in PLANT] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND]; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads'] + net['aprons']]
+TIERS += [(p, w_[4], 'retain') for p, w_ in zip(WELLP, WELL)] + [(p, y, 'timber') for p, y in TIMBER] + [(q['p'], q['y'], q['c']) for q in PODIUM] + [(p, y, 'grass') for p, y in PLANT] + [([(c[0] + r * math.cos(a), c[1] + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], y, 'grass') for c, r, y in ROUND] + TIER19; POND += POND19; FLAT += [(f'pad{n}', p, y) for p, y, n in net['pads'] + net['aprons']]
 FLATP = [(Polygon(p).buffer(0), y) for _, p, y in FLAT]; TIERP = [(Polygon(p).buffer(0), y) for p, y, _ in TIERS]; LAWNP = [(Polygon(p).buffer(0), *q) for p, *q in LAWNS]
 region = box(X0, Z0, X1, Z1)
 polys = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > .02] if not g.is_empty else []
@@ -167,7 +167,7 @@ for w in ground_ways:  # 찻길에 붙어 나란한 보행로는 보도로 본�
 side = unary_union([line(w) for w in ground_ways if w['t'].get('footway') == 'sidewalk'])
 both = unary_union([road, side]); fill = level(both, both.buffer(1.8).buffer(-1.8), .9).difference(road)  # 차도와 보도 사이 좁은 틈은 보도로
 side = unary_union([side, fill.intersection(side.buffer(4.2))])
-yard = unary_union([Polygon(p) for p in PLAZA] + [p for p, _ in FLATP] + [area(lambda t, e: t.get('area') == 'yes' and t.get('highway') in ('pedestrian', 'footway') and t.get('layer', '0') != '1')]); ped = unary_union([yard] + [line(w) for w in ground_ways if w['type'] in ('pedestrian',)])
+yard = unary_union([Polygon(p) for p in PLAZA] + [p for p, _ in FLATP] + [area(lambda t, e: t.get('area') == 'yes' and t.get('highway') in ('pedestrian', 'footway') and t.get('layer', '0') != '1')]).difference(oval(ST_R + 6 * ST_W + .55)); ped = unary_union([yard] + [line(w) for w in ground_ways if w['type'] in ('pedestrian',)])
 side = side.difference(yard)  # 광장 안에는 보도 띠를 그리지 않는다
 foot = unary_union([line(w) for w in ground_ways if w['type'] in ('footway', 'cycleway') and w['t'].get('footway') not in ('sidewalk', 'crossing')])
 trail = unary_union([line(w) for w in ground_ways if w['type'] in ('path', 'track')])
@@ -188,7 +188,7 @@ trail = clean(unary_union([trail] + [Polygon(p).buffer(0) for p in SOIL]).differ
 park = clean(area(lambda t, e: t.get('amenity') == 'parking' and e['type'] == 'way' and 'building' not in t).difference(unary_union([cor, bu_out])))
 pitch = {k: area(lambda t, e, k=k: t.get('leisure') == 'pitch' and e['id'] not in NOPITCH and KIND(t, e) == k) for k in ('turf', 'sand', 'court')}
 pitch['turf'] = pitch['turf'].difference(ST_APRON.buffer(4)).union(ST_FIELD); pitch['tartan'] = ST_TRACK; pitch['sand'] = pitch['sand'].difference(ST_APRON).union(ST_SAND); pitch['court'] = pitch['court'].difference(ST_APRON.buffer(1)).union(oval(ST_R).difference(unary_union([ST_FIELD, ST_TRACK, ST_SAND]))); park = clean(unary_union([park, ST_APRON.difference(unary_union([cor, bu_out]))]))
-park = clean(unary_union([park.difference(ST_APRON)] + [Polygon(p).buffer(0).difference(unary_union([cor, bu_out])) for p in PARKS]).difference(Polygon(NOLOT15).buffer(.8))); trail = clean(unary_union([trail, ST_APRON.difference(unary_union([cor, bu_out, pitch['turf'], pitch['tartan'], pitch['sand'], pitch['court']]))]))
+park = clean(unary_union([park.difference(ST_APRON), ST_APRON.difference(unary_union([cor, bu_out, pitch['turf'], pitch['tartan'], pitch['sand'], pitch['court']]))] + [Polygon(p).buffer(0).difference(unary_union([cor, bu_out])) for p in PARKS]).difference(Polygon(NOLOT15).buffer(.8)))
 sand = unary_union([area(lambda t, e: t.get('natural') == 'sand')] + [Polygon(p) for p in SAND])
 occupied = unary_union([cor, bu_out, water, stream, trail])
 layers = collections.OrderedDict(road=road, stair=stair, side=side, ped=ped, foot=foot, water=water, stream=stream, trail=trail)
@@ -219,6 +219,7 @@ camp = Polygon([f(p) for p in campus()[0]['boundary'][0]]).buffer(0) if (f := ca
 built = unary_union([bu, road, side, ped]); town = vec(nd2 < .30)
 paved = unary_union([unary_union([bu, cor]).buffer(2.6).buffer(-2.6), vec((nd2 < .36) & (ch2 < 3)).buffer(-2).buffer(2)]).intersection(built.buffer(45))
 paved = paved.difference(unary_union([Polygon(p).buffer(0) for p in NOPAVE]))
+_wk = unary_union([layers[k] for k in ('ped', 'foot') if k in layers]); paved = unary_union([q for q in polys(paved.difference(occupied)) if q.distance(bu) < 20 or q.distance(_wk) < 12])  # 건물도 보행로도 가까이 없는 맨땅은 포장으로 보지 않는다
 wood = unary_union([area(lambda t, e: t.get('natural') == 'wood' or t.get('landuse') == 'forest'), vec(ch2 > 4.5)])
 paved = unary_union([paved] + [Polygon(h) for q in polys(paved) for h in q.interiors if Polygon(h).area < 90]); layers['paved'] = clean(paved.difference(occupied), .15); occupied = unary_union([occupied, layers['paved']])
 wood = wood.buffer(-2).buffer(2); layers['wood'] = unary_union([q for q in polys(clean(wood.difference(occupied), .25)) if q.area > 500])
@@ -281,7 +282,7 @@ for (L, s0, s1, h0, h1, k, wi), fl in zip(tread, flats):  # 계단 옆 땅은 �
     if q.any(): d_ = shapely.line_locate_point(L, shapely.points(Xg[q], Zg[q])); ok = (d_ > s0) & (d_ < s1); r = np.argwhere(q)[ok]; fix[r[:, 0], r[:, 1]] = h0 + (h1 - h0) * np.interp(d_[ok], fl.s, fl.e)
 for id_, e, _, g_, ac_ in ENDS: q = ras(g_) & ~mc; fix[q] = float(np.nanmean(Hc(ac_, 'any'))) + .1
 for (p, y), t_ in zip(TIERP, TIERS):
-    q = ras(p) & ms & (~mc if t_[2] == 'retain' else True); fix[q] = np.nan if t_[2] == 'retain' else y  # 채광 도랑은 둘레 땅을 끌어내리지 않고, 멀리 있는 계단의 높이도 물려받지 않는다
+    q = ras(p) & ms & (~mc if t_[2] == 'retain' or t_[0] in NOPULL else True); fix[q] = np.nan if t_[2] == 'retain' or t_[0] in NOPULL else y  # 채광 도랑은 둘레 땅을 끌어내리지 않고, 멀리 있는 계단의 높이도 물려받지 않는다
 for p, y in FLATP: q = ras(p) & ~ms; fix[q] = y + .1
 q = ras(ST_APRON) & np.isnan(fix); fix[q] = ST_Y
 q = ras(trail) & np.isnan(fix); fix[q] = Hc(np.c_[Xg[q], Zg[q]], 'any')
@@ -538,6 +539,9 @@ Y[m] = gfield(P[:, 0], P[:, 1])
 # 맞닿은 면끼리 붙이기: 땅은 길 가장자리 높이에 맞추고, 차이가 크면 옹벽으로 남긴다
 at = collections.defaultdict(dict)
 for i, a in enumerate(g.tolist()): at[VR[i]].setdefault(a, []).append(i)
+_rv = np.unique(TR[np.array(tcls) == code['road']])
+for c_, u_, w_, y_ in PORTAL:  # 터널 안 찻길은 옆 비탈을 따라 기울지 않게 한 높이로 눕히고, 바깥 14m에서 이어 준다
+    d_ = XY[_rv] - c_; s_, o_ = d_ @ u_, d_ @ (-u_[1], u_[0]); f_ = np.clip((s_ + 14) / 13, 0, 1); f_ = f_ * f_ * (3 - 2 * f_) * ((s_ < 19) & (abs(o_) < w_ + 2.5)); Y[_rv] = Y[_rv] * (1 - f_) + (y_ + .02) * f_
 raw = Y.copy(); snapped = 0; tied_ = []; tcl_ = np.array(tcls); sf_ = TR[np.isin(tcl_, [code[k] for k in ('side', 'paved', 'lot')]) & (g[TR[:, 0]] == 2)]; softv = set(np.unique(sf_).tolist())
 for q_, d_ in at.items():
     if 2 not in d_: continue

@@ -679,3 +679,162 @@ for c_, ra_, rb_ in BED38:
     q_ = shapely.affinity.rotate(shapely.affinity.scale(Point(*c_).buffer(1, 10), ra_, rb_), 8).difference(solidp.buffer(.3)); wall(LineString(q_.exterior.coords), -.2, .22, .16, 'greystone'); on([q_.buffer(-.08)], 'wood', .05); r38 = np.random.default_rng(38); HEDGE_T = np.concatenate([HEDGE_T, [(x_, float(gf(x_, z_)) - .02, z_, r38.uniform(.65, 1.0), 4) for x_, z_ in ((c_[0] + ra_ * .62 * math.cos(a_) * k_, c_[1] + rb_ * .55 * math.sin(a_) * k_) for a_, k_ in [(i_ * .9, .55 + .45 * (i_ % 2)) for i_ in range(7)]) if q_.buffer(-.2).contains(Point(x_, z_))]])
 on([shapely.affinity.rotate(box(x_ - .55, z_ - .55, x_ + .55, z_ + .55), 14) for x_, z_ in ROW38], 'wood', .012)
 HEDGE_T = np.concatenate([HEDGE_T, widepine(-326., -746.5, 6.2, 3.0, seed=3), widepine(-8.6, -79.6, 5.6, 1.8, (3.0, 1.2), 5, 5), widepine(21.5, -56.8, 5.8, 1.8, (-.8, -2.8), 5, 8), widepine(4.6, -96.2, 6.0, 1.9, (.6, 2.8), 5, 13), widepine(36.4, -68.5, 5.6, 1.8, (-2.8, .4), 5, 21)])
+# ==== 19차 검토(외곽 2차): 모양과 치수는 모두 추정 ====
+R19 = np.random.default_rng(19); SOFT_ = np.flatnonzero(np.isin(TC, [code[k] for k in ('grass', 'wood', 'trail', 'paved', 'side', 'foot')])); SP_ = V[TRI[SOFT_]]; ST19 = shapely.polygons(SP_[:, :, :2]); stree19 = STRtree(ST19)
+def lay(gs, c, up=.02): paint([t for g in gs for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > .02 for t in (shapely.constrained_delaunay_triangles(q).geoms if len(q.exterior.coords) > 5 or q.interiors else [q])], code[c], stree19, ST19, SP_, up)
+def bed19(c, w, d, a=0., y=None, h=.42, n=6, k=4):  # 낮은 돌턱을 두르고 관목을 심은 화단. a는 라디안
+    q = shapely.affinity.rotate(box(c[0] - w, c[1] - d, c[0] + w, c[1] + d), math.degrees(a), origin=tuple(c)); wall(LineString(q.exterior.coords), -.2, h, .16, 'greystone'); p = np.array(q.exterior.coords)[:4]; y_ = [gf(*v) + h - .1 for v in p]; quad(*[(p[i][0], y_[i], p[i][1]) for i in ((0, 1, 2, 3) if (p[1] - p[0]) @ ((p[2] - p[1])[::-1] * (1, -1)) < 0 else (3, 2, 1, 0))], code['wood']); e = p[1] - p[0]; f_ = p[3] - p[0]; global HEDGE_T
+    CARS.append(q.buffer(.1)); HEDGE_T = np.vstack([HEDGE_T, [(v[0], float(gf(*v)) + h - .15, v[1], R19.uniform(.55, .95), k) for _ in range(n) for v in [p[0] + e * R19.uniform(.12, .88) + f_ * R19.uniform(.15, .85)]]])
+def bench19(p, d):  # 등받이 없는 나무 의자
+    d = np.array(d, float) / np.hypot(*d); a, b = np.array(p) - d * .9, np.array(p) + d * .9; y = max(gf(*a), gf(*b)); beam((a[0], y + .44, a[1]), (b[0], y + .44, b[1]), .46, .07, code['wood_deck']); [beam((q[0], y - .1, q[1]), (q[0], y + .41, q[1]), .09, .4, code['dark'], (1, 0, 0)) for q in (a + d * .25, b - d * .25)]; CARS.append(LineString([a, b]).buffer(.26, cap_style='flat'))
+# 관악IC 터널 갱구: 콘크리트 앞벽과 날개벽, 어두운 안벽과 천장등, 위를 덮은 풀 비탈, 문틀 표지대. 이름표는 확인되지 않아 비워 둔다
+for P_ in PORTAL:
+    y0 = P_[3] + .1; W_ = P_[2]; at = lambda s, o, k: (*[_pt19(P_, s, o)[0]], y0 + k, _pt19(P_, s, o)[1]); D_ = np.array(P_[1]); up_ = (D_[0], 0, D_[1])
+    beam(at(.1, -W_ - 5.2, 6.75), at(.1, W_ + 5.2, 6.75), .9, 2.3, code['deck']); beam(at(-.15, -W_ - 5.4, 7.95), at(-.15, W_ + 5.4, 7.95), 1.3, .28, code['canopy'])
+    for sg in (-1, 1):
+        beam(at(.1, sg * (W_ + 2.7), -1), at(.1, sg * (W_ + 2.7), 5.7), .9, 5.2, code['deck'], np.array([-D_[1], 0, D_[0]]))
+        quad(at(-.36, sg * W_, 5.65), at(-.36, sg * (W_ - 1.7), 5.65), at(-.36, sg * W_, 3.9), at(-.36, sg * W_, 3.9), code['deck'])
+        a, b = at(.2, sg * (W_ - .12), -.2), at(12.2, sg * (W_ - .12), -.2); q = [a, b, (b[0], y0 + 5.7, b[2]), (a[0], y0 + 5.7, a[2])]; quad(*(q if sg < 0 else q[::-1]), code['greystone']); quad(*(q[::-1] if sg < 0 else q), code['greystone'])
+        for k in (3.2,): beam(at(.4, sg * (W_ - .2), k), at(12, sg * (W_ - .2), k), .05, .12, code['lamp'])
+        # 날개벽: 길을 따라 낮아지며 비탈을 받친다
+        p_ = [_pt19(P_, -s, sg * (W_ + .55 + s * .10)) for s in (0, 3.5, 7, 10.5)]; h_ = [6.2, 4.6, 3.0, 1.5]
+        for (u, v), (hu, hv) in zip(zip(p_, p_[1:]), zip(h_, h_[1:])):
+            for z_ in (0, 1): o_ = np.array([-D_[1], D_[0]]) * sg * .45 * z_; q = [(u[0] + o_[0], y0 - .6, u[1] + o_[1]), (v[0] + o_[0], y0 - .6, v[1] + o_[1]), (v[0] + o_[0], y0 + hv, v[1] + o_[1]), (u[0] + o_[0], y0 + hu, u[1] + o_[1])]; quad(*q, code['deck']); quad(*q[::-1], code['deck'])
+            o_ = np.array([-D_[1], D_[0]]) * sg * .45; q = [(u[0], y0 + hu, u[1]), (v[0], y0 + hv, v[1]), (v[0] + o_[0], y0 + hv, v[1] + o_[1]), (u[0] + o_[0], y0 + hu, u[1] + o_[1])]; quad(*q, code['canopy']); quad(*q[::-1], code['canopy'])
+        CARS.append(LineString(p_).buffer(.5))
+    for o0, o1, k, c in [(-W_, W_, -.05, 'darkstone'), (-W_ + .5, -W_ + .65, -.03, 'white'), (W_ - .65, W_ - .5, -.03, 'white')]: q = [at(-.4, o0, k), at(12.1, o0, k), at(12.1, o1, k), at(-.4, o1, k)]; n_ = np.cross(np.subtract(q[1], q[0]), np.subtract(q[2], q[0])); quad(*(q if n_[1] > 0 else q[::-1]), code[c])
+    q = [at(12.1, -W_, -.3), at(12.1, W_, -.3), at(12.1, W_, 5.8), at(12.1, -W_, 5.8)]; quad(*q, code['tyre']); quad(*q[::-1], code['tyre'])
+    q = [at(0, -W_, 5.62), at(12.2, -W_, 5.62), at(12.2, W_, 5.62), at(0, W_, 5.62)]; quad(*q, code['dark']); quad(*q[::-1], code['dark']); [beam(at(s, o, 5.5), at(s + 1.6, o, 5.5), .3, .08, code['lamp']) for o in (-W_ * .45, W_ * .45) for s in (1, 4.5, 8)]
+    q = [at(.5, -W_ - .3, 7.1), at(12.6, -W_ - .3, 7.1), at(12.6, W_ + .3, 7.1), at(.5, W_ + .3, 7.1)]; n_ = np.cross(np.subtract(q[1], q[0]), np.subtract(q[2], q[0])); quad(*(q if n_[1] > 0 else q[::-1]), code['grass'])
+    CARS.append(LineString([_pt19(P_, .9, -W_), _pt19(P_, .9, W_)]).buffer(.5)); a_, b_ = _pt19(P_, -.1, -W_ - 5), _pt19(P_, -.1, W_ + 5); railing([a_, b_], [y0 + 8.1] * 2, 1.1, 'metal', 2.0, 3, 0)
+    e0, e1 = at(-26, -W_ - 1.2, 0), at(-26, W_ + 1.2, 0)
+    for e in (e0, e1): tube((e[0], gf(e[0], e[2]) - .4, e[2]), (e[0], y0 + 6.6, e[2]), .2, .16, code['metal'], 10); CARS.append(Point(e[0], e[2]).buffer(.35))
+    beam((e0[0], y0 + 6.4, e0[2]), (e1[0], y0 + 6.4, e1[2]), .22, .3, code['metal']); beam((e0[0], y0 + 7.1, e0[2]), (e1[0], y0 + 7.1, e1[2]), .16, .16, code['metal'])
+    for o in np.linspace(-W_ * .55, W_ * .55, 2 if W_ < 8 else 3): c_ = at(-26.2, o, 6.75); d_ = np.array([-D_[1], D_[0]]) * 1.9; beam((c_[0] - d_[0], c_[1], c_[2] - d_[1]), (c_[0] + d_[0], c_[1], c_[2] + d_[1]), .12, 1.7, code['signblue'])
+# 71동 앞 내려간 마당: 테두리 난간, 동쪽 유리벽과 기둥, 바닥 화분, 광장 화단과 의자, 71동 쪽 기둥 열
+_rim = [(38.12, -.12), (38.12, 15.32)]; _r71 = lambda P_: railing([_k71(*q) for q in P_], [gf(*_k71(q[0] + (.5 if q[0] > 38 else -.5 if q[0] < 0 else 0), q[1] + (-.5 if q[1] < 0 else .5 if q[1] > 15.2 else 0))) for q in P_], 1.1, 'dark', 1.5, 5, 0)
+_L = lambda P_: [tuple(np.array(P_[i]) + (np.array(P_[i + 1]) - P_[i]) * t) for i in range(len(P_) - 1) for t in np.arange(0, 1, .125)] + [P_[-1]]
+_r71(_L([(-.12, 4.5), (-.12, -.12), (38.12, -.12)])); _r71(_L([(-.12, 10.7), (-.12, 15.32), (38.12, 15.32), (38.12, -.12)]))
+for s in np.arange(1.2, 37, 4.4):
+    a, b = _k71(s, 15.05), _k71(s + 4.0, 15.05); beam((a[0], Y71 + 1.75, a[1]), (b[0], Y71 + 1.75, b[1]), .1, 3.1, code['glass']); [beam((q[0], Y71, q[1]), (q[0], Y71 + 3.5, q[1]), .12, .16, code['metal'], (1, 0, 0)) for q in (_k71(s, 14.95), _k71(s + 2, 14.95), _k71(s + 4, 14.95))]
+a, b = _k71(.6, 14.6), _k71(37.4, 14.6); beam((a[0], Y71 + 3.6, a[1]), (b[0], Y71 + 3.6, b[1]), 1.1, .28, code['deck'])
+for s, o in ((17.5, 3), (17.5, 11.4), (25, 3), (25, 11.4), (32.5, 7.4)):
+    c_ = _k71(s, o); y_ = Y71; q = [_k71(s + u * 1.3, o + v * 1.3) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for i in range(4): beam((q[i][0], y_ + .2, q[i][1]), (q[(i + 1) % 4][0], y_ + .2, q[(i + 1) % 4][1]), .2, .5, code['wood_deck'])
+    e_ = [(v[0], y_ + .36, v[1]) for v in q]; quad(*e_, code['wood']); quad(*e_[::-1], code['wood']); HEDGE_T = np.vstack([HEDGE_T, [(c_[0], y_ + .3, c_[1], 3.4, 3), *[(c_[0] + a_, y_ + .3, c_[1] + b_, .6, 4) for a_, b_ in ((.7, .6), (-.7, .5), (.5, -.8), (-.6, -.7))]]]); CARS.append(Polygon(q).buffer(.12))
+for c_, w_, d_ in BED71: bed19(c_, d_, w_, -math.atan2(.36, .933), n=7 if w_ > 3 else 3)
+for s in np.arange(3, 37, 8.0): bench19(_k71(s, 20.4), (.36, .933)); bench19(_k71(s + 2, -4.8), (.36, .933))
+for s in np.arange(-6, 38, 5.5):  # 건물 정면과 나란한 가벼운 기둥 열과 얇은 지붕
+    c_ = _k71(s, 27.0); g_ = gf(*c_); solidp.distance(Point(c_)) > 1 and (beam((c_[0], g_ - .3, c_[1]), (c_[0], 82.7, c_[1]), .26, .26, code['deck'], (1, 0, 0)), CARS.append(Point(c_).buffer(.25)))
+a, b = _k71(-7, 27.0), _k71(33.5, 27.0); beam((a[0], 82.8, a[1]), (b[0], 82.8, b[1]), 2.2, .22, code['canopy'])
+# 기숙사 가운데 길: 누런 잔 블록과 노란 줄, 양쪽 나무와 의자
+M_ = LineString(MALL[1:-1]); mz = M_.buffer(4.75, cap_style='flat'); on([mz.difference(M_.buffer(.9, cap_style='flat'))], 'mall', .008); on([M_.buffer(.9, cap_style='flat')], 'foot', .008); on([M_.offset_curve(o).buffer(.07, cap_style='flat') for o in (-3.3, 3.3)], 'yellow', .014)
+for i, s in enumerate(np.arange(5, M_.length - 4, 7.2)):
+    a, b = np.array(M_.interpolate(s).coords[0]), np.array(M_.interpolate(s + .5).coords[0]); d_ = (b - a) / np.hypot(*(b - a)); n_ = np.array([-d_[1], d_[0]])
+    for sg in (-1, 1):
+        q = a + n_ * sg * 4.1; w_ = [w for w in ways if w['walk'] and w['w'] < 9 and LineString(w['c']).distance(Point(q)) < w['w'] / 2 + .9]
+        if w_ or DOORV.contains(Point(q)): continue
+        if (i + (sg > 0)) % 3 == 2: bench19(q, d_)
+        else: on([Point(q).buffer(.75, 4)], 'wood', .016); HEDGE_T = np.vstack([HEDGE_T, [(q[0], float(gf(*q)) - .1, q[1], R19.uniform(5.6, 6.8), [0, 3, 1][i % 3])]])
+# 낙성대 텃밭: 구획마다 다른 작물과 맨흙, 사이 흙길, 비닐온실
+_keep19 = unary_union([LY[k].buffer(.8) for k in ('road', 'side', 'ped', 'foot', 'trail', 'park', 'stair', 'lot')] + [solidp.buffer(2)]); nf_ = 0; ROWS_ = {'crop': [], 'field': [], 'trail': []}
+for p_, nu, nv in FARM:
+    c_ = np.array(p_, float); F_ = Polygon(p_).difference(_keep19); at = lambda u, v: tuple((c_[0] * (1 - u) + c_[1] * u) * (1 - v) + (c_[3] * (1 - u) + c_[2] * u) * v); lu, lv = math.dist(c_[0], c_[1]), math.dist(c_[1], c_[2]); ROWS_['trail'].append(F_)
+    for i in range(nu):
+        for j in range(nv):
+            u0, u1, v0, v1 = i / nu + .5 / lu, (i + 1) / nu - .5 / lu, j / nv + .5 / lv, (j + 1) / nv - .5 / lv; q = Polygon([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]).intersection(F_); k = R19.random()
+            if q.area < 4: continue
+            ROWS_['field'].append(q); nf_ += 1
+            if k > .68: continue
+            m = max(3, int(lv / nv / 1.15))
+            for r_ in range(m):
+                v = v0 + (v1 - v0) * (r_ + .5) / m; h_ = .3 / lv; g = Polygon([at(u0 + .01, v - h_), at(u1 - .01, v - h_), at(u1 - .01, v + h_), at(u0 + .01, v + h_)]).intersection(F_)
+                if k < .5: ROWS_['crop'].append(g)
+                if .30 < k < .5 and r_ % 2 == 0 and not g.is_empty: HEDGE_T = np.vstack([HEDGE_T, [(x_, float(gf(x_, z_)) - .05, z_, R19.uniform(.4, .75), 4) for t in np.arange(.12, .95, .2) for x_, z_ in [at(u0 + (u1 - u0) * t, v)]]])
+for k, u in (('trail', .02), ('field', .03), ('crop', .042)): lay(ROWS_[k], k, u)
+for c_, l_, w_, a_ in GLASSH:
+    d_ = np.array([math.cos(math.radians(a_)), math.sin(math.radians(a_))]); n_ = np.array([-d_[1], d_[0]]); r_ = w_ / 2; g_ = min(gf(*(np.array(c_) + d_ * s * l_ / 2 + n_ * o * r_)) for s in (-1, 1) for o in (-1, 1)); at = lambda s, t: (c_[0] + d_[0] * s + n_[0] * r_ * math.cos(t), g_ + .15 + (r_ * .92 if w_ < 6 else 3.9) * math.sin(t) ** .8, c_[1] + d_[1] * s + n_[1] * r_ * math.cos(t)); T_ = np.linspace(0, math.pi, 9)
+    for i in range(8):
+        q = [at(-l_ / 2, T_[i]), at(l_ / 2, T_[i]), at(l_ / 2, T_[i + 1]), at(-l_ / 2, T_[i + 1])]; m_ = np.cross(np.subtract(q[1], q[0]), np.subtract(q[2], q[0])); q = q if m_ @ [n_[0] * math.cos(T_[i] + .2), math.sin(T_[i] + .2), n_[1] * math.cos(T_[i] + .2)] > 0 else q[::-1]; quad(*q, code['greystone' if w_ < 6 else 'canopy'])
+        for e in (-1, 1): f_ = [at(e * l_ / 2, T_[i]), at(e * l_ / 2, T_[i + 1]), (c_[0] + d_[0] * e * l_ / 2, g_ + .1, c_[1] + d_[1] * e * l_ / 2)]; tri3(f_ + f_[::-1], code['canopy'])
+    for s in np.arange(-l_ / 2, l_ / 2 + .1, l_ / round(l_ / 3)): [beam(at(s, u), at(s, v), .07, .07, code['metal']) for u, v in zip(T_, T_[1:])]
+    CARS.append(LineString([np.array(c_) - d_ * l_ / 2, np.array(c_) + d_ * l_ / 2]).buffer(r_ + .1, cap_style='flat'))
+log('텃밭 구획', nf_)
+# 과학전시관 앞마당: 못을 두른 돌테와 물줄기 대신 낮은 분수대, 전시물 셋(지구본, 고리, 삼각뿔)
+_sc, _sr = SCI; _sy = max(gf(_sc[0] + (_sr + .8) * math.cos(a), _sc[1] + (_sr + .8) * math.sin(a)) for a in np.linspace(0, 6.28, 16)); _ring19 = [(_sc[0] + (_sr + .1) * math.cos(a), _sc[1] + (_sr + .1) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 49)]
+for u, v in zip(_ring19, _ring19[1:]): beam((u[0], _sy + .05, u[1]), (v[0], _sy + .05, v[1]), .5, 1.1, code['greystone'])
+CARS.append(Point(_sc).buffer(_sr + .4)); tube((_sc[0], 59.4, _sc[1]), (_sc[0], 60.5, _sc[1]), 1.5, 1.2, code['greystone'], 16); on([Point(_sc).buffer(_sr + r_ + .2, 24).difference(Point(_sc).buffer(_sr + r_ - .2, 24)) for r_ in (1.6, 3.2)], 'darkstone')
+def ball(c, r, k, n=9):
+    a = np.linspace(-math.pi / 2, math.pi / 2, n); b = np.linspace(0, 2 * math.pi, 2 * n - 1); f = lambda i, j: (math.cos(a[i]) * math.cos(b[j]), math.sin(a[i]), math.cos(a[i]) * math.sin(b[j]))
+    for i in range(n - 1):
+        for j in range(2 * n - 2): N_ = [f(i, j), f(i + 1, j), f(i + 1, j + 1), f(i, j), f(i + 1, j + 1), f(i, j + 1)]; tri3([np.array(c) + np.array(v) * r for v in N_], code[k], N_)
+for (x_, z_), kind in (((588, -1012), 0), ((553.5, -1036), 1), ((598, -1010), 2)):
+    y_ = gf(x_, z_); tube((x_, y_ - .3, z_), (x_, y_ + .5, z_), 1.5, 1.5, code['greystone'], 14); CARS.append(Point(x_, z_).buffer(1.7))
+    if kind == 0: ball((x_, y_ + 2.0, z_), 1.5, 'signblue'); ring_ = [(x_ + 1.9 * math.cos(a), y_ + 2.0 + 1.9 * math.sin(a), z_ + .6 * math.cos(a)) for a in np.linspace(0, 6.2832, 25)]; [beam(u, v, .1, .1, code['metal']) for u, v in zip(ring_, ring_[1:])]
+    elif kind == 1: ring_ = [(x_ + 1.6 * math.cos(a), y_ + 2.2 + 1.7 * math.sin(a), z_) for a in np.linspace(0, 6.2832, 25)]; [beam(u, v, .3, .3, code['orange']) for u, v in zip(ring_, ring_[1:])]
+    else: b_ = [(x_ - 1, y_ + .5, z_ - 1), (x_ + 1, y_ + .5, z_ - 1), (x_ + 1, y_ + .5, z_ + 1), (x_ - 1, y_ + .5, z_ + 1)]; [tri3([b_[i], (x_, y_ + 4.2, z_), b_[(i + 1) % 4], b_[i], b_[(i + 1) % 4], (x_, y_ + 4.2, z_)], code['canopy']) for i in range(4)]
+# 농구장: 하프라인과 자유투 구역, 골대, 초록 울타리. 운동장 조명탑
+hl = []; hoopz = unary_union([Polygon(q) for q in HOOP]); tennis_ = LineString(hoopz.buffer(2.0, join_style='mitre').exterior.coords)
+for q in HOOP:
+    q = np.array(q); u, v = q[1] - q[0], q[2] - q[1]
+    if np.hypot(*u) < np.hypot(*v): u, v = v, u
+    A_, B_ = np.hypot(*u), np.hypot(*v); u, v = u / A_, v / B_; c_ = q.mean(0); at = lambda s, o: tuple(c_ + u * s + v * o); L_, W_ = min(14, A_ / 2 - 1.6), min(7.5, B_ / 2 - 1.2); g_ = lambda s, o: gf(*at(s, o))
+    hl += [[(-L_, -W_), (L_, -W_), (L_, W_), (-L_, W_), (-L_, -W_)], [(0, -W_), (0, W_)], [(1.8 * math.cos(a), 1.8 * math.sin(a)) for a in np.linspace(0, 6.2832, 25)]]; pts_ = hl[-3:]
+    for e in (-1, 1):
+        pts_ += [[(e * L_, -2.45), (e * (L_ - 5.8), -2.45), (e * (L_ - 5.8), 2.45), (e * L_, 2.45)], [(e * (L_ - 5.8 - 1.8 * math.sin(a)), 1.8 * math.cos(a)) for a in np.linspace(0, math.pi, 13)], [(e * (L_ - 1.6 - 6.6 * math.sin(a)), 6.6 * math.cos(a)) for a in np.linspace(0, math.pi, 19)]]
+        y_ = g_(e * L_, 0); p3 = lambda s, o, k: (at(e * s, o)[0], y_ + k, at(e * s, o)[1]); tube(p3(L_ + .9, 0, -.3), p3(L_ + .9, 0, 2.9), .1, .1, code['dark'], 8); beam(p3(L_ + .9, 0, 2.85), p3(L_ - 1.15, 0, 3.3), .12, .14, code['dark']); beam(p3(L_ - 1.2, -.9, 3.45), p3(L_ - 1.2, .9, 3.45), .05, 1.05, code['white']); beam(p3(L_ - 1.26, -.3, 3.2), p3(L_ - 1.26, .3, 3.2), .03, .04, code['orange']); rg = [p3(L_ - 1.55 - .23 * math.cos(a), .23 * math.sin(a), 3.05) for a in np.linspace(0, 6.2832, 11)]; [beam(a, b, .03, .03, code['orange']) for a, b in zip(rg, rg[1:])]; CARS.append(Point(at(e * (L_ + .9), 0)).buffer(.18))
+    line_([LineString([at(*v_) for v_ in l_]).buffer(.05, cap_style='square', join_style='mitre') for l_ in pts_])
+k_ = np.arange(0, tennis_.length, 2.9)
+for i, s0 in enumerate(k_):
+    s1 = min(tennis_.length, s0 + 2.9); p_, q_ = tennis_.interpolate(s0), tennis_.interpolate(s1)
+    if i in (3, 14) or STAIRB.intersects(LineString([p_, q_])): continue  # 드나드는 문
+    ya, yb = gf(p_.x, p_.y), gf(q_.x, q_.y); RAIL3.append(np.array([[p_.x, p_.y, ya], [q_.x, q_.y, yb]])); tube((p_.x, ya - .2, p_.y), (p_.x, ya + 3.05, p_.y), .035, .035, code['green'], 5)
+    for k in (.08, 1.05, 2.05, 3.02): beam((p_.x, ya + k, p_.y), (q_.x, yb + k, q_.y), .035, .035, code['green'])
+    for t in np.arange(.12, 1, .125): x_, z_ = p_.x + (q_.x - p_.x) * t, p_.y + (q_.y - p_.y) * t; y_ = ya + (yb - ya) * t; beam((x_, y_ + .08, z_), (x_, y_ + 3.02, z_), .008, .008, code['green'], (1, 0, 0))
+for x_, z_ in MAST:
+    y_ = gf(x_, z_); d_ = np.array(ST_C) - (x_, z_); d_ /= np.hypot(*d_); n_ = np.array([-d_[1], d_[0]]); tube((x_, y_ - .4, z_), (x_, y_ + .7, z_), .42, .42, code['deck'], 10); tube((x_, y_ + .7, z_), (x_, y_ + 21, z_), .27, .13, code['metal'], 10); CARS.append(Point(x_, z_).buffer(.5))
+    for k in (19.4, 20.8):
+        beam((x_ - n_[0] * 2, y_ + k, z_ - n_[1] * 2), (x_ + n_[0] * 2, y_ + k, z_ + n_[1] * 2), .12, .12, code['metal'])
+        for o in np.linspace(-1.75, 1.75, 5): a = np.array([x_, z_]) + n_ * o; beam((a[0] + d_[0] * .12, y_ + k + .1, a[1] + d_[1] * .12), (a[0] + d_[0] * .4, y_ + k - .08, a[1] + d_[1] * .4), .5, .42, code['lamp'])
+# 950동 앞 계단식 화단, 919동 안마당 화단과 의자
+HEDGE_T = np.vstack([HEDGE_T, [(c_[0] + R19.uniform(-1.6, 1.6), y_ - .06, c_[1], R19.uniform(.7, 1.15), 4) for c_, y_ in BED950], [(663.5 - 6 * k + 1, 99.1 - .95 * k, z_, 5.4, 2) for k in range(3) for z_ in (-544, -535.5)]])
+for c_, w_, d_ in BED919: bed19(c_, w_, d_, .08, n=5)
+for c_ in ((566.6, -360.5), (559, -361), (555, -350), (565.5, -350)): bench19(c_, (.99, .1))
+# 어린이집 놀이마당: 고무 바닥 무늬, 미끄럼틀과 그네, 그늘막, 낮은 색 울타리
+_pl = Polygon(PLAY); on([_pl.buffer(-.4)], 'tartan', .008); on([Point(562, -665).buffer(3.4, 12), Point(571, -673.5).buffer(2.4, 10)], 'green', .014); on([Point(568, -665.5).buffer(2.2, 10)], 'guideblue', .016)
+_g = gf(563, -667); at = lambda x, k, z: (x, _g + k, z)
+for x_, z_ in ((560.5, -668.4), (562.3, -668.4), (560.5, -666.6), (562.3, -666.6)): beam(at(x_, -.2, z_), at(x_, 3.0, z_), .12, .12, code['signblue'], (1, 0, 0))
+beam(at(561.4, 1.35, -668.4), at(561.4, 1.35, -666.6), 1.8, .1, code['wood_deck']); beam(at(561.4, 3.05, -668.7), at(561.4, 3.05, -666.3), 2.3, .12, code['orange']); beam(at(562.3, 1.4, -667.5), at(565.4, .25, -667.5), .6, .06, code['yellow']); [beam(at(562.3, 1.52, -667.5 + o), at(565.4, .37, -667.5 + o), .06, .26, code['yellow']) for o in (-.3, .3)]; [beam(at(559.4 + k * .28, .25 + k * .27, -667.9), at(559.4 + k * .28, .25 + k * .27, -667.1), .28, .06, code['wood_deck']) for k in range(4)]; CARS.append(box(559.3, -668.7, 565.5, -666.3))
+for z_ in (-676.6, -673.0): [beam(at(568.6 + o, -.1, z_ + s), at(568.6, 2.3, z_), .08, .08, code['green']) for o in (0,) for s in (-.0,)]; [beam(at(568.0, -.1, z_), at(568.6, 2.3, z_), .08, .08, code['green']), beam(at(569.2, -.1, z_), at(568.6, 2.3, z_), .08, .08, code['green'])]
+beam(at(568.6, 2.3, -676.6), at(568.6, 2.3, -673), .08, .08, code['green']); [(beam(at(568.6, 2.25, z_ + o), at(568.6, .5, z_ + o), .02, .02, code['dark'], (1, 0, 0)), beam(at(568.6, .5, z_ - .22), at(568.6, .5, z_ + .22), .2, .04, code['tyre'])) for z_ in (-675.6, -674) for o in (-.2, .2)]; CARS.append(box(567.9, -676.7, 569.3, -672.9))
+for x_, z_ in ((563.6, -662.6), (570.6, -664.4), (565.2, -659.6)): beam(at(x_, -.2, z_), at(x_, 3.1, z_), .1, .1, code['metal'], (1, 0, 0)); CARS.append(Point(x_, z_).buffer(.15))
+q = [at(563.2, 3.1, -663), at(571.2, 3.1, -664.8), at(565.2, 3.1, -659.0)]; tri3(q + q[::-1], code['green'])
+_f = LineString(PLAY + PLAY[:1]).difference(unary_union([solidp.buffer(.3), Point(562, -679.7).buffer(1.3)]))
+for g in getattr(_f, 'geoms', [_f]):
+    if g.length < 1: continue
+    k_ = max(1, round(g.length / .3)); P19 = [g.interpolate(i / k_, normalized=True) for i in range(k_ + 1)]; RAIL3.append(np.array([[p.x, p.y, gf(p.x, p.y)] for p in P19])); [beam((p.x, gf(p.x, p.y) - .05, p.y), (p.x, gf(p.x, p.y) + 1.05, p.y), .09, .04, code[['orange', 'yellow', 'signblue', 'green'][i % 4]], (1, 0, 0)) for i, p in enumerate(P19)]; [beam((p.x, gf(p.x, p.y) + k, p.y), (q.x, gf(q.x, q.y) + k, q.y), .05, .06, code['white']) for p, q in zip(P19, P19[1:]) for k in (.3, .85)]
+# 버들골 나무 띠와 소나무 무리
+_nb = unary_union([LY[k].buffer(1.6) for k in ('road', 'side', 'ped', 'foot', 'stair', 'trail', 'water', 'paved', 'park', 'lot')] + [solidp.buffer(4), DOORV, Point(302, 174).buffer(41)]); shapely.prepare(_nb); add_ = []
+for p_, st19, kinds, h0, h1 in BELT:
+    P_ = Polygon(p_); shapely.prepare(P_); b_ = P_.bounds
+    for x_ in np.arange(b_[0], b_[2], st19):
+        for z_ in np.arange(b_[1], b_[3], st19):
+            c_ = Point(x_ + R19.uniform(-.38, .38) * st19, z_ + R19.uniform(-.38, .38) * st19)
+            if P_.contains(c_) and not _nb.contains(c_) and R19.random() < .9: add_.append((c_.x, float(gf(c_.x, c_.y)) - .12, c_.y, R19.uniform(h0, h1), kinds[R19.integers(len(kinds))]))
+HEDGE_T = np.vstack([HEDGE_T, add_]); log('버들골 나무', len(add_))
+# 새 못 둘레: 갈대처럼 낮고 성긴 덤불과 돌
+for (p_, y_) in POND19[:BANK19]:
+    a_ = next(q for q, l in LD['water'] if q.intersects(Polygon(p_))); r_ = a_.exterior
+    for s in np.arange(0, r_.length, 1.5):
+        q = r_.interpolate(s + R19.uniform(-.5, .5)); k = R19.random(); m_ = a_.centroid; o_ = np.array([q.x - m_.x, q.y - m_.y]); o_ /= np.hypot(*o_)
+        if k < .62: c_ = np.array([q.x, q.y]) + o_ * R19.uniform(.5, 2.6); HEDGE_T = np.vstack([HEDGE_T, [(c_[0], float(gf(*c_)) - .1, c_[1], R19.uniform(.7, 1.5), 4)]])
+        elif k > .86: rock(q.x, y_ + .05, q.y, R19.uniform(.25, .5), 'rock')
+
+# 교수아파트 길가 옹벽 두 단: 자갈 박은 콘크리트 벽과 갓돌
+for z0, z1 in WALL122:
+    for x_, y1 in ((500.75, 69.15), (498.95, 70.05)):
+        P19 = [(x_, z) for z in np.linspace(z0, z1, max(2, round((z1 - z0) / 2.5) + 1))]
+        for a, b in zip(P19, P19[1:]):
+            lo = min(gf(x_ + .5, a[1]), gf(x_ + .5, b[1])) - .4
+            if y1 - lo < .6: continue
+            beam((x_, (lo + y1 + .12) / 2, a[1]), (x_, (lo + y1 + .12) / 2, b[1]), .22, y1 + .12 - lo, code['retain']); beam((x_, y1 + .17, a[1]), (x_, y1 + .17, b[1]), .36, .12, code['greystone'])
