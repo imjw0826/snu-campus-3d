@@ -1409,7 +1409,8 @@ def portal(m, x, z, normal, floor=0, width=4):
 
     back = "262422" if m.n in CURTAINED else "26292a" if m.n in ("103", "301", "940") else "31505b"
     e.box(m, 0, floor + 1.52, 0, width, 3.04, 0.34, back)
-    if m.n not in ("301", "70", "103", "151"):
+    # The later porch of 22 carries its number where this canopy would cut through.
+    if m.n not in ("301", "70", "103", "151") and not (m.n == "22" and width == 2.1):
         e.box(m, 0, floor + 3.14, 0.39, width + 0.48, 0.21, 1.25, "a5a9a5")
     if m.lod:
         return

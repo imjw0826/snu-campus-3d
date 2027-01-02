@@ -290,10 +290,7 @@ _r = lambda q: [[round(float(a), 1), round(float(b), 1)] for a, b in q[:-1]]; _g
 _my = {t['id']: t['y'] for t in head['models']}; head['signs'] = [[q['t'], q['x'], round(q['y'] + _my[q['id']], 2), q['z'], q['a'], q['h'], q['c']] for q in json.load(open(W + 'signs.json')) if q['id'] in _my and q['t'] not in ('301', '30-2')] if os.path.exists(W + 'signs.json') else []
 head['signs'] += [[t_, x_, y_, z_, a_, h_, c_] for t_, x_, y_, z_, a_, h_, c_ in pickle.load(open(W + 'stones.pkl', 'rb'))]
 _nm = {str(b['number']): b['name'] for b in net['buildings'] if b['number']}; head['boards'] = [[t_, _nm.get(t_, ''), x_, y_, z_, a_, w_] for t_, x_, y_, z_, a_, w_ in pickle.load(open(W + 'boards.pkl', 'rb'))]
-_st = {}
-for q in osm():
-    if q['type'] == 'node' and q.get('p') and q.get('tags', {}).get('highway') == 'bus_stop' and q['tags'].get('name') and X0 < q['p'][0][0] < X1 and Z0 < q['p'][0][1] < Z1: _st.setdefault(q['tags']['name'], [round(float(v), 1) for v in q['p'][0]])
-head['stops'] = [[k, *v] for k, v in _st.items()]; print('stops', len(_st), list(_st)[:40])
+_st = pickle.load(open(W + 'stops.pkl', 'rb')); head['stops'] = [[k, *v] for k, v in _st.items()]; print('stops', len(_st))
 head['passages'] = [dict(way=a, id=b, line=np.round(np.array(l), 2).tolist(), w=round(w, 2), type=t) for a, b, l, w, t in LD['passages']]
 _s = lambda t: any(t[1] + .35 < h < t[1] + t[3] + .3 for dx in (-.35 * t[3], 0, .35 * t[3]) for dz in (-.35 * t[3], 0, .35 * t[3]) for h in FL.get((int((t[2] + dz - Z0) / .25), int((t[0] + dx - X0) / .25)), ()))  # 계단이나 마루를 뚫고 나온 관목
 KS = np.array(ks); OF = np.r_[0, np.cumsum(ca.astype(int))]; HH = np.cumsum(ha) / 100; FL = {tuple(q): HH[OF[i]:OF[i + 1]] for i, q in enumerate(KS.tolist())}

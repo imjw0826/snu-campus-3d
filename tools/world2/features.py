@@ -366,8 +366,8 @@ for q in getattr(LY['site'], 'geoms', [LY['site']]):
     g = q.buffer(-.35).boundary.difference(free_)
     for l_ in getattr(g, 'geoms', [g]):
         k = max(1, int(l_.length / 2.4)); P_ = [l_.interpolate(i / k, normalized=True) for i in range(k + 1)]
-        for a, b in zip(P_, P_[1:]): ya, yb = gf(a.x, a.y), gf(b.x, b.y); quad((a.x, ya - .3, a.y), (b.x, yb - .3, b.y), (b.x, yb + 3, b.y), (a.x, ya + 3, a.y), code['guard']); f_ = [(a.x, ya - .3, a.y), (b.x, yb - .3, b.y), (b.x, yb + 3, b.y), (a.x, ya + 3, a.y)]; FENCE += [f_[i] for i in (0, 1, 2, 0, 2, 3)]; beam((a.x, ya + 3.02, a.y), (b.x, yb + 3.02, b.y), .1, .07, code['dark']); beam((a.x, ya - .3, a.y), (a.x, ya + 3.05, a.y), .09, .09, code['dark'], (1, 0, 0))
-np.save(W + 'navx.npy', np.array(NAVX + FENCE, float).reshape(-1, 3))
+        for a, b in zip(P_, P_[1:]): ya, yb = gf(a.x, a.y), gf(b.x, b.y); quad((a.x, ya - .3, a.y), (b.x, yb - .3, b.y), (b.x, yb + 3, b.y), (a.x, ya + 3, a.y), code['guard']); f_ = [(a.x, ya - .3, a.y), (b.x, yb - .3, b.y), (b.x, yb + 3, b.y), (a.x, ya + 3, a.y)]; RAIL3.append(np.array([[a.x, a.y, ya], [b.x, b.y, yb]])); FENCE += [f_[i] for i in (0, 1, 2, 0, 2, 3)]; beam((a.x, ya + 3.02, a.y), (b.x, yb + 3.02, b.y), .1, .07, code['dark']); beam((a.x, ya - .3, a.y), (a.x, ya + 3.05, a.y), .09, .09, code['dark'], (1, 0, 0))
+np.save(W + 'navx.npy', np.array(NAVX + FENCE, float).reshape(-1, 3)); life_(); pickle.dump([np.array(r_.coords).tolist() for r_ in RAILS], open(W + 'rails.pkl', 'wb'))  # 울타리까지 다 세운 뒤에 충돌선을 적는다
 CP, FA, FB = np.array([302, 174.]), np.array([293.5, 190.]), np.array([321, 168.5]); NU, NV = 26, 8; surf_ = np.zeros((NU + 1, NV + 1, 3))
 for i in range(NU + 1):  # 초승달 모양 막 지붕: 뒤는 땅 가까이, 앞은 무대 위로 높다(치수 추정)
     u = i / NU; th = math.radians(108 + (296 - 108) * u); b_ = CP + 21.5 * np.array([math.cos(th), math.sin(th)]); f_ = FA + (FB - FA) * u + np.array([-.52, -.854]) * 9.5 * math.sin(math.pi * u); yb = gf(*b_) + .9; yf = 137.6 + 2.4 * math.sin(math.pi * u)

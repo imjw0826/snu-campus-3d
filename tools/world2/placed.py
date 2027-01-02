@@ -12,6 +12,7 @@ def shed(p, d, w, dp, h, glass=True):
         beam(q(s, -dp / 2 + .1, -.4), q(s, -dp / 2 + .1, h), .12, .12, code['dark'], (1, 0, 0)); beam(q(s, dp / 2 - .25, h - .12), q(s, -dp / 2, h - .12), .09, .14, code['dark'])
     beam(q(-w / 2 - .2, .12, h + .05), q(w / 2 + .2, .12, h + .05), dp + .3, .1, code['canopy']); beam(q(-w / 2 - .22, dp / 2 + .28, h + .05), q(w / 2 + .22, dp / 2 + .28, h + .05), .05, .18, code['dark'])
     a, b, c_, e = q(-w / 2 + .2, -dp / 2 + .1, .35), q(w / 2 - .2, -dp / 2 + .1, .35), q(w / 2 - .2, -dp / 2 + .1, h - .3), q(-w / 2 + .2, -dp / 2 + .1, h - .3); beam(q(-w / 2 + .2, -dp / 2 + .1, h / 2 + .025), q(w / 2 - .2, -dp / 2 + .1, h / 2 + .025), .03, h - .65, code['clear']); beam(a, b, .05, .05, code['dark']); beam(e, c_, .05, .05, code['dark'])
+    RAIL3.extend(np.array([[*q(a_, b_, 0)][::2] + [y], [*q(c1, d1, 0)][::2] + [y]]) for a_, b_, c1, d1 in ((-w / 2 + .1, -dp / 2 + .1, w / 2 - .1, -dp / 2 + .1), (-w / 2 + .5, -dp / 2 + .72, w / 2 - .5, -dp / 2 + .72), (-w / 2 + .5, -dp / 2 + .1, -w / 2 + .5, -dp / 2 + .72), (w / 2 - .5, -dp / 2 + .1, w / 2 - .5, -dp / 2 + .72)))  # 유리와 의자는 몸이 지나가지 못한다
     beam(q(-w / 2 + .5, -dp / 2 + .5, .45), q(w / 2 - .5, -dp / 2 + .5, .45), .42, .06, code['wood_deck']); [beam(q(s, -dp / 2 + .5, 0), q(s, -dp / 2 + .5, .43), .08, .3, code['dark'], (1, 0, 0)) for s in (-w / 2 + .8, w / 2 - .8)]
 for S_ in SLABS:
     P_ = slab(S_['p'], S_['y'], S_['th'], code[S_.get('c', 'ped')]); y = S_['y']; DECK.append(P_); gaps = unary_union([box(*q) for q in S_['open']]); edge = P_.buffer(-.12).exterior.difference(gaps)
@@ -74,14 +75,15 @@ for w in ways:
                 s += l + rh.uniform(4, 30)
 HEDGE_T = np.array(HEDGE_T + EXTRA_SH); log('hedges', nh, 'pieces', len(HEDGE_T))
 # 정류장, 차단기: OSM 점 자리
-nb_ = ng_ = 0
+nb_ = ng_ = 0; STOPP = {}
 for e in osm():
     t_ = e.get('tags', {}); 
     if e['type'] != 'node' or not e.get('p') or not (X0 < e['p'][0][0] < X1 and Z0 < e['p'][0][1] < Z1): continue
     p = np.array(e['p'][0]); k = ct.nearest(Point(p)); L_ = carL[k]; s = L_.project(Point(p)); c_ = np.array(L_.interpolate(s).coords[0]); a, b = L_.interpolate(max(0, s - 1)), L_.interpolate(min(L_.length, s + 1)); al = np.array([b.x - a.x, b.y - a.y]); al /= np.hypot(*al) + 1e-9
-    if t_.get('highway') == 'bus_stop' and math.dist(p, c_) < 16:
+    if t_.get('highway') == 'bus_stop' and math.dist(p, c_) < 60:
         n = p - c_; n = n - al * (n @ al); n = n / np.hypot(*n) if np.hypot(*n) > .5 else np.array([-al[1], al[0]]); rw = cars[k]['w'] / 2
-        q = c_ + n * (rw + .5); y = gf(*q); tube((q[0], y - .2, q[1]), (q[0], y + 2.5, q[1]), .035, .035, code['metal'], 8); beam((q[0] - n[0] * .02, y + 2.15, q[1] - n[1] * .02), (q[0] + n[0] * .04, y + 2.15, q[1] + n[1] * .04), .5, .62, code['green'])
+        q = c_ + n * (rw + .5); y = gf(*q); tube((q[0], y - .2, q[1]), (q[0], y + 2.5, q[1]), .035, .035, code['metal'], 8); beam((q[0] - n[0] * .02, y + 2.15, q[1] - n[1] * .02), (q[0] + n[0] * .04, y + 2.15, q[1] + n[1] * .04), .5, .62, code['green']); RAIL3.extend(np.array([[*(q - v_), y], [*(q + v_), y]]) for v_ in (al * .15, n * .15))
+        if t_.get('name'): STOPP.setdefault(t_['name'], [round(float(v), 1) for v in q] + [round(float(v), 2) for v in al])  # 표지 자리와 길 방향: 검색 도착점이 여기서 정해진다
         if t_.get('shelter') == 'yes' or 'name' in t_ and '제2공학관' in t_['name']:
             for o in (rw + 2.6, rw + 3.4, rw + 4.2):
                 q = c_ + n * o + al * 3; F_ = Polygon([q + al * u + n * v for u, v in ((-2.3, -.8), (2.3, -.8), (2.3, .9), (-2.3, .9))])
@@ -630,7 +632,8 @@ def rdp_(r, a, b, e):
     if b - a < 2: return []
     d = r[b] - r[a]; l = np.linalg.norm(d); v = r[a + 1:b] - r[a]; k = np.linalg.norm(v - np.outer(np.clip(v @ d / (l * l + 1e-9), 0, 1), d), axis=1) if l > 1e-6 else np.linalg.norm(v, axis=1); i = int(k.argmax())
     return [] if k[i] < e else rdp_(r, a, a + 1 + i, e) + [a + 1 + i] + rdp_(r, a + 1 + i, b, e)
-os.makedirs(W + 'out', exist_ok=True); json.dump(dict(rails=[v for r_ in RAIL3 for q_ in [(lambda g: g if len(g) > 1 else [])(list(LineString(r_).simplify(.12).coords))] for v in ([np.diff(np.round(np.array(q_) * 10).astype(int), axis=0, prepend=0).ravel().tolist()] if q_ else [])], walks=WALKS, routes=[np.round(simp(r_), 2).ravel().tolist() for r_ in ROUTES]), open(W + 'out/life.json', 'w')); print('walks', len(WALKS), 'routes', [len(simp(r_)) for r_ in ROUTES], os.path.getsize(W + 'out/life.json') >> 10, 'KB')
+def life_():
+    os.makedirs(W + 'out', exist_ok=True); json.dump(dict(rails=[v for r_ in RAIL3 for q_ in [(lambda g: g if len(g) > 1 else [])(list(LineString(r_).simplify(.12).coords))] for v in ([np.diff(np.round(np.array(q_) * 10).astype(int), axis=0, prepend=0).ravel().tolist()] if q_ else [])], walks=WALKS, routes=[np.round(simp(r_), 2).ravel().tolist() for r_ in ROUTES]), open(W + 'out/life.json', 'w')); print('walks', len(WALKS), 'routes', [len(simp(r_)) for r_ in ROUTES], os.path.getsize(W + 'out/life.json') >> 10, 'KB'); pickle.dump(STOPP, open(W + 'stops.pkl', 'wb'))
 _cp = lambda k: shapely.affinity.translate(shapely.affinity.rotate(box(-2.2, -.85, 2.2, .85), k[3], origin=(0, 0), use_radians=True), k[0], k[2])  # 서로 겹쳐 선 차는 하나만 남긴다
 for i in range(len(CARD) - 1, -1, -1):
     q_ = _cp(CARD[i])
@@ -640,7 +643,6 @@ for s_, k_, c_ in ((3.4, 0, 3), (8.6, 1, 6)):  # 16-1동 데크 밑에 세운 �
 for z_, k_, c_ in ((998.4, 0, 5),): CARD.append([40.6, 174.46, z_, 0, 0, k_, c_])  # 300동 데크 밑 주차 자리(대수는 추정)
 pickle.dump([np.array(k.exterior.coords).tolist() for k in CARS], open(W + 'cars.pkl', 'wb')); pickle.dump(CARD, open(W + 'card.pkl', 'wb')); log('parked cars', nc)
 
-pickle.dump([np.array(r_.coords).tolist() for r_ in RAILS], open(W + 'rails.pkl', 'wb'))
 # 113동: 남쪽 길가 화단 옹벽과 우거진 떨기나무(거리 사진 248°), 북쪽 마당에서 테라스(해발 85.89m, B 모형)로 오르는 바깥 계단. 계단은 모형에 테라스가 있을 때만 놓는다
 PLANT = [*BED]
 def planter(pts, h0, h1, th, c, back, bush_):  # 옹벽 뒤를 흙으로 채우고 떨기나무를 심는다
@@ -684,6 +686,12 @@ for k in range(1, _k): tread([_s38(1.0, D38 - .05 + .32 * (k - 1)), _s38(4.0, D3
 for a_, b_ in ((.1, .9), (4.1, 5.6)): railing([_s38(a_, D38 - .1), _s38(b_, D38 - .1)], [_h(a_), _h(b_)], 1.05, 'metal', 1.5, 4, 0)
 beam(q3(0, D38 - .08, h_[0] - .81), q3(5.8, D38 - .08, h_[0] + (h_[3] - h_[0]) * 5.8 / s_[3] - .81), .16, 1.6, code['greystone']); beam(q3(-.02, -.35, h_[0] - .81), q3(-.02, D38, h_[0] - .81), .16, 1.6, code['greystone'])  # 땅속까지 내려 끝이 떠 보이지 않게 한다
 beam(q3(L38, -.35, h_[-1] - 2.6), q3(L38, D38, h_[-1] - 2.6), .24, 5.2, code['deck']); railing([_s38(L38 - .15, .2), _s38(L38 - .15, D38 - .1)], [h_[-1]] * 2, 1.05, 'metal', 1.5, 4, 0); print('38 deck', np.round(h_[[0, 2, 12, 25]], 2), _k)
+# 관정관 큰 계단 앞 양옆 넓은 단: 마당까지 두 단을 앞과 바깥 옆으로 둘러 내린다(사진 62-1/web-naver-02. 단 너비는 추정)
+for a_, b_, l_ in (((-18.42, 149.96), (-16.88, 147.5), 3.82), ((-12.58, 140.64), (-14.12, 143.1), 3.82)):  # 바깥 모서리, 안쪽 모서리, 옆면 길이
+    u_ = np.array((-.848, -.531)); a_, b_ = np.array(a_), np.array(b_); v_ = (a_ - b_) / np.hypot(*(a_ - b_))
+    for k in (1, 2):
+        w_, i_ = .34 * k, .34 * (k - 1) - .02; y_ = 100.64 - .158 * k
+        tread([tuple(b_ + u_ * i_), tuple(b_ + u_ * w_), tuple(a_ + u_ * w_ + v_ * w_), tuple(a_ + u_ * i_ + v_ * w_)], y_, .45); tread([tuple(a_ + u_ * i_ + v_ * i_), tuple(a_ + u_ * i_ + v_ * w_), tuple(a_ - u_ * l_ + v_ * w_), tuple(a_ - u_ * l_ + v_ * i_)], y_, .45)
 # 58동 현관 바닥: 붉은 띠가 밝은 판을 두르는 무늬가 문까지 이어진다(사진 058/web-google-02·03)
 _in = [rect58(t + .1, t + 1.70, d + .075, d + 1.065) for t in np.arange(20.7, 32.8, 1.8) for d in np.arange(-9.12, 8.6, 1.14)]; _bx = rect58(20.7, 33.1, -9.1, 8.4)
 flatdec(_bx.difference(unary_union(_in)), 79.835, 'redpave'); flatdec(unary_union(_in).intersection(_bx), 79.835, 'granite')
