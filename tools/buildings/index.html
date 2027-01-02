@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><link rel="icon" href="data:," />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>관악캠퍼스 · 건물 비교</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f5f4;
+      color: #21332f;
+      font:
+        14px system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1560px;
+      margin: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      gap: 18px;
+    }
+    header,
+    footer,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    strong {
+      font-size: 19px;
+      margin-right: auto;
+      letter-spacing: -0.65px;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      color: inherit;
+      background: white;
+      border: 1px solid #dde2df;
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+    }
+    button:hover,
+    button[aria-pressed="true"] {
+      background: #14674e;
+      color: white;
+    }
+    select {
+      max-width: 270px;
+    }
+    input {
+      width: 145px;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 3fr 2fr;
+      gap: 16px;
+      min-height: 0;
+      flex: 1;
+    }
+    article {
+      border-radius: 18px;
+      overflow: hidden;
+      background: white;
+      box-shadow: 0 3px 12px #1739220a;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+    nav {
+      padding: 14px 18px;
+      min-height: 66px;
+    }
+    nav b {
+      margin-right: auto;
+      font-size: 16px;
+    }
+    nav button {
+      padding: 7px 10px;
+    }
+    #stage,
+    #source {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #e6ebe9;
+    }
+    canvas,
+    img {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      object-fit: contain;
+    }
+    #empty {
+      display: grid;
+      place-content: center;
+      height: 100%;
+      color: #607268;
+    }
+    footer {
+      color: #557066;
+      font-size: 13px;
+    }
+    #stats {
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 800px) {
+      main {
+        padding: 12px;
+        gap: 10px;
+      }
+      strong {
+        width: 100%;
+      }
+      section {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1.24fr 1fr;
+        gap: 10px;
+      }
+      nav {
+        min-height: 42px;
+        padding: 7px 12px;
+      }
+      nav b {
+        font-size: 14px;
+      }
+      select {
+        max-width: 49vw;
+      }
+      input {
+        width: 32vw;
+      }
+      footer {
+        font-size: 11px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <strong>관악캠퍼스 건물 비교</strong
+      ><input id="search" type="search" placeholder="동 번호 또는 건물명" aria-label="건물 검색" /><select
+        id="building"
+        aria-label="건물 선택"
+      ></select>
+    </header>
+    <section>
+      <article>
+        <nav>
+          <b id="name"></b><button id="around" aria-pressed="false">주변</button
+          ><button id="reset">기본 시점</button><button id="far" aria-pressed="false">원거리</button>
+        </nav>
+        <div id="stage"></div>
+      </article>
+      <article>
+        <nav>
+          <b>보관 사진</b><span id="index"></span><button id="prev" aria-label="이전 사진">←</button
+          ><button id="next" aria-label="다음 사진">→</button>
+        </nav>
+        <div id="source">
+          <img alt="건물 참고 사진" hidden />
+          <div id="empty">보관 사진 없음 · 형태 추정</div>
+        </div>
+      </article>
+    </section>
+    <footer>
+      <span
+        >미확인 외벽과 치수는 추정값입니다. 주변 보기에서는 출입구 고도만 반영합니다. © OpenStreetMap
+        contributors · Overture Maps</span
+      ><span id="stats"></span>
+    </footer>
+  </main>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import { finishFacades } from "./finish.js";
+    import * as T from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { campus, photos } from "../../dist/data/map-data.js";
+    const $ = (id) => document.getElementById(id),
+      base = "../../dist/world2/buildings/";
+    const list = await (await fetch(base + "manifest.json")).json();
+    const loader = new GLTFLoader(),
+      scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(41, 1, 0.2, 2000);
+    const renderer = new T.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setClearColor(0xe6eeef);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    $("stage").append(renderer.domElement);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.maxPolarAngle = Math.PI * 0.83;
+    scene.add(new T.HemisphereLight(0xfffefa, 0xd4dfeb, 1.94));
+    const sun = new T.DirectionalLight(0xffefd8, 2.03);
+    sun.position.set(-60, 105, -57);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.normalBias = 0.055;
+    sun.shadow.bias = -0.00012;
+    scene.add(sun);
+    const ground = new T.Mesh(
+      new T.PlaneGeometry(1600, 1600),
+      new T.MeshStandardMaterial({ color: 0xd4dcd8 }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const select = $("building"),
+      pic = document.querySelector("img");
+    let current,
+      model,
+      number,
+      images = [],
+      index = 0,
+      serial = 0,
+      far = false,
+      around = false;
+    const t = campus.terrain,
+      heights = new Uint16Array(Uint8Array.from(atob(t.data), (c) => c.charCodeAt(0)).buffer);
+    function grade({ origin, entrance }) {
+      const x = ((origin.x + entrance.x - 220.90846) / 0.99997325 - t.x0) / t.step;
+      const z = ((origin.z + entrance.z - 221.9) / 0.99836231 - t.z0) / t.step;
+      const i = Math.floor(x),
+        j = Math.floor(z),
+        u = x - i,
+        v = z - j,
+        h = j * t.cols + i;
+      return (
+        ((1 - u) * ((1 - v) * heights[h] + v * heights[h + t.cols]) +
+          u * ((1 - v) * heights[h + 1] + v * heights[h + t.cols + 1])) *
+        t.scale
+      );
+    }
+    function render() {
+      renderer.render(scene, camera);
+      $("stats").textContent = (renderer.info.render.triangles - 2).toLocaleString() + " 삼각형";
+    }
+    controls.addEventListener("change", render);
+    function resize() {
+      const { clientWidth: w, clientHeight: h } = $("stage");
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      if (model) reset();
+    }
+    new ResizeObserver(resize).observe($("stage"));
+    function reset() {
+      const box = new T.Box3().setFromObject(model),
+        size = box.getSize(new T.Vector3());
+      const aim = box.getCenter(new T.Vector3());
+      aim.y = box.max.y * 0.48;
+      camera.fov = around ? 43 : number === "301" ? 60 : 41;
+      camera.updateProjectionMatrix();
+      const a = campus.buildings.find((b) => b.number === number || b.name === number)?.box.angle ?? -0.118;
+      const dir = new T.Vector3(0.65, 0.42, -1);
+      const settings = {
+        200: [0.45, 1.4, -1, 1.34],
+        12: [0.3, -0.08, 1, 1.6],
+        14: [-0.55, -0.08, 1, 1.4],
+        59: [0.74, -0.08, -1, 1.13],
+        149: [0.23, 0.12, 1, 1.47],
+        61: [-0.54, -0.04, -1, 1.34],
+        152: [1, -0.02, -0.62, 1.34],
+        65: [1, 0.04, 0.47, 1.28],
+        68: [-0.28, -0.04, -1, 1.34],
+        945: [-0.32, 0, 1, 1.54],
+        942: [0.29, 0.07, -1, 1.43],
+        950: [0.75, 0.03, 1, 1.32],
+        139: [-0.4, 0.05, 1, 1.46],
+        "137-1": [0.48, 0.11, 1, 1.5],
+        143: [0.5, 0.02, 1, 1.43],
+        203: [1, -0.05, 0.42, 1.17],
+        84: [-0.32, 0.01, 1, 1.33],
+        310: [0.12, 0.15, -1, 1.45],
+        85: [-1, 0.16, 0.08, 1.47],
+        86: [0.85, -0.06, -1, 1.36],
+        137: [-0.5, 0.09, 1, 1.48],
+        940: [0, 0.06, 1, 1.47],
+        926: [-1, 0.22, 0.74, 1.5],
+        103: [0.66, 0.31, -1, 1.34],
+        39: [0.63, 0.18, -1, 1.41],
+        36: [-0.48, -0.05, 1, 1.48],
+        34: [0.24, 0.08, -1, 1.48],
+        75: [-1, 0.04, -0.57, 1.49],
+        70: [-1, 0.03, -0.17, 1.13],
+        "71-2": [-1, -0.12, 0.48, 1.23],
+        900: [0.08, -0.14, -1, 1.68],
+        916: [0.45, 0.45, 1, 1.89],
+        917: [0.03, -0.18, 1, 1.71],
+        28: [0.28, -0.09, -1, 1.56],
+        111: [0.4, -0.15, 1, 1.55],
+        921: [0.88, 0.06, 0.28, 1.47],
+        931: [1, 0.04, 0.5, 1.49],
+        22: [0.29, -0.06, -1, 1.43],
+        gate: [0, 0.05, -1, 1.65],
+        151: [1, -0.15, 0.13, 0.94],
+        301: [-0.02, -0.4, -1, 1.18],
+        "62-1": [-0.56, -0.49, -1, 0.58],
+        58: [0.02, -0.145, -1, 0.76],
+        8: [1, -0.19, 0.34, 1.39],
+        60: [0.26, 0.18, 1, 1.24],
+        62: [-1, 0.12, 0.48, 1.42],
+        63: [-1, 0.39, -0.68, 1.25],
+        16: [0.44, 0.13, -1, 1.36],
+        1: [0.75, 0.04, 1, 1.53],
+        303: [1, 0.42, 0.55, 1.38],
+        302: [-0.85, 0.26, -0.75, 1.64],
+      }[number];
+      let scale = 1.66;
+      if (settings) {
+        dir.fromArray(settings);
+        scale = settings[3];
+        if (number === "149") aim.y = -0.8;
+        if (number === "151") aim.set(22 * Math.cos(a), 10, 22 * Math.sin(a));
+        if (number === "301" || number === "62-1" || number === "58") {
+          const u = number === "301" ? -41 : number === "58" ? 17 : 38;
+          const v = number === "58" ? -36 : number === "301" ? -20 : 0;
+          aim.set(
+            u * Math.cos(a) - v * Math.sin(a),
+            number === "301" ? 26 : number === "58" ? 8 : 18,
+            u * Math.sin(a) + v * Math.cos(a),
+          );
+        }
+      }
+      dir.normalize().applyAxisAngle(new T.Vector3(0, 1, 0), -a);
+      const d =
+        number === "301"
+          ? 61
+          : number === "58"
+            ? 38
+            : number === "151"
+              ? 52
+              : number === "62-1"
+                ? 64
+                : Math.max(box.max.y * 1.23, Math.hypot(size.x, size.z) / camera.aspect) * scale;
+      if (around) {
+        aim.set(0, 8, 0);
+        dir.set(0.44, 0.92, 1).normalize();
+      }
+      camera.position.copy(aim).addScaledVector(dir, around ? 245 : d);
+      camera.position.y = Math.max(camera.position.y, 2);
+      controls.target.copy(aim);
+      controls.update();
+      render();
+    }
+    function photograph(delta = 0) {
+      index = (index + delta + images.length) % Math.max(images.length, 1);
+      pic.hidden = !images.length;
+      $("empty").style.display = images.length ? "none" : "grid";
+      $("index").textContent = images.length ? index + 1 + " / " + images.length : "";
+      $("prev").disabled = $("next").disabled = images.length < 2;
+      if (images.length) pic.src = images[index];
+    }
+    function dispose(group) {
+      group.traverse((o) => {
+        if (o.isMesh) {
+          o.geometry.dispose();
+          o.material.dispose();
+          if (o.isInstancedMesh) o.dispose();
+        }
+      });
+      scene.remove(group);
+    }
+    async function load() {
+      const request = ++serial;
+      current = list.find((x) => x.id === select.value);
+      if (!current) return;
+      $("name").textContent = current.name;
+      number =
+        current.id === "gate"
+          ? "gate"
+          : (current.name.match(/^([0-9-]+)동 /)?.[1] ?? current.name.match(/^\d+[A-Z]?$/)?.[0]);
+      images =
+        number === "gate"
+          ? ["a2", "n1", "n2", "p3", "f1", "a5"].map((k) => "../../research/reference/gate/" + k + ".jpg")
+          : (photos.buildings.find((p) => String(p.number) === number)?.images || []).map(
+              (i) => "../../dist/" + i.path,
+            );
+      index = ["1", "36"].includes(number) ? 2 : ["62-1", "58", "16", "39", "70"].includes(number) ? 1 : 0;
+      if (number === "59") {
+        images.unshift(
+          ...["web-naver-02.jpg", "web-naver-01.jpg", "web-google-01.webp", "web-naver-03.jpg"].map(
+            (file) => "../../research/buildings/059/photos/" + file,
+          ),
+        );
+      }
+      const match = { 61: 2, 65: 1, 84: 2, 86: 1, 942: 3, 203: 1 }[number];
+      if (match !== undefined && match < images.length) index = match;
+      photograph();
+      history.replaceState(null, "", "#" + current.id);
+      $("stage").removeAttribute("data-ready");
+      const result = await loader.loadAsync(base + (far ? "lod/" : "") + current.file);
+      if (request !== serial) {
+        dispose(result.scene);
+        return;
+      }
+      if (model) dispose(model);
+      let loaded = result.scene;
+      if (around) {
+        const focus = current,
+          origin = focus.origin;
+        const nearby = list.filter(
+          (row) => row !== focus && Math.hypot(row.origin.x - origin.x, row.origin.z - origin.z) < 115,
+        );
+        const group = new T.Group();
+        group.add(loaded);
+        await Promise.all(
+          nearby.map(async (row) => {
+            const neighbor = await loader.loadAsync(base + (far ? "lod/" : "") + row.file);
+            neighbor.scene.position.set(
+              row.origin.x - origin.x,
+              grade(row) - grade(focus),
+              row.origin.z - origin.z,
+            );
+            group.add(neighbor.scene);
+          }),
+        );
+        if (request !== serial) {
+          dispose(group);
+          return;
+        }
+        loaded = group;
+      }
+      model = loaded;
+      ground.position.y = around ? -3 : ["149", "303"].includes(number) ? -6 : 0;
+      model.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        o.material.onBeforeCompile = finishFacades;
+      });
+      scene.add(model);
+      const r = new T.Box3().setFromObject(model).getSize(new T.Vector3()).length() * 0.73;
+      Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, far: 400 });
+      sun.shadow.camera.updateProjectionMatrix();
+      reset();
+      $("stage").dataset.ready = current.id;
+    }
+    function filter() {
+      const q = $("search").value.trim().toLowerCase();
+      const results = list.filter((x) => (x.name + " " + x.id).toLowerCase().includes(q));
+      results.sort((a, b) => Number(b.name.startsWith(q + "동 ")) - Number(a.name.startsWith(q + "동 ")));
+      select.replaceChildren(...results.map((b) => new Option(b.name, b.id)));
+      if (!results.length) select.add(new Option("검색 결과 없음", ""));
+    }
+    $("search").oninput = () => {
+      filter();
+      if (select.value) load();
+    };
+    select.onchange = load;
+    $("far").onclick = () => {
+      far = !far;
+      $("far").setAttribute("aria-pressed", String(far));
+      load();
+    };
+    $("around").onclick = () => {
+      around = !around;
+      $("around").setAttribute("aria-pressed", String(around));
+      load();
+    };
+    $("reset").onclick = () => model && reset();
+    $("prev").onclick = () => photograph(-1);
+    $("next").onclick = () => photograph(1);
+    filter();
+    select.value = location.hash.slice(1) || "gate";
+    if (!select.value) select.selectedIndex = 0;
+    resize();
+    load();
+  </script>
+</html>

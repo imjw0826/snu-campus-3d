@@ -1,0 +1,14 @@
+{
+  "name": "world2-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2022 --outfile=../../dist/world2/app.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "meshoptimizer": "^1.3.0",
+    "playwright-core": "1.60",
+    "three": "^0.188.0"
+  }
+}
