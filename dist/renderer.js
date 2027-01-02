@@ -82,7 +82,7 @@ export class CampusRenderer {
     const sun=new THREE.DirectionalLight('#fff3df',2.35);sun.position.set(-1000,2000,-600);sun.castShadow=true;sun.shadow.mapSize.setScalar(lite?2048:4096);Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:2200,bottom:-2200,near:50,far:5000});sun.shadow.normalBias=1.1;sun.shadow.bias=-.0002;sun.shadow.radius=3;this.scene.add(sun);this.scene.add(sun.target);
     // Each building stands at its own floor (see Terrain.footing); outside the
     // walkable area the terrain inside each outline is cut down to that floor.
-    this.terrain=new Terrain(data.terrain);
+    this.terrain=new Terrain(data.bareEarth||data.terrain);
     for(const b of data.buildings)if(!b.parent)Object.assign(b,(({base,low})=>({base,low}))(this.terrain.footing(b.footprint)));
     for(const b of data.buildings)if(b.parent){const p=data.buildings.find(q=>q.id===b.parent);b.base=p.base;b.low=p.low;}
     // The fine grid levels the ground under roads and buildings; everything in
